@@ -35,7 +35,9 @@
         </div>
 
         <!-- Messages Area -->
-        <div ref="messageContainer" class="flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar">
+        <div ref="messageContainer" class="messages flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar">
+          <!-- New messages glide in; ones already there when the window opens don't animate. -->
+          <TransitionGroup name="msg" tag="div" class="space-y-3.5">
           <div v-for="(msg, index) in displayMessages" :key="msg.id || index"
                :class="['flex flex-col', msg.role === 'user' ? 'items-end' : 'items-start']">
             <span v-if="msg.role === 'admin'" class="bubble-label inline-flex items-center gap-1.5">
@@ -53,8 +55,10 @@
               {{ msg.content }}
             </div>
           </div>
+          </TransitionGroup>
 
           <!-- Typing Indicator -->
+          <Transition name="msg">
           <div v-if="isTyping" class="flex flex-col items-start">
             <span class="bubble-label">Assistant</span>
             <div class="bubble bubble-bot flex gap-1.5 shadow-sm">
@@ -63,6 +67,7 @@
               <span class="dot-bounce" style="animation-delay: 0.36s"></span>
             </div>
           </div>
+          </Transition>
         </div>
 
         <!-- Input Field -->
@@ -237,17 +242,18 @@ const handleSend = async () => {
   }
 }
 
-const scrollToBottom = async () => {
+// Glide to the newest message (instant when the window first opens).
+const scrollToBottom = async (smooth = true) => {
   await nextTick()
-  if (messageContainer.value) {
-    messageContainer.value.scrollTop = messageContainer.value.scrollHeight
-  }
+  const el = messageContainer.value
+  if (!el) return
+  el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'instant' })
 }
 
 watch(isOpen, (open) => {
   if (open) {
     unreadReplies.value = 0
-    scrollToBottom()
+    scrollToBottom(false)
     checkReplies()
   }
   schedulePolling()
@@ -391,27 +397,63 @@ watch(isOpen, (open) => {
 .dark .send-button { color: #09090b; }
 .send-button:disabled { opacity: 0.4; cursor: not-allowed; }
 
+/* Typing dots: a soft wave instead of a hard bounce. */
 .dot-bounce {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: rgb(var(--muted-rgb));
-  animation: bounce 0.6s ease-in-out infinite alternate;
+  animation: typing-wave 1.2s ease-in-out infinite;
+}
+@keyframes typing-wave {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
 }
 
-@keyframes bounce {
-  from { transform: translateY(0); }
-  to { transform: translateY(-4px); }
+/* Chat window: zooms out of the robot button (bottom-right) with a soft spring. */
+.chat-container {
+  transform-origin: bottom right;
 }
-
-.chat-window-enter-active,
+.chat-window-enter-active {
+  transition:
+    opacity 0.28s ease,
+    transform 0.42s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
 .chat-window-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.4, 0, 1, 1);
 }
 .chat-window-enter-from,
 .chat-window-leave-to {
   opacity: 0;
-  transform: translateY(12px);
+  transform: translate3d(0, 16px, 0) scale(0.9);
+}
+
+/* Messages glide in. */
+.msg-enter-active {
+  transition:
+    opacity 0.3s ease,
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.msg-leave-active {
+  transition: opacity 0.15s ease;
+}
+.msg-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.97);
+}
+.msg-leave-to {
+  opacity: 0;
+}
+/* User messages grow from the right, others from the left. */
+.msg-enter-from.items-end { transform-origin: right bottom; }
+.msg-enter-from.items-start { transform-origin: left bottom; }
+
+/* Keep scroll smooth and contained inside the window. */
+.messages {
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
 }
 
 .custom-scrollbar::-webkit-scrollbar { height: 3px; width: 3px; }

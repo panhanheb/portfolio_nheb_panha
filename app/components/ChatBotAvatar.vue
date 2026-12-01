@@ -99,7 +99,7 @@
       <circle cx="63.2" cy="95.2" r="0.8" fill="#9fb4c8" />
 
       <!-- Head (outer group follows the cursor, inner group plays the idle animation) -->
-      <g :style="headStyle">
+      <g ref="headEl">
       <g class="head">
         <!-- Antennae -->
         <g class="antenna">
@@ -115,7 +115,7 @@
         <path d="M44 22l6-2M46 25l6-2" stroke="#c4cad1" stroke-width="0.8" stroke-linecap="round" />
 
         <!-- Ear disc (left side) - swings round as the head turns -->
-        <g :style="earStyle">
+        <g ref="earEl">
         <g class="ear-turn">
           <ellipse cx="25" cy="46" rx="7.5" ry="11" transform="rotate(-6 25 46)" fill="#f2f4f7" :stroke="`url(#${uid}-orange)`" stroke-width="2.2" />
           <ellipse class="ear-core" cx="25.5" cy="46" rx="4.6" ry="7.2" transform="rotate(-6 25.5 46)" :fill="`url(#${uid}-ear)`" />
@@ -124,7 +124,7 @@
         </g>
 
         <!-- Far ear (right side) - only shows when the head turns left -->
-        <g :style="farEarStyle">
+        <g ref="farEarEl">
         <g class="far-ear-turn">
           <ellipse cx="97" cy="42" rx="3.5" ry="10" transform="rotate(-6 97 42)" fill="#eef0f3" :stroke="`url(#${uid}-orange)`" stroke-width="1.8" />
           <ellipse cx="97.3" cy="42" rx="2" ry="6.5" transform="rotate(-6 97.3 42)" :fill="`url(#${uid}-ear)`" />
@@ -133,12 +133,12 @@
 
         <!-- Face: slides across the head and narrows when turning (3D yaw) -->
         <g :clip-path="`url(#${uid}-shell-clip)`">
-        <g :style="faceStyle">
+        <g ref="faceEl">
         <g class="face">
         <!-- Visor -->
         <path :d="visorPath" :fill="`url(#${uid}-visor)`" :stroke="`url(#${uid}-orange)`" stroke-width="2.4" />
         <g :clip-path="`url(#${uid}-visor-clip)`">
-          <g :style="eyeStyle">
+          <g ref="eyeEl">
           <g class="eyes">
             <circle cx="63" cy="44" r="10" :fill="`url(#${uid}-eyeglow)`" />
             <circle cx="83" cy="43" r="8.5" :fill="`url(#${uid}-eyeglow)`" />
@@ -166,7 +166,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 
 const props = withDefaults(defineProps<{ animated?: boolean }>(), { animated: true })
 
@@ -178,75 +178,85 @@ const visorPath = 'M47 34c3-7 14-11 28-10 13 1 22 7 22 17 0 11-8 19-23 20-14 1-2
 
 /* ---------------------------------------------------------------------------
  * Look at the cursor: the head turns and the eyes follow the mouse.
- * After a few seconds without movement it eases back to the idle animation.
+ *
+ * Performance: this runs every animation frame, so it writes transforms straight
+ * onto five <g> elements instead of updating Vue state (which would re-render the
+ * whole SVG ~60 times a second). The robot's position is measured once per frame,
+ * not on every mouse event.
  * ------------------------------------------------------------------------- */
 const svgRef = ref<SVGSVGElement | null>(null)
-const isTracking = ref(false)
-const look = ref({ x: 0, y: 0 }) // eased position, -1..1 on each axis
+const headEl = ref<SVGGElement | null>(null)
+const faceEl = ref<SVGGElement | null>(null)
+const eyeEl = ref<SVGGElement | null>(null)
+const earEl = ref<SVGGElement | null>(null)
+const farEarEl = ref<SVGGElement | null>(null)
 
+// Only flips when tracking starts/stops (pauses the idle look-around), never per frame.
+const isTracking = ref(false)
+
+const look = { x: 0, y: 0 } // eased position, -1..1 on each axis (plain object: no reactivity)
 const target = { x: 0, y: 0 }
+const pointer = { x: 0, y: 0, fresh: false }
 let frame = 0
 
 const clamp = (v: number) => Math.max(-1, Math.min(1, v))
+const f2 = (n: number) => n.toFixed(2)
 
-// Strong enough to read clearly even at button size (~64px).
-const headStyle = computed(() => ({
-  transform: `translate(${(look.value.x * 5).toFixed(2)}px, ${(look.value.y * 4.5).toFixed(2)}px) rotate(${(look.value.x * 5).toFixed(2)}deg)`,
-  transformBox: 'fill-box',
-  transformOrigin: '50% 95%'
-}))
-// Eyes slide across the visor and squash slightly when looking to the side (3D feel).
-const eyeStyle = computed(() => ({
-  transform: `translate(${(look.value.x * 4).toFixed(2)}px, ${(look.value.y * 5.5).toFixed(2)}px) scaleX(${(1 - Math.abs(look.value.x) * 0.12).toFixed(3)})`,
-  transformBox: 'fill-box',
-  transformOrigin: 'center'
-}))
-
-/* Head turn (yaw): the face slides around the round shell and narrows, the side ear
- * swings toward/away from the viewer and the far ear peeks out when turning left.
- * The visor already sits right of centre, so it travels further to the left. */
-const faceStyle = computed(() => {
-  const yaw = look.value.x
-  const tx = yaw < 0 ? yaw * 12 : yaw * 5
-  return {
-    transform: `translateX(${tx.toFixed(2)}px) scaleX(${(1 - Math.abs(yaw) * 0.1).toFixed(3)})`,
-    transformBox: 'fill-box',
-    transformOrigin: 'center'
+/** Write the current pose onto the SVG groups. */
+const render = () => {
+  const { x, y } = look
+  if (headEl.value) {
+    headEl.value.style.transform = `translate(${f2(x * 5)}px, ${f2(y * 4.5)}px) rotate(${f2(x * 5)}deg)`
   }
-})
-const earStyle = computed(() => {
-  const yaw = look.value.x
-  const tx = yaw < 0 ? yaw * 5 : yaw * 4
-  const sx = yaw < 0 ? 1 + yaw * 0.55 : 1 + yaw * 0.15
-  return {
-    transform: `translateX(${tx.toFixed(2)}px) scaleX(${sx.toFixed(3)})`,
-    transformBox: 'fill-box',
-    transformOrigin: 'center',
-    opacity: yaw < 0 ? (1 + yaw * 0.35).toFixed(3) : 1
+  if (eyeEl.value) {
+    eyeEl.value.style.transform = `translate(${f2(x * 4)}px, ${f2(y * 5.5)}px) scaleX(${(1 - Math.abs(x) * 0.12).toFixed(3)})`
   }
-})
-const farEarStyle = computed(() => {
-  const left = Math.max(0, -look.value.x)
-  return {
-    transform: `translateX(${(-left * 3).toFixed(2)}px) scaleX(${(0.5 + left * 0.6).toFixed(3)})`,
-    transformBox: 'fill-box',
-    transformOrigin: 'center',
+  // Head turn (yaw): the face slides around the round shell and narrows; the visor sits
+  // right of centre, so it travels further to the left.
+  if (faceEl.value) {
+    faceEl.value.style.transform = `translateX(${f2(x < 0 ? x * 12 : x * 5)}px) scaleX(${(1 - Math.abs(x) * 0.1).toFixed(3)})`
+  }
+  if (earEl.value) {
+    const sx = x < 0 ? 1 + x * 0.55 : 1 + x * 0.15
+    earEl.value.style.transform = `translateX(${f2(x < 0 ? x * 5 : x * 4)}px) scaleX(${sx.toFixed(3)})`
+    earEl.value.style.opacity = x < 0 ? (1 + x * 0.35).toFixed(3) : '1'
+  }
+  if (farEarEl.value) {
+    const left = Math.max(0, -x)
+    farEarEl.value.style.transform = `translateX(${f2(-left * 3)}px) scaleX(${(0.5 + left * 0.6).toFixed(3)})`
     // While idle, the inner group's keyframes control visibility instead.
-    opacity: isTracking.value ? Math.min(1, left * 1.6).toFixed(3) : 1
+    farEarEl.value.style.opacity = isTracking.value ? Math.min(1, left * 1.6).toFixed(3) : '1'
   }
-})
+}
 
-// Ease the current position toward the target every frame for buttery motion.
+/** Turn the latest mouse position into a gaze target (once per frame). */
+const aim = () => {
+  const el = svgRef.value
+  if (!el || !pointer.fresh) return
+  pointer.fresh = false
+  const r = el.getBoundingClientRect()
+  const dx = pointer.x - (r.left + r.width / 2)
+  const dy = pointer.y - (r.top + r.height * 0.4)
+  const dist = Math.hypot(dx, dy) || 1
+  const strength = Math.min(1, dist / 160) // close to the robot = gentler
+  target.x = clamp((dx / dist) * strength)
+  target.y = clamp((dy / dist) * strength)
+}
+
+// Critically-damped easing toward the target every frame.
 const step = () => {
-  const cur = look.value
-  const nx = cur.x + (target.x - cur.x) * 0.15
-  const ny = cur.y + (target.y - cur.y) * 0.15
-  look.value = { x: nx, y: ny }
-  if (Math.abs(target.x - nx) > 0.002 || Math.abs(target.y - ny) > 0.002) {
+  aim()
+  look.x += (target.x - look.x) * 0.14
+  look.y += (target.y - look.y) * 0.14
+  render()
+  if (pointer.fresh || Math.abs(target.x - look.x) > 0.001 || Math.abs(target.y - look.y) > 0.001) {
     frame = requestAnimationFrame(step)
   } else {
     frame = 0
-    if (!target.x && !target.y) isTracking.value = false
+    if (!target.x && !target.y) {
+      isTracking.value = false
+      render()
+    }
   }
 }
 const kick = () => {
@@ -254,30 +264,35 @@ const kick = () => {
 }
 
 const onPointerMove = (e: PointerEvent) => {
-  const el = svgRef.value
-  if (!el) return
-  const r = el.getBoundingClientRect()
-  // Direction from the robot's face to the cursor. Using the angle (not raw distance)
-  // keeps the gaze responsive even when the cursor is far across the page.
-  const dx = e.clientX - (r.left + r.width / 2)
-  const dy = e.clientY - (r.top + r.height * 0.4)
-  const dist = Math.hypot(dx, dy) || 1
-  const strength = Math.min(1, dist / 160) // close to the robot = gentler
-  target.x = clamp((dx / dist) * strength)
-  target.y = clamp((dy / dist) * strength)
-  isTracking.value = true
+  pointer.x = e.clientX
+  pointer.y = e.clientY
+  pointer.fresh = true
+  if (!isTracking.value) isTracking.value = true
   kick()
 }
 
 // Cursor left the browser window: ease back to centre and resume the idle animation.
 const onPointerLeave = (e: MouseEvent) => {
   if (e.relatedTarget) return
+  pointer.fresh = false
   target.x = 0
   target.y = 0
   kick()
 }
 
 onMounted(() => {
+  // Pivot points for the moving groups (set once).
+  const setup = (el: SVGGElement | null, origin: string) => {
+    if (!el) return
+    el.style.transformBox = 'fill-box'
+    el.style.transformOrigin = origin
+  }
+  setup(headEl.value, '50% 95%')
+  setup(eyeEl.value, 'center')
+  setup(faceEl.value, 'center')
+  setup(earEl.value, 'center')
+  setup(farEarEl.value, 'center')
+
   if (!props.animated) return
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   window.addEventListener('pointermove', onPointerMove, { passive: true })
@@ -374,12 +389,13 @@ onBeforeUnmount(() => {
 .bot-animated .ear-turn { animation: ear-turn 8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 .bot-animated .far-ear-turn { animation: far-ear-turn 8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 
-/* While following the cursor, the idle look-around steps aside. */
+/* While following the cursor, the idle look-around pauses where it is
+   (pausing instead of removing it avoids a visible snap). */
 .bot-animated.is-tracking .head,
 .bot-animated.is-tracking .eyes,
 .bot-animated.is-tracking .face,
 .bot-animated.is-tracking .ear-turn {
-  animation: none;
+  animation-play-state: paused;
 }
 .bot-animated.is-tracking .far-ear-turn {
   animation: none;
