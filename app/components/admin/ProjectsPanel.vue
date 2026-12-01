@@ -72,15 +72,10 @@
           <textarea v-model.trim="form.description" required rows="3" class="input"></textarea>
         </label>
 
-        <label>
-          <span class="label">Logo image (path or URL)</span>
-          <div class="flex gap-2">
-            <input v-model.trim="form.logo" class="input" placeholder="/image/projects/my-app.png" />
-            <div class="h-[42px] w-[42px] shrink-0 overflow-hidden rounded-lg border border-line bg-zinc-950">
-              <img v-if="form.logo" :src="form.logo" alt="" class="h-full w-full object-cover" />
-            </div>
-          </div>
-        </label>
+        <div>
+          <span class="label">Logo image <span class="font-normal text-on-surface-variant">(square)</span></span>
+          <AdminImageUpload v-model="form.logo" folder="projects" aspect="square" />
+        </div>
         <label>
           <span class="label">Icon (used when no logo)</span>
           <div class="flex gap-2">

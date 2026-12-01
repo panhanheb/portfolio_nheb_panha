@@ -50,13 +50,10 @@
         <label><span class="label">Telegram username <span class="font-normal text-on-surface-variant">(without @)</span></span><input v-model="form.profile.telegram" class="input" /></label>
         <label><span class="label">GitHub URL</span><input v-model="form.profile.github_url" type="url" class="input" /></label>
         <label><span class="label">LinkedIn URL</span><input v-model="form.profile.linkedin_url" type="url" class="input" /></label>
-        <label class="sm:col-span-2">
-          <span class="label">Portrait photo (path or URL)</span>
-          <div class="flex gap-3">
-            <input v-model="form.profile.portrait_url" class="input" placeholder="/image/panha_portrait.jpg" />
-            <img v-if="form.profile.portrait_url" :src="form.profile.portrait_url" alt="" class="h-[42px] w-[42px] shrink-0 rounded-lg object-cover ring-1 ring-line" />
-          </div>
-        </label>
+        <div class="sm:col-span-2">
+          <span class="label">Portrait photo <span class="font-normal text-on-surface-variant">(square works best, shown in the hero)</span></span>
+          <AdminImageUpload v-model="form.profile.portrait_url" folder="profile" aspect="square" />
+        </div>
       </div>
 
       <!-- HERO -->
@@ -205,7 +202,7 @@
         </label>
       </div>
 
-      <p v-if="active !== 'chatbot'" class="mt-5 text-xs text-on-surface-variant">
+      <p v-if="['about', 'skills', 'footer'].includes(active)" class="mt-5 text-xs text-on-surface-variant">
         Iconify icon names (e.g. devicon:flutter, logos:dart, mdi:web) can be found at
         <a href="https://icones.js.org" target="_blank" rel="noopener" class="underline">icones.js.org</a>.
       </p>
