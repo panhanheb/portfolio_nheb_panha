@@ -11,6 +11,7 @@
         <article
           v-for="(post, index) in posts"
           :key="post.id || index"
+          v-tilt
           class="card card-hover reveal group relative flex flex-col overflow-hidden"
           :class="{ 'reveal-hidden': !isVisible }"
           :style="{ transitionDelay: `${Math.min(index, 5) * 80}ms` }"

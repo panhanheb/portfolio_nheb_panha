@@ -10,7 +10,10 @@
       <!-- Intro: each line eases in on first paint with a short stagger (pure CSS, no JS wait). -->
       <div class="lg:col-span-7">
         <p class="hero-in inline-flex items-center gap-2 rounded-full border border-line bg-background px-3 py-1 text-sm text-on-surface-variant" style="--d: 0ms">
-          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+          <span class="relative flex h-2 w-2">
+            <span class="ping-soft absolute inline-flex h-full w-full rounded-full bg-emerald-500"></span>
+            <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+          </span>
           {{ c.profile.availability }}
         </p>
 
@@ -49,7 +52,8 @@
 
       <!-- Portrait -->
       <div class="hero-in lg:col-span-5" style="--d: 150ms">
-        <div class="relative mx-auto max-w-sm lg:ml-auto lg:mr-0">
+        <div class="float-soft relative mx-auto max-w-sm lg:ml-auto lg:mr-0">
+          <div aria-hidden="true" class="glow-pulse pointer-events-none absolute -inset-8 -z-10 rounded-full bg-primary/20 blur-3xl"></div>
           <div aria-hidden="true" class="absolute -inset-3 rounded-[28px] border border-line"></div>
           <!-- Fixed aspect box + placeholder color: no layout jump, and the photo fades in once decoded. -->
           <div class="relative aspect-square overflow-hidden rounded-3xl border border-line bg-zinc-900 shadow-xl shadow-black/10">

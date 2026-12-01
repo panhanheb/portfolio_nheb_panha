@@ -7,7 +7,9 @@
         lead="Roles across mobile, web and backend development, most recent first."
       />
 
-      <ol class="relative mt-14 border-l border-line md:ml-[11rem]">
+      <ol class="relative mt-14 md:ml-[11rem]">
+        <!-- The timeline line draws itself downward when the section comes into view. -->
+        <span aria-hidden="true" class="timeline-line" :class="{ 'is-drawn': isVisible }"></span>
         <li
           v-for="(item, index) in experiences"
           :key="item.id || index"
@@ -18,9 +20,12 @@
           <!-- Marker -->
           <span
             aria-hidden="true"
-            class="absolute -left-[7px] top-1.5 h-3.5 w-3.5 rounded-full border-2 border-background"
-            :class="index === 0 ? 'bg-primary' : 'bg-line'"
-          ></span>
+            class="timeline-marker absolute -left-[7px] top-1.5 h-3.5 w-3.5 rounded-full border-2 border-background"
+            :class="[index === 0 ? 'bg-primary' : 'bg-line', { 'is-in': isVisible }]"
+            :style="{ transitionDelay: `${300 + Math.min(index, 6) * 180}ms` }"
+          >
+            <span v-if="index === 0" class="ping-soft absolute inset-0 rounded-full bg-primary"></span>
+          </span>
 
           <!-- Period (sits left of the line on desktop) -->
           <p class="mb-2 font-mono text-xs text-on-surface-variant md:absolute md:-left-[11rem] md:top-1 md:mb-0 md:w-36 md:text-right">
@@ -62,3 +67,30 @@ const { sectionRef, isVisible } = useScrollAnimate(0.05)
 
 const { experiences } = useSiteContent()
 </script>
+
+<style scoped>
+/* Vertical line that draws from top to bottom. */
+.timeline-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, rgb(var(--accent-rgb)), rgb(var(--border-rgb)) 30%);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 1.4s cubic-bezier(0.65, 0, 0.35, 1) 0.15s;
+}
+.timeline-line.is-drawn {
+  transform: scaleY(1);
+}
+
+/* Markers pop in as the line reaches them. */
+.timeline-marker {
+  transform: scale(0);
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.timeline-marker.is-in {
+  transform: scale(1);
+}
+</style>

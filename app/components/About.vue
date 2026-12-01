@@ -22,6 +22,7 @@
           <article
             v-for="(item, i) in c.about.services"
             :key="item.title"
+            v-tilt
             class="card card-hover reveal p-6"
             :class="{ 'reveal-hidden': !isVisible }"
             :style="{ transitionDelay: `${i * 80}ms` }"
