@@ -34,41 +34,53 @@
         <article
           v-for="(project, index) in filteredProjects"
           :key="project.id || index"
-          class="card card-hover reveal group flex flex-col overflow-hidden"
+          class="project-card reveal group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-background p-6 sm:p-7"
           :class="{ 'reveal-hidden': !isVisible }"
           :style="{ transitionDelay: `${Math.min(index, 5) * 70}ms` }"
         >
-          <div class="flex items-center justify-between border-b border-line bg-surface px-6 py-5">
-            <div v-if="project.logo" class="h-12 w-12 overflow-hidden rounded-xl border border-line bg-zinc-950">
-              <img :src="project.logo" :alt="`${project.title} logo`" class="h-full w-full object-cover" loading="lazy" width="48" height="48" />
+          <!-- Soft accent wash, one continuous surface (no split header) -->
+          <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/[0.06] to-transparent"></div>
+
+          <!-- Logo + title -->
+          <div class="relative flex items-start gap-4">
+            <div class="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white shadow-md shadow-black/10 ring-1 ring-black/5 dark:ring-white/10">
+              <img v-if="project.logo" :src="project.logo" :alt="`${project.title} logo`" class="h-full w-full object-cover" loading="lazy" width="64" height="64" />
+              <div v-else class="flex h-full w-full items-center justify-center bg-surface">
+                <Icon :name="project.icon" class="text-3xl" />
+              </div>
             </div>
-            <div v-else class="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-background">
-              <Icon :name="project.icon" class="text-2xl" />
+            <div class="min-w-0 flex-1 pt-1">
+              <div class="flex items-center justify-between gap-2">
+                <p class="truncate text-xs font-semibold uppercase tracking-wider text-primary">{{ project.category }}</p>
+                <span v-if="project.status" class="shrink-0 rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-on-surface-variant">
+                  {{ project.status }}
+                </span>
+              </div>
+              <h3 class="mt-1.5 text-xl font-semibold leading-snug tracking-tight text-on-surface">{{ project.title }}</h3>
             </div>
-            <span v-if="project.status" class="text-xs font-medium text-on-surface-variant">
-              {{ project.status }}
+          </div>
+
+          <p class="relative mt-5 line-clamp-3 text-[15px] leading-relaxed text-on-surface-variant">{{ project.description }}</p>
+
+          <div class="relative mb-6 mt-5 flex flex-wrap gap-2">
+            <span v-for="tech in project.tags" :key="tech.name" class="chip !rounded-full !px-3">
+              <Icon :name="tech.icon" class="text-xs" />
+              {{ tech.name }}
             </span>
           </div>
 
-          <div class="flex flex-1 flex-col p-6">
-            <p class="text-xs font-semibold uppercase tracking-wider text-primary">{{ project.category }}</p>
-            <h3 class="mt-2 text-lg font-semibold text-on-surface">{{ project.title }}</h3>
-            <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-on-surface-variant">{{ project.description }}</p>
-
-            <div class="mt-5 flex flex-wrap gap-1.5">
-              <span v-for="tech in project.tags" :key="tech.name" class="chip">
-                <Icon :name="tech.icon" class="text-xs" />
-                {{ tech.name }}
-              </span>
-            </div>
-
+          <!-- Footer: always at the bottom so every card lines up -->
+          <div class="relative mt-auto flex items-center justify-between border-t border-line/70 pt-5">
             <button
-              class="mt-auto inline-flex items-center gap-1 self-start pt-6 text-sm font-medium text-primary hover:underline"
+              class="inline-flex items-center gap-1.5 text-sm font-medium text-primary after:absolute after:inset-0 after:content-[''] focus:outline-none"
+              :aria-label="`View details for ${project.title}`"
               @click="activeModalProject = project"
             >
               View details
-              <span class="material-symbols-outlined text-[16px] transition-transform group-hover:translate-x-0.5">arrow_forward</span>
             </button>
+            <span aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-full border border-line text-on-surface-variant transition-colors duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-white dark:group-hover:text-zinc-950">
+              <span class="material-symbols-outlined text-[18px]">arrow_outward</span>
+            </span>
           </div>
         </article>
       </div>
@@ -196,6 +208,19 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* One smooth surface: soft border glow on hover (keeps the scroll fade-in). */
+.project-card {
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+.project-card:hover {
+  border-color: rgb(var(--accent-rgb) / 0.4);
+  box-shadow: 0 12px 32px -16px rgb(var(--accent-rgb) / 0.35);
+}
+
 .modal-enter-active,
 .modal-leave-active {
   transition: opacity 0.2s ease;
