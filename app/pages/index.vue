@@ -2,6 +2,7 @@
   <HeroSection />
   <About />
   <WorkTimeline />
+  <Education />
   <Portfolio />
   <Skills />
   <Blog />

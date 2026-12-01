@@ -138,6 +138,58 @@
         </div>
       </div>
 
+      <!-- EDUCATION -->
+      <div v-else-if="active === 'education'" class="space-y-5">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label><span class="label">Heading</span><input v-model="form.education.title" class="input" /></label>
+          <label><span class="label">Intro line <span class="font-normal text-on-surface-variant">(optional)</span></span><input v-model="form.education.lead" class="input" /></label>
+        </div>
+
+        <div>
+          <span class="label">Degrees & schools</span>
+          <div class="space-y-3">
+            <div v-for="(edu, ei) in form.education.items" :key="ei" class="rounded-xl border border-line p-4">
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-sm font-medium text-on-surface">
+                  <span class="material-symbols-outlined text-[20px] text-primary">school</span>
+                  {{ edu.degree || 'New entry' }}
+                </span>
+                <div class="flex gap-1">
+                  <button type="button" class="btn-secondary !px-2 !py-1" :disabled="ei === 0" aria-label="Move up" @click="moveEducation(ei, -1)">
+                    <span class="material-symbols-outlined text-[18px]">arrow_upward</span>
+                  </button>
+                  <button type="button" class="btn-secondary !px-2 !py-1" :disabled="ei === form.education.items.length - 1" aria-label="Move down" @click="moveEducation(ei, 1)">
+                    <span class="material-symbols-outlined text-[18px]">arrow_downward</span>
+                  </button>
+                  <button type="button" class="btn-secondary !px-2 !py-1 hover:!border-rose-400 hover:!text-rose-600" aria-label="Delete" @click="removeEducation(ei)">
+                    <span class="material-symbols-outlined text-[18px]">delete</span>
+                  </button>
+                </div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <label class="sm:col-span-2"><span class="label">Degree / qualification *</span><input v-model="edu.degree" class="input" placeholder="Master of Information Technology Engineering (ITE)" /></label>
+                <label class="sm:col-span-2"><span class="label">School / university</span><input v-model="edu.school" class="input" placeholder="Royal University of Phnom Penh (RUPP)" /></label>
+                <div class="sm:col-span-2">
+                  <span class="label">School logo <span class="font-normal text-on-surface-variant">(optional, square; ITE and RUPP logos are added automatically)</span></span>
+                  <AdminImageUpload v-model="edu.logo" folder="education" aspect="square" />
+                </div>
+                <label><span class="label">Period <span class="font-normal text-on-surface-variant">(optional)</span></span><input v-model="edu.period" class="input" placeholder="2022 — 2024" /></label>
+                <label><span class="label">Location <span class="font-normal text-on-surface-variant">(optional)</span></span><input v-model="edu.location" class="input" placeholder="Phnom Penh, Cambodia" /></label>
+                <label class="sm:col-span-2"><span class="label">Details <span class="font-normal text-on-surface-variant">(optional: thesis, honours, focus)</span></span><textarea v-model="edu.description" rows="2" class="input"></textarea></label>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            @click="form.education.items.push({ degree: '', school: '', logo: '', period: '', location: '', description: '' })"
+          >
+            <span class="material-symbols-outlined text-[18px]">add</span>Add degree
+          </button>
+          <p class="mt-1 text-xs text-on-surface-variant">Remove every entry to hide the Education section from your website.</p>
+        </div>
+      </div>
+
       <!-- CONTACT -->
       <div v-else-if="active === 'contact'" class="space-y-4">
         <label class="block"><span class="label">Heading</span><input v-model="form.contact.title" class="input" /></label>
@@ -232,6 +284,7 @@ const sections: { key: SiteSection; label: string; icon: string; where: string }
   { key: 'hero', label: 'Hero', icon: 'home', where: 'Top of the home page' },
   { key: 'about', label: 'About', icon: 'info', where: 'About section' },
   { key: 'skills', label: 'Skills', icon: 'construction', where: 'Skills section' },
+  { key: 'education', label: 'Education', icon: 'school', where: 'Education section (after Experience)' },
   { key: 'contact', label: 'Contact', icon: 'mail', where: 'Contact section' },
   { key: 'footer', label: 'Footer', icon: 'bottom_navigation', where: 'Footer at the bottom of every page' },
   { key: 'chatbot', label: 'Chatbot', icon: 'smart_toy', where: 'AI assistant in the bottom-right corner' }
@@ -309,6 +362,17 @@ const moveGroup = (i: number, dir: -1 | 1) => {
   const [item] = g.splice(i, 1)
   g.splice(j, 0, item!)
 }
+const moveEducation = (i: number, dir: -1 | 1) => {
+  const list = form.education.items
+  const j = i + dir
+  if (j < 0 || j >= list.length) return
+  const [item] = list.splice(i, 1)
+  list.splice(j, 0, item!)
+}
+const removeEducation = (i: number) => {
+  if (confirm(`Delete "${form.education.items[i]?.degree || 'this entry'}"?`)) form.education.items.splice(i, 1)
+}
+
 const removeGroup = (i: number) => {
   if (confirm(`Delete the "${form.skills.groups[i]?.title || 'untitled'}" group and its skills?`)) form.skills.groups.splice(i, 1)
 }

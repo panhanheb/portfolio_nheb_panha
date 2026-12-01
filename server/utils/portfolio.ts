@@ -103,6 +103,10 @@ export const buildSystemPrompt = (ctx: PortfolioContext) => {
   const projectLines = ctx.projects
     .map(p => `- ${p.title} [${p.category}]: ${p.description}${p.tags.length ? ` Built with ${p.tags.join(', ')}.` : ''}${p.demo_url ? ` Demo: ${p.demo_url}` : ''}`)
     .join('\n')
+  const eduLines = ctx.content.education.items
+    .filter(e => e.degree?.trim())
+    .map(e => `- ${e.degree}${e.school ? `, ${e.school}` : ''}${e.period ? ` (${e.period})` : ''}${e.description ? `. ${e.description}` : ''}`)
+    .join('\n')
   const postLines = ctx.posts.map(p => `- "${p.title}" (${p.category}): ${p.summary}`).join('\n')
   const contactLines = [
     profile.email && `Email: ${profile.email}`,
@@ -132,6 +136,9 @@ Working style: ${skills.practices.join('; ')}
 
 EXPERIENCE (most recent first)
 ${expLines}
+
+EDUCATION
+${eduLines || '- Not listed'}
 
 PROJECTS
 ${projectLines}
@@ -164,6 +171,14 @@ export const builtInAnswer = (rawPrompt: string, ctx: PortfolioContext): string 
   if (has('contact', 'email', 'telegram', 'reach', 'phone')) {
     const ways = [`email at ${profile.email}`, profile.telegram && `Telegram @${profile.telegram}`, 'the contact form on this page'].filter(Boolean) as string[]
     return `You can contact ${first} via ${list(ways)}.`
+  }
+  if (has('education', 'degree', 'study', 'studied', 'university', 'school', 'master', 'bachelor', 'qualification')) {
+    const degrees = ctx.content.education.items
+      .filter(e => e.degree?.trim())
+      .map(e => `${e.degree}${e.school ? ` from ${e.school}` : ''}`)
+    return degrees.length
+      ? `${first} holds a ${list(degrees)}.`
+      : `See the Education section for ${first}'s academic background.`
   }
   if (has('experience', 'career', 'worked', 'company', 'background')) {
     const roles = ctx.experiences.slice(0, 3).map(e => `${e.role} at ${e.company} (${e.period})`)

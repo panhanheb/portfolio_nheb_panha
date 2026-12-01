@@ -8,6 +8,15 @@ export interface Fact { label: string; value: string }
 export interface ServiceCard { icon: string; title: string; body: string }
 export interface SkillItem { name: string; icon: string; note: string }
 export interface SkillGroup { title: string; icon: string; items: SkillItem[] }
+export interface EducationItem {
+  degree: string
+  school: string
+  /** School logo (path or uploaded URL), optional */
+  logo: string
+  period: string
+  location: string
+  description: string
+}
 
 export interface SiteContent {
   profile: {
@@ -26,6 +35,11 @@ export interface SiteContent {
   about: { title: string; paragraphs: string[]; core_stack: IconItem[]; services: ServiceCard[] }
   skills: { title: string; lead: string; groups: SkillGroup[]; practices: string[] }
   contact: { title: string; lead: string }
+  education: {
+    title: string
+    lead: string
+    items: EducationItem[]
+  }
   footer: { tagline: string; services: IconItem[]; tech: IconItem[] }
   chatbot: {
     /** Header title in the chat window */
@@ -155,6 +169,28 @@ export const DEFAULT_CONTENT: SiteContent = {
   contact: {
     title: "Let's work together",
     lead: "Have a mobile app, web platform or backend project in mind? Send me a message and I'll get back to you within one or two working days."
+  },
+  education: {
+    title: 'Education',
+    lead: 'Academic background behind my engineering work.',
+    items: [
+      {
+        degree: 'Master of Information Technology Engineering (ITE)',
+        school: 'Graduate School of Science, Royal University of Phnom Penh (RUPP)',
+        logo: '/image/education/ite.png',
+        period: '',
+        location: 'Phnom Penh, Cambodia',
+        description: ''
+      },
+      {
+        degree: 'Bachelor Degree of Information Technology (IT)',
+        school: 'Graduate School of Science, Royal University of Phnom Penh (RUPP)',
+        logo: '/image/education/rupp.png',
+        period: '',
+        location: 'Phnom Penh, Cambodia',
+        description: ''
+      }
+    ]
   },
   footer: {
     tagline: 'Building scalable mobile and web applications with Flutter, Nuxt, Supabase and modern technologies.',
