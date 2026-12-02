@@ -1,17 +1,22 @@
+import { computed } from 'vue'
 import { useSupabase } from '~/composables/useSupabase'
+import { useI18n } from '~/composables/useI18n'
 
 /* ---------------------------------------------------------------------------
  * Editable website content.
  * Each section is one JSON document in the Supabase `site_content` table (key -> value).
- * The defaults below are what the site shows until a section is saved from /admin,
- * so the site always works, even without Supabase.
+ * Khmer translations live in rows keyed "<section>:km" and only hold the text fields.
+ * The built-in defaults show until a section is saved from /admin, so the site
+ * always works, even without Supabase.
  * ------------------------------------------------------------------------- */
 
 import {
   DEFAULT_CONTENT,
+  DEFAULT_CONTENT_KM,
   DEFAULT_EXPERIENCES,
   clone,
   mergeSection,
+  pickTranslatable,
   type SiteContent,
   type SiteSection,
   type Experience
@@ -21,11 +26,28 @@ export * from '#shared/siteContent'
 
 let loading: Promise<void> | null = null
 
+type KmContent = { [K in SiteSection]?: Partial<SiteContent[K]> }
+
 export const useSiteContent = () => {
   const { getClient } = useSupabase()
+  const { locale } = useI18n()
 
-  const content = useState<SiteContent>('site-content', () => clone(DEFAULT_CONTENT))
+  /** English (base) content: every field. */
+  const baseContent = useState<SiteContent>('site-content', () => clone(DEFAULT_CONTENT))
+  /** Khmer text overrides per section (saved ones win over the built-in Khmer defaults). */
+  const kmContent = useState<KmContent>('site-content-km', () => clone(DEFAULT_CONTENT_KM))
   const experiences = useState<Experience[]>('site-experiences', () => clone(DEFAULT_EXPERIENCES))
+
+  /** What the site shows: English, with Khmer text laid over it when Khmer is selected. */
+  const content = computed<SiteContent>(() => {
+    if (locale.value !== 'km') return baseContent.value
+    const out = { ...baseContent.value } as SiteContent
+    for (const key of Object.keys(out) as SiteSection[]) {
+      const km = kmContent.value[key]
+      if (km) (out as any)[key] = { ...baseContent.value[key], ...pickTranslatable(key, km as any) }
+    }
+    return out
+  })
 
   /** Load everything once per page view (all sections share one request). */
   const load = (force = false) => {
@@ -40,10 +62,15 @@ export const useSiteContent = () => {
         ])
         if (rows?.length) {
           const next = clone(DEFAULT_CONTENT)
+          const nextKm: KmContent = clone(DEFAULT_CONTENT_KM)
           for (const row of rows) {
-            if (row.key in next) (next as any)[row.key] = mergeSection(row.key as SiteSection, row.value)
+            const [section, lang] = String(row.key).split(':') as [SiteSection, string | undefined]
+            if (!(section in next)) continue
+            if (lang === 'km') (nextKm as any)[section] = { ...(nextKm[section] ?? {}), ...pickTranslatable(section, row.value) }
+            else if (!lang) (next as any)[section] = mergeSection(section, row.value)
           }
-          content.value = next
+          baseContent.value = next
+          kmContent.value = nextKm
         }
         if (exp?.length) {
           experiences.value = exp.map((e: any) => ({
@@ -59,5 +86,5 @@ export const useSiteContent = () => {
     return loading
   }
 
-  return { content, experiences, load, mergeSection }
+  return { content, baseContent, kmContent, experiences, load, mergeSection }
 }

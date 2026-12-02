@@ -16,12 +16,12 @@
               <h3 class="text-sm font-semibold text-on-surface">{{ bot.title }}</h3>
               <div class="flex items-center gap-1.5">
                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                <span class="text-xs text-on-surface-variant">{{ hasAdminReply ? `AI assistant · ${ownerName} is here too` : 'AI assistant · usually instant' }}</span>
+                <span class="text-xs text-on-surface-variant">{{ hasAdminReply ? t('chat.statusOwner', { name: ownerName }) : t('chat.status') }}</span>
               </div>
             </div>
           </div>
 
-          <button @click="isOpen = false" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-white/30 hover:text-on-surface dark:hover:bg-white/10" aria-label="Close chat">
+          <button @click="isOpen = false" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-white/30 hover:text-on-surface dark:hover:bg-white/10" :aria-label="t('chat.close')">
             <span class="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
@@ -43,10 +43,10 @@
             <span v-if="msg.role === 'admin'" class="bubble-label inline-flex items-center gap-1.5">
               <img src="/image/panha_avatar.jpg" alt="" class="h-4 w-4 rounded-full object-cover" />
               {{ ownerName }}
-              <span class="rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Live</span>
+              <span class="rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">{{ t('chat.live') }}</span>
             </span>
             <span v-else class="bubble-label">
-              {{ msg.role === 'user' ? 'You' : 'Assistant' }}
+              {{ msg.role === 'user' ? t('chat.you') : t('chat.assistantShort') }}
             </span>
             <div :class="[
               'bubble text-xs leading-relaxed shadow-sm whitespace-pre-line',
@@ -60,7 +60,7 @@
           <!-- Typing Indicator -->
           <Transition name="msg">
           <div v-if="isTyping" class="flex flex-col items-start">
-            <span class="bubble-label">Assistant</span>
+            <span class="bubble-label">{{ t('chat.assistantShort') }}</span>
             <div class="bubble bubble-bot flex gap-1.5 shadow-sm">
               <span class="dot-bounce" style="animation-delay: 0s"></span>
               <span class="dot-bounce" style="animation-delay: 0.18s"></span>
@@ -75,11 +75,11 @@
           <form @submit.prevent="handleSend" class="relative group">
             <input v-model="input" 
                    type="text" 
-                   placeholder="Ask about skills, projects or availability" aria-label="Message" 
+                   :placeholder="t('chat.inputPlaceholder')" :aria-label="t('contact.message')" 
                    class="chat-input"
                    :disabled="isTyping" />
             <button type="submit" 
-                    class="send-button" aria-label="Send message"
+                    class="send-button" :aria-label="t('chat.send')"
                     :disabled="!input.trim() || isTyping">
               <span class="material-symbols-outlined text-xs">send</span>
             </button>
@@ -91,7 +91,7 @@
     <!-- Floating Trigger FAB -->
     <button @click="isOpen = !isOpen" 
             class="pointer-events-auto relative h-16 w-16 rounded-full transition-transform duration-300 hover:scale-105 active:scale-95"
-            :aria-label="isOpen ? 'Close chat' : 'Open chat assistant'" :aria-expanded="isOpen">
+            :aria-label="isOpen ? t('chat.close') : t('chat.openShort')" :aria-expanded="isOpen">
 
       <!-- The robot always stays as the button -->
       <span class="absolute inset-0">
@@ -102,7 +102,7 @@
       <span
         v-if="!isOpen && unreadReplies"
         class="absolute -right-0.5 -top-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white shadow-lg ring-2 ring-background"
-        :aria-label="`${unreadReplies} new message${unreadReplies > 1 ? 's' : ''}`"
+        :aria-label="t('chat.newMessages', { n: unreadReplies })"
       >{{ unreadReplies }}</span>
 
       <!-- Small close badge while the chat is open -->
@@ -120,6 +120,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 import { useSupabase } from '~/composables/useSupabase'
 
 const isOpen = ref(false)
@@ -129,6 +130,7 @@ const messageContainer = ref(null)
 
 // Title, greeting and suggestion buttons are edited in /admin -> Website -> Chatbot.
 const { content, load } = useSiteContent()
+const { t } = useI18n()
 load()
 const bot = computed(() => content.value.chatbot)
 const ownerName = computed(() => content.value.profile.name.trim().split(/\s+/).pop() || 'Owner')
@@ -234,7 +236,7 @@ const handleSend = async () => {
 
     messages.value.push({ role: 'assistant', content: data.responseText })
   } catch {
-    messages.value.push({ role: 'assistant', content: 'Sorry, I couldn’t reply just now. Please try again in a moment.' })
+    messages.value.push({ role: 'assistant', content: t('chat.error') })
   } finally {
     isTyping.value = false
     save()

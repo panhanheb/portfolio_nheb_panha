@@ -37,7 +37,7 @@
 
       <!-- Quick links -->
       <nav aria-label="Footer">
-        <h3 class="footer-heading">Quick Links</h3>
+        <h3 class="footer-heading">{{ t('footer.quickLinks') }}</h3>
         <ul class="mt-6 space-y-3">
           <li v-for="link in quickLinks" :key="link.href">
             <a :href="link.href" class="group flex items-center justify-between text-[15px] text-on-surface-variant transition-colors hover:text-primary lg:max-w-[13rem]">
@@ -50,7 +50,7 @@
 
       <!-- Services -->
       <div>
-        <h3 class="footer-heading">Services</h3>
+        <h3 class="footer-heading">{{ t('footer.services') }}</h3>
         <ul class="mt-6 space-y-3.5">
           <li v-for="service in c.footer.services" :key="service.name" class="flex items-center gap-3 text-[15px] text-on-surface-variant">
             <Icon :name="service.icon" class="shrink-0 text-xl text-primary" />
@@ -61,7 +61,7 @@
 
       <!-- Contact -->
       <div>
-        <h3 class="footer-heading">Contact Info</h3>
+        <h3 class="footer-heading">{{ t('footer.contactInfo') }}</h3>
         <ul class="mt-6 space-y-3.5 text-[15px]">
           <li class="flex items-center gap-3 text-on-surface-variant">
             <Icon name="mdi:map-marker-outline" class="shrink-0 text-xl text-primary" />
@@ -93,10 +93,10 @@
     <div class="border-t border-line">
       <div class="container-page flex flex-col items-center justify-between gap-5 py-6 text-sm text-on-surface-variant sm:flex-row">
         <div class="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
-          <p>&copy; {{ year }} {{ c.profile.name }}. All rights reserved.</p>
+          <p>&copy; {{ year }} {{ c.profile.name }}. {{ t('footer.rights') }}</p>
           <span aria-hidden="true" class="hidden h-5 w-px bg-line sm:block"></span>
           <p class="inline-flex items-center gap-1.5">
-            Made with <Icon name="mdi:heart" class="text-rose-500" aria-label="love" /> in Cambodia
+            {{ t('footer.madeWith') }} <Icon name="mdi:heart" class="text-rose-500" aria-label="love" /> {{ t('footer.inCambodia') }}
           </p>
         </div>
       </div>
@@ -107,9 +107,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 
 const year = new Date().getFullYear()
 const { content: c } = useSiteContent()
+const { t } = useI18n()
 
 // "Nheb Panha" -> "Nheb" + highlighted "Panha"
 const firstName = computed(() => c.value.profile.name.split(' ').slice(0, -1).join(' ') || c.value.profile.name)
@@ -128,13 +130,13 @@ const socialLinks = computed(() => {
   ].filter(s => s.href)
 })
 
-const quickLinks = [
-  { name: 'Home', href: '#hero' },
-  { name: 'About Me', href: '#about' },
-  { name: 'Projects', href: '#portfolio' },
-  { name: 'Blog', href: '#blog' },
-  { name: 'Contact', href: '#contact' }
-]
+const quickLinks = computed(() => [
+  { name: t('footer.home'), href: '#hero' },
+  { name: t('footer.aboutMe'), href: '#about' },
+  { name: t('footer.projects'), href: '#portfolio' },
+  { name: t('footer.blog'), href: '#blog' },
+  { name: t('footer.contact'), href: '#contact' }
+])
 
 </script>
 

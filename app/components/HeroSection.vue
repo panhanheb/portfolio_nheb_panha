@@ -30,14 +30,14 @@
 
         <div class="hero-in mt-8 flex flex-wrap items-center gap-3" style="--d: 240ms">
           <a href="#portfolio" class="btn-primary group" @click="(e) => scrollTo('#portfolio', e)">
-            View my work
+            {{ t('hero.viewWork') }}
             <span class="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
           </a>
           <a href="#contact" class="btn-secondary" @click="(e) => scrollTo('#contact', e)">
-            Get in touch
+            {{ t('hero.getInTouch') }}
           </a>
           <a v-if="c.profile.github_url" :href="c.profile.github_url" target="_blank" rel="noopener noreferrer"
-             class="btn-secondary !px-3" aria-label="GitHub profile">
+             class="btn-secondary !px-3" :aria-label="t('hero.github')">
             <Icon name="mdi:github" class="text-xl" />
           </a>
         </div>
@@ -60,7 +60,7 @@
             <img
               ref="photo"
               :src="c.profile.portrait_url"
-              :alt="`Portrait of ${c.profile.name}`"
+              :alt="t('hero.portrait', { name: c.profile.name })"
               width="840"
               height="840"
               fetchpriority="high"
@@ -85,8 +85,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 
 const { content: c } = useSiteContent()
+const { t } = useI18n()
 
 const photo = ref<HTMLImageElement | null>(null)
 const photoLoaded = ref(false)

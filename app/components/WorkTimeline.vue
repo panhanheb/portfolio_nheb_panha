@@ -2,9 +2,9 @@
   <section id="timeline" class="section">
     <div ref="sectionRef" class="container-page">
       <SectionHeading
-        eyebrow="Experience"
-        title="Where I've worked"
-        lead="Roles across mobile, web and backend development, most recent first."
+        :eyebrow="t('experience.eyebrow')"
+        :title="t('experience.title')"
+        :lead="t('experience.lead')"
       />
 
       <ol class="relative mt-14 md:ml-[11rem]">
@@ -62,10 +62,12 @@
 <script setup lang="ts">
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 
 const { sectionRef, isVisible } = useScrollAnimate(0.05)
 
 const { experiences } = useSiteContent()
+const { t } = useI18n()
 </script>
 
 <style scoped>

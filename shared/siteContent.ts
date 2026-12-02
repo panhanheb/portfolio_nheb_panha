@@ -279,3 +279,120 @@ export const mergeSection = <K extends SiteSection>(key: K, saved: unknown): Sit
   }
   return base as SiteContent[K]
 }
+
+/* ---------------------------------------------------------------------------
+ * Khmer (ខ្មែរ) translations
+ * Stored in Supabase as site_content rows with keys like "about:km".
+ * Only text is translated; links, emails, icons and logos are shared with English.
+ * ------------------------------------------------------------------------- */
+
+/** Fields that can differ per language (everything else is shared). */
+export const TRANSLATABLE_FIELDS: { [K in SiteSection]: (keyof SiteContent[K])[] } = {
+  profile: ['role', 'availability', 'location'],
+  hero: ['intro', 'facts'],
+  about: ['title', 'paragraphs', 'services'],
+  skills: ['title', 'lead', 'groups', 'practices'],
+  education: ['title', 'lead', 'items'],
+  contact: ['title', 'lead'],
+  footer: ['tagline', 'services'],
+  chatbot: ['title', 'greeting', 'suggestions']
+}
+
+export const kmKey = (section: SiteSection) => `${section}:km`
+
+/** Keep only the translatable fields of a section. */
+export const pickTranslatable = <K extends SiteSection>(key: K, value: Partial<SiteContent[K]> | undefined) => {
+  const out: Record<string, unknown> = {}
+  if (!value) return out
+  for (const f of TRANSLATABLE_FIELDS[key] as string[]) {
+    if ((value as any)[f] !== undefined) out[f] = (value as any)[f]
+  }
+  return out as Partial<SiteContent[K]>
+}
+
+export const DEFAULT_CONTENT_KM: { [K in SiteSection]?: Partial<SiteContent[K]> } = {
+  profile: {
+    role: 'អ្នកអភិវឌ្ឍន៍ Flutter និង Full-Stack',
+    availability: 'អាចទទួលការងារ Freelance និងការងារពេញម៉ោង',
+    location: 'ភ្នំពេញ, កម្ពុជា'
+  },
+  hero: {
+    intro:
+      'ខ្ញុំបង្កើតកម្មវិធីទូរស័ព្ទឆ្លងវេទិកា និងប្រព័ន្ធគេហទំព័រពីដើមដល់ចប់ ចាប់ពីមូលដ្ឋានទិន្នន័យ និង API រហូតដល់ចំណុចប្រទាក់ដ៏ស្រស់ស្អាត។ ខ្ញុំធ្វើការជាចម្បងជាមួយ Flutter, Nuxt, Laravel និង Supabase ហើយយកបទពិសោធន៍ផ្នែកគណនេយ្យមកប្រើក្នុងផលិតផលដែលភាពត្រឹមត្រូវនៃទិន្នន័យមានសារៈសំខាន់។',
+    facts: [
+      { label: 'ផ្តោតលើ', value: 'ទូរស័ព្ទ និងគេហទំព័រ' },
+      { label: 'ចាប់ផ្តើមតាំងពី', value: '2022' },
+      { label: 'បច្ចេកវិទ្យាស្នូល', value: 'Flutter · Nuxt' }
+    ]
+  },
+  about: {
+    title: 'អ្នកអភិវឌ្ឍន៍ដែលយកចិត្តទុកដាក់លើព័ត៌មានលម្អិត និងទិន្នន័យ',
+    paragraphs: [
+      'ខ្ញុំជាអ្នកអភិវឌ្ឍន៍ Full-Stack នៅភ្នំពេញ ដែលមានជំនាញលើកម្មវិធីទូរស័ព្ទឆ្លងវេទិកាដោយប្រើ Flutter និងកម្មវិធីគេហទំព័រទំនើបដោយប្រើ Nuxt និង Vue។',
+      'មុនពេលចូលវិស័យកម្មវិធី ខ្ញុំបានសិក្សាផ្នែកគណនេយ្យ។ វាជួយឱ្យខ្ញុំរចនាទិន្នន័យដោយប្រុងប្រយ័ត្ន គ្រប់គ្រងស្ថានភាពឱ្យមានស្ថិរភាព និងបង្កើតចំណុចប្រទាក់ដែលធ្វើឱ្យព័ត៌មានស្មុគស្មាញងាយយល់។',
+      'ខ្ញុំយកចិត្តទុកដាក់លើស្ថាបត្យកម្មស្អាត ការកំណត់ប្រភេទទិន្នន័យតឹងរ៉ឹង និងការចេញផលិតផលដែលដំណើរការបានល្អក្នុងការប្រើប្រាស់ពិត ហើយខ្ញុំចូលចិត្តទទួលខុសត្រូវលើមុខងារនីមួយៗ ចាប់ពីគ្រោងមូលដ្ឋានទិន្នន័យរហូតដល់ចំណុចប្រទាក់ចុងក្រោយ។'
+    ],
+    services: [
+      { icon: 'smartphone', title: 'កម្មវិធីទូរស័ព្ទ', body: 'កម្មវិធី Flutter ឆ្លងវេទិកាសម្រាប់ iOS និង Android ជាមួយការគ្រប់គ្រងស្ថានភាពស្អាត (BLoC, Riverpod) និងអាចប្រើបានពេលគ្មានអ៊ីនធឺណិត។' },
+      { icon: 'web', title: 'កម្មវិធីគេហទំព័រ', body: 'កម្មវិធី Nuxt និង Vue ដែលលឿន ឆ្លើយតបគ្រប់អេក្រង់ ប្រើ TypeScript ងាយស្រួលប្រើ និងមានរចនាសម្ព័ន្ធងាយថែទាំ។' },
+      { icon: 'dns', title: 'Backend និង API', body: 'REST API ដោយ Laravel និង Node.js ការផ្ទៀងផ្ទាត់អ្នកប្រើ ការងារផ្ទៃខាងក្រោយ និងការភ្ជាប់សេវាដូចជាការទូទាត់ និង Telegram។' },
+      { icon: 'database', title: 'ទិន្នន័យ និងមូលដ្ឋានទិន្នន័យ', body: 'ការរចនាគ្រោង PostgreSQL និង MySQL, Supabase ជាមួយសុវត្ថិភាពកម្រិតជួរ (RLS) និងរបាយការណ៍សម្រាប់ទិន្នន័យហិរញ្ញវត្ថុ។' }
+    ]
+  },
+  skills: {
+    title: 'ឧបករណ៍ និងបច្ចេកវិទ្យា',
+    lead: 'បច្ចេកវិទ្យាដែលខ្ញុំប្រើប្រចាំថ្ងៃ ដោយចាត់ជាក្រុមតាមតួនាទីក្នុងផលិតផល។',
+    practices: [
+      'ស្ថាបត្យកម្មស្អាត ដែលបែងចែកច្បាស់រវាង UI ស្ថានភាព និងស្រទាប់ទិន្នន័យ',
+      'ការកំណត់ប្រភេទទិន្នន័យតឹងរ៉ឹងក្នុង TypeScript និង Dart ដើម្បីរកកំហុសមុនពេលចេញផ្សាយ',
+      'សុវត្ថិភាពកម្រិតមូលដ្ឋានទិន្នន័យ ជាមួយគោលការណ៍កម្រិតជួរ',
+      'ចំណុចប្រទាក់ដែលឆ្លើយតប និងងាយស្រួលប្រើលើគ្រប់ទំហំអេក្រង់'
+    ]
+  },
+  education: {
+    title: 'ការអប់រំ',
+    lead: 'ប្រវត្តិការសិក្សាដែលជាមូលដ្ឋាននៃការងារវិស្វកម្មរបស់ខ្ញុំ។',
+    items: [
+      {
+        degree: 'អនុបណ្ឌិតវិស្វកម្មបច្ចេកវិទ្យាព័ត៌មាន (ITE)',
+        school: 'សាលាក្រោយឧត្តមសិក្សាវិទ្យាសាស្ត្រ សាកលវិទ្យាល័យភូមិន្ទភ្នំពេញ (RUPP)',
+        logo: '/image/education/ite.png',
+        period: '',
+        location: 'ភ្នំពេញ, កម្ពុជា',
+        description: ''
+      },
+      {
+        degree: 'បរិញ្ញាបត្របច្ចេកវិទ្យាព័ត៌មាន (IT)',
+        school: 'សាលាក្រោយឧត្តមសិក្សាវិទ្យាសាស្ត្រ សាកលវិទ្យាល័យភូមិន្ទភ្នំពេញ (RUPP)',
+        logo: '/image/education/rupp.png',
+        period: '',
+        location: 'ភ្នំពេញ, កម្ពុជា',
+        description: ''
+      }
+    ]
+  },
+  contact: {
+    title: 'តោះធ្វើការជាមួយគ្នា',
+    lead: 'មានគម្រោងកម្មវិធីទូរស័ព្ទ គេហទំព័រ ឬ backend មែនទេ? ផ្ញើសារមកខ្ញុំ ហើយខ្ញុំនឹងឆ្លើយតបក្នុងរយៈពេលមួយ ទៅពីរថ្ងៃធ្វើការ។'
+  },
+  footer: {
+    tagline: 'បង្កើតកម្មវិធីទូរស័ព្ទ និងគេហទំព័រដែលអាចពង្រីកបាន ដោយប្រើ Flutter, Nuxt, Supabase និងបច្ចេកវិទ្យាទំនើប។',
+    services: [
+      { name: 'អភិវឌ្ឍកម្មវិធីទូរស័ព្ទ', icon: 'mdi:cellphone' },
+      { name: 'អភិវឌ្ឍគេហទំព័រ', icon: 'mdi:web' },
+      { name: 'Backend និង REST API', icon: 'mdi:code-tags' },
+      { name: 'ដំណោះស្រាយ Supabase', icon: 'mdi:cloud-outline' },
+      { name: 'ប្រឹក្សាយោបល់ Flutter', icon: 'mdi:lightning-bolt' }
+    ]
+  },
+  chatbot: {
+    title: 'ជំនួយការ AI របស់ Panha',
+    greeting: 'សួស្តី! ខ្ញុំជាជំនួយការ AI របស់ Panha។ តើខ្ញុំអាចជួយអ្វីបានខ្លះថ្ងៃនេះ?',
+    suggestions: [
+      { label: 'ជំនាញ', question: 'តើជំនាញសំខាន់ៗរបស់ Panha មានអ្វីខ្លះ?' },
+      { label: 'គម្រោង', question: 'តើ Panha បានបង្កើតគម្រោងអ្វីខ្លះ?' },
+      { label: 'បទពិសោធន៍', question: 'តើ Panha មានបទពិសោធន៍ការងារអ្វីខ្លះ?' },
+      { label: 'ទទួលការងារ', question: 'តើ Panha អាចទទួលការងារថ្មីបានទេ?' }
+    ]
+  }
+}

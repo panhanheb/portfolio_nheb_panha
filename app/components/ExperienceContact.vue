@@ -4,7 +4,7 @@
       <!-- Info -->
       <div class="reveal lg:col-span-5" :class="{ 'reveal-hidden': !contactVisible }">
         <SectionHeading
-          eyebrow="Contact"
+          :eyebrow="t('contact.eyebrow')"
           :title="c.contact.title"
           :lead="c.contact.lead"
         />
@@ -15,9 +15,9 @@
               <span class="material-symbols-outlined text-[20px] text-on-surface-variant">mail</span>
               <a :href="`mailto:${email}`" class="truncate text-sm font-medium text-on-surface hover:text-primary">{{ email }}</a>
             </div>
-            <button class="btn-secondary !px-3 !py-1.5 text-xs" :aria-label="copied ? 'Email copied' : 'Copy email address'" @click="copyEmail">
+            <button class="btn-secondary !px-3 !py-1.5 text-xs" :aria-label="copied ? t('contact.copiedLabel') : t('contact.copyLabel')" @click="copyEmail">
               <span class="material-symbols-outlined text-[16px]">{{ copied ? 'check' : 'content_copy' }}</span>
-              {{ copied ? 'Copied' : 'Copy' }}
+              {{ copied ? t('contact.copied') : t('contact.copy') }}
             </button>
           </li>
           <li v-if="c.profile.telegram" class="card flex items-center gap-3 p-4">
@@ -38,30 +38,30 @@
         <form class="card space-y-5 p-6 sm:p-8" novalidate @submit.prevent="handleSubmit">
           <div class="grid gap-5 sm:grid-cols-2">
             <div>
-              <label for="c-name" class="label">Name</label>
+              <label for="c-name" class="label">{{ t('contact.name') }}</label>
               <input id="c-name" v-model="form.name" required autocomplete="name" maxlength="120" class="input" />
             </div>
             <div>
-              <label for="c-email" class="label">Email</label>
+              <label for="c-email" class="label">{{ t('contact.email') }}</label>
               <input id="c-email" v-model="form.email" type="email" required autocomplete="email" maxlength="200" class="input" />
             </div>
           </div>
 
           <div>
-            <label for="c-type" class="label">What can I help with?</label>
+            <label for="c-type" class="label">{{ t('contact.topic') }}</label>
             <select id="c-type" v-model="form.type" class="input">
-              <option value="Mobile App Development">Mobile app (Flutter)</option>
-              <option value="Full-Stack Web Development">Web application (Nuxt / Vue)</option>
-              <option value="Backend / API">Backend or API</option>
-              <option value="Full-time Role">Full-time role</option>
-              <option value="General Inquiry">Something else</option>
+              <option value="Mobile App Development">{{ t('contact.topicMobile') }}</option>
+              <option value="Full-Stack Web Development">{{ t('contact.topicWeb') }}</option>
+              <option value="Backend / API">{{ t('contact.topicBackend') }}</option>
+              <option value="Full-time Role">{{ t('contact.topicFulltime') }}</option>
+              <option value="General Inquiry">{{ t('contact.topicOther') }}</option>
             </select>
           </div>
 
           <div>
-            <label for="c-message" class="label">Message</label>
+            <label for="c-message" class="label">{{ t('contact.message') }}</label>
             <textarea id="c-message" v-model="form.message" required rows="5" maxlength="5000"
-                      placeholder="A few lines about the project, timeline and budget."
+                      :placeholder="t('contact.messagePlaceholder')"
                       class="input resize-y"></textarea>
           </div>
 
@@ -76,7 +76,7 @@
 
           <button type="submit" :disabled="isSubmitting" class="btn-primary w-full sm:w-auto">
             <span v-if="isSubmitting" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-            {{ isSubmitting ? 'Sending…' : 'Send message' }}
+            {{ isSubmitting ? t('contact.sending') : t('contact.send') }}
           </button>
         </form>
       </div>
@@ -87,11 +87,13 @@
 <script setup lang="ts">
 import { reactive, ref, computed } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
 
 const { sectionRef: contactRef, isVisible: contactVisible } = useScrollAnimate(0.1)
 
 const { content: c } = useSiteContent()
+const { t } = useI18n()
 const email = computed(() => c.value.profile.email)
 
 const form = reactive({
@@ -120,7 +122,7 @@ const handleSubmit = async () => {
   if (isSubmitting.value) return
   if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
     isSuccess.value = false
-    statusMessage.value = 'Please fill in your name, email and message.'
+    statusMessage.value = t('contact.required')
     return
   }
 
@@ -129,14 +131,14 @@ const handleSubmit = async () => {
   try {
     await $fetch('/api/contact', { method: 'POST', body: form })
     isSuccess.value = true
-    statusMessage.value = "Thanks! Your message has been sent. I'll reply soon."
+    statusMessage.value = t('contact.success')
     form.name = ''
     form.email = ''
     form.message = ''
   } catch (error: any) {
     isSuccess.value = false
     statusMessage.value = error?.data?.statusMessage || error?.statusMessage
-      || `Something went wrong. Please email me at ${email}.`
+      || `${t('contact.error')} (${email.value})`
   } finally {
     isSubmitting.value = false
   }

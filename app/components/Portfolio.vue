@@ -3,20 +3,20 @@
     <div ref="sectionRef" class="container-page">
       <div class="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
         <SectionHeading
-          eyebrow="Projects"
-          title="Selected work"
-          lead="Mobile apps I've designed and built, including the customer, merchant and driver apps behind the RED ANT Express e-commerce platform."
+          :eyebrow="t('projects.eyebrow')"
+          :title="t('projects.title')"
+          :lead="t('projects.lead')"
         />
 
         <label class="relative block w-full md:w-72">
-          <span class="sr-only">Search projects</span>
+          <span class="sr-only">{{ t('projects.search') }}</span>
           <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant">search</span>
-          <input v-model="searchQuery" type="search" placeholder="Search by name or technology" class="input !pl-10" />
+          <input v-model="searchQuery" type="search" :placeholder="t('projects.searchPlaceholder')" class="input !pl-10" />
         </label>
       </div>
 
       <!-- Category filters -->
-      <div class="mt-10 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+      <div class="mt-10 flex flex-wrap gap-2" role="group" :aria-label="t('projects.filter')">
         <button
           v-for="cat in categories"
           :key="cat"
@@ -25,7 +25,7 @@
           :aria-pressed="selectedCategory === cat"
           @click="selectedCategory = cat"
         >
-          {{ cat }}
+          {{ cat === 'All' ? t('projects.all') : cat }}
         </button>
       </div>
 
@@ -73,10 +73,10 @@
           <div class="relative mt-auto flex items-center justify-between border-t border-line/70 pt-5">
             <button
               class="inline-flex items-center gap-1.5 text-sm font-medium text-primary after:absolute after:inset-0 after:content-[''] focus:outline-none"
-              :aria-label="`View details for ${project.title}`"
+              :aria-label="t('projects.viewDetailsFor', { title: project.title })"
               @click="activeModalProject = project"
             >
-              View details
+              {{ t('projects.viewDetails') }}
             </button>
             <span aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-full border border-line text-on-surface-variant transition-colors duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-white dark:group-hover:text-zinc-950">
               <span class="material-symbols-outlined text-[18px]">arrow_outward</span>
@@ -88,9 +88,9 @@
       <!-- Empty state -->
       <div v-else class="card mt-8 flex flex-col items-center px-6 py-14 text-center">
         <span class="material-symbols-outlined text-4xl text-on-surface-variant">search_off</span>
-        <h3 class="mt-3 text-base font-semibold text-on-surface">No projects found</h3>
-        <p class="mt-1 text-sm text-on-surface-variant">Try a different search or category.</p>
-        <button class="btn-secondary mt-6" @click="resetFilters">Clear filters</button>
+        <h3 class="mt-3 text-base font-semibold text-on-surface">{{ t('projects.emptyTitle') }}</h3>
+        <p class="mt-1 text-sm text-on-surface-variant">{{ t('projects.emptyBody') }}</p>
+        <button class="btn-secondary mt-6" @click="resetFilters">{{ t('projects.clear') }}</button>
       </div>
     </div>
 
@@ -108,7 +108,7 @@
           >
             <button
               class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface hover:text-on-surface"
-              aria-label="Close"
+              :aria-label="t('projects.close')"
               @click="activeModalProject = null"
             >
               <span class="material-symbols-outlined text-[20px]">close</span>
@@ -129,7 +129,7 @@
 
             <p class="mt-6 text-[15px] leading-relaxed text-on-surface-variant">{{ activeModalProject.description }}</p>
 
-            <h4 class="mt-6 text-sm font-semibold text-on-surface">Built with</h4>
+            <h4 class="mt-6 text-sm font-semibold text-on-surface">{{ t('projects.builtWith') }}</h4>
             <div class="mt-3 flex flex-wrap gap-2">
               <span v-for="tech in activeModalProject.tags" :key="tech.name" class="chip !text-sm">
                 <Icon :name="tech.icon" class="text-base" />
@@ -141,12 +141,12 @@
               <a v-if="isRealLink(activeModalProject.demo_url) && activeModalProject.demo_url !== activeModalProject.github_url"
                  :href="activeModalProject.demo_url" target="_blank" rel="noopener noreferrer" class="btn-primary">
                 <span class="material-symbols-outlined text-[18px]">open_in_new</span>
-                Live demo
+                {{ t('projects.liveDemo') }}
               </a>
               <a v-if="isRealLink(activeModalProject.github_url)"
                  :href="activeModalProject.github_url" target="_blank" rel="noopener noreferrer" class="btn-secondary">
                 <Icon name="mdi:github" class="text-lg" />
-                Source code
+                {{ t('projects.sourceCode') }}
               </a>
             </div>
           </div>
@@ -160,9 +160,11 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
 import { useSupabase, type ProjectItem } from '~/composables/useSupabase'
+import { useI18n } from '~/composables/useI18n'
 
 const { sectionRef, isVisible } = useScrollAnimate(0.05)
 const { fetchProjects } = useSupabase()
+const { t } = useI18n()
 
 const projectsList = ref<ProjectItem[]>([])
 const searchQuery = ref('')

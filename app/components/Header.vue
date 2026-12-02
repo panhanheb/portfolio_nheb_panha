@@ -13,11 +13,11 @@
       </a>
 
       <!-- Desktop links -->
-      <ul class="hidden items-center gap-1 lg:flex">
+      <ul class="hidden items-center gap-0.5 lg:flex xl:gap-1">
         <li v-for="link in navLinks" :key="link.href">
           <a
             :href="link.href"
-            class="rounded-md px-3 py-2 text-sm font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors xl:px-3"
             :class="activeHref === link.href ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
             :aria-current="activeHref === link.href ? 'true' : undefined"
             @click="(e) => scrollToSection(e, link.href)"
@@ -29,23 +29,34 @@
 
       <!-- Actions -->
       <div class="flex items-center gap-2">
+        <!-- Language: EN / ខ្មែរ -->
+        <button
+          class="flex h-9 items-center gap-1.5 rounded-lg border border-line px-2.5 text-sm font-medium text-on-surface-variant transition-colors hover:border-primary/40 hover:text-on-surface"
+          :aria-label="locale === 'en' ? 'Switch to Khmer' : 'ប្តូរទៅភាសាអង់គ្លេស'"
+          :title="locale === 'en' ? 'ភាសាខ្មែរ' : 'English'"
+          @click="toggleLocale"
+        >
+          <span class="material-symbols-outlined text-[18px]">translate</span>
+          <span :class="{ 'font-khmer': locale === 'en' }">{{ locale === 'en' ? 'ខ្មែរ' : 'EN' }}</span>
+        </button>
+
         <button
           class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-on-surface-variant transition-colors hover:text-on-surface"
-          :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
+          :aria-label="isDark ? t('nav.themeLight') : t('nav.themeDark')"
           @click="toggleDark"
         >
           <span class="material-symbols-outlined text-[20px]">{{ isDark ? 'light_mode' : 'dark_mode' }}</span>
         </button>
 
         <a href="#contact" class="btn-primary hidden !px-4 !py-2 sm:inline-flex" @click="(e) => scrollToSection(e, '#contact')">
-          Contact me
+          {{ t('nav.contactMe') }}
         </a>
 
         <button
           class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-on-surface lg:hidden"
           :aria-expanded="isMenuOpen"
           aria-controls="mobile-menu"
-          aria-label="Toggle navigation menu"
+          :aria-label="t('nav.menu')"
           @click="isMenuOpen = !isMenuOpen"
         >
           <span class="material-symbols-outlined text-[20px]">{{ isMenuOpen ? 'close' : 'menu' }}</span>
@@ -68,7 +79,7 @@
             </a>
           </li>
           <li class="pt-2">
-            <a href="#contact" class="btn-primary w-full" @click="(e) => scrollToSection(e, '#contact')">Contact me</a>
+            <a href="#contact" class="btn-primary w-full" @click="(e) => scrollToSection(e, '#contact')">{{ t('nav.contactMe') }}</a>
           </li>
         </ul>
       </div>
@@ -77,19 +88,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 
 const { content: siteContent } = useSiteContent()
+const { t, locale, toggleLocale } = useI18n()
 
-const navLinks = [
-  { name: 'About', href: '#about' },
-  { name: 'Experience', href: '#timeline' },
-  { name: 'Projects', href: '#portfolio' },
-  { name: 'Skills', href: '#skills' },
-  { name: 'Writing', href: '#blog' },
-  { name: 'Contact', href: '#contact' }
-]
+const navLinks = computed(() => [
+  { name: t('nav.about'), href: '#about' },
+  { name: t('nav.experience'), href: '#timeline' },
+  { name: t('nav.education'), href: '#education' },
+  { name: t('nav.projects'), href: '#portfolio' },
+  { name: t('nav.skills'), href: '#skills' },
+  { name: t('nav.writing'), href: '#blog' },
+  { name: t('nav.contact'), href: '#contact' }
+])
 
 const isMenuOpen = ref(false)
 const scrolled = ref(false)
@@ -111,7 +125,7 @@ const scrollToSection = (e: Event, href: string) => {
 let sectionTops: { href: string; top: number }[] = []
 let docHeight = 0
 const measure = () => {
-  sectionTops = navLinks
+  sectionTops = navLinks.value
     .map(link => {
       const el = document.querySelector<HTMLElement>(link.href)
       return el ? { href: link.href, top: el.getBoundingClientRect().top + window.scrollY } : null

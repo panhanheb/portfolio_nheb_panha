@@ -3,7 +3,7 @@
     <div ref="sectionRef" class="container-page grid gap-12 lg:grid-cols-12">
       <!-- Story -->
       <div class="reveal lg:col-span-5" :class="{ 'reveal-hidden': !isVisible }">
-        <SectionHeading eyebrow="About" :title="c.about.title" />
+        <SectionHeading :eyebrow="t('about.eyebrow')" :title="c.about.title" />
         <div class="mt-6 space-y-4 text-base leading-relaxed text-on-surface-variant">
           <p v-for="(para, i) in c.about.paragraphs" :key="i">{{ para }}</p>
         </div>
@@ -42,8 +42,10 @@
 <script setup lang="ts">
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 
 const { sectionRef, isVisible } = useScrollAnimate(0.1)
 
 const { content: c } = useSiteContent()
+const { t } = useI18n()
 </script>

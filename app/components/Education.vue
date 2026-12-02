@@ -1,7 +1,7 @@
 <template>
   <section v-if="items.length" id="education" class="section border-t border-line">
     <div ref="sectionRef" class="container-page">
-      <SectionHeading eyebrow="Education" :title="c.education.title" :lead="c.education.lead || undefined" />
+      <SectionHeading :eyebrow="t('education.eyebrow')" :title="c.education.title" :lead="c.education.lead || undefined" />
 
       <div class="mt-12 grid gap-5" :class="items.length > 1 ? 'md:grid-cols-2' : 'max-w-3xl'">
         <article
@@ -53,9 +53,11 @@
 import { ref, computed } from 'vue'
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
 import { useSiteContent } from '~/composables/useSiteContent'
+import { useI18n } from '~/composables/useI18n'
 
 const { sectionRef, isVisible } = useScrollAnimate(0.1)
 const { content: c } = useSiteContent()
+const { t } = useI18n()
 
 const RUPP_LOGO = '/image/education/rupp.png'
 const ITE_LOGO = '/image/education/ite.png'

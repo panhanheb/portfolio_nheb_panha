@@ -21,8 +21,8 @@ export default <Partial<Config>>{
         'on-surface-variant': themed('muted-rgb'),
       },
       fontFamily: {
-        headline: ['Inter', '"Inter Fallback"', 'system-ui', 'sans-serif'],
-        body: ['Inter', '"Inter Fallback"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        headline: ['Inter', '"Battambang"', '"Inter Fallback"', 'system-ui', 'sans-serif'],
+        body: ['Inter', '"Battambang"', '"Inter Fallback"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       maxWidth: {

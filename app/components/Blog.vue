@@ -2,9 +2,9 @@
   <section id="blog" class="section section-alt">
     <div ref="sectionRef" class="container-page">
       <SectionHeading
-        eyebrow="Writing"
-        title="Notes and articles"
-        lead="Short write-ups on mobile architecture, frontend performance and backend systems."
+        :eyebrow="t('blog.eyebrow')"
+        :title="t('blog.title')"
+        :lead="t('blog.lead')"
       />
 
       <div class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -41,7 +41,7 @@
           <div class="mt-auto flex items-center justify-between pt-6 text-sm">
             <span class="text-on-surface-variant">{{ post.read_time }}</span>
             <span class="inline-flex items-center gap-1 font-medium text-primary">
-              Read
+              {{ t('blog.read') }}
               <span class="material-symbols-outlined text-[16px] transition-transform group-hover:translate-x-0.5">arrow_forward</span>
             </span>
           </div>
@@ -64,7 +64,7 @@
           >
             <button
               class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface hover:text-on-surface"
-              aria-label="Close"
+              :aria-label="t('blog.close')"
               @click="activePost = null"
             >
               <span class="material-symbols-outlined text-[20px]">close</span>
@@ -79,7 +79,7 @@
             </div>
 
             <h2 class="mt-3 text-2xl font-semibold leading-tight text-on-surface sm:text-3xl">{{ activePost.title }}</h2>
-            <p class="mt-2 text-sm text-on-surface-variant">By {{ activePost.author }}</p>
+            <p class="mt-2 text-sm text-on-surface-variant">{{ t('blog.by', { author: activePost.author }) }}</p>
 
             <img
               v-if="activePost.cover_image"
@@ -113,9 +113,11 @@
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
 import { useSupabase, type BlogPost } from '~/composables/useSupabase'
+import { useI18n } from '~/composables/useI18n'
 
 const { sectionRef, isVisible } = useScrollAnimate(0.05)
 const { fetchBlogPosts } = useSupabase()
+const { t } = useI18n()
 
 const posts = ref<BlogPost[]>([])
 const activePost = ref<BlogPost | null>(null)
