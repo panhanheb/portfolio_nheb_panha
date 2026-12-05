@@ -14,8 +14,6 @@ export default defineNuxtConfig({
     openaiModel: '',
     geminiApiKey: '',
     supabaseServiceRoleKey: '',
-    telegramBotToken: '',
-    telegramChatId: '',
     public: {
       supabaseUrl: '',
       supabaseAnonKey: '',

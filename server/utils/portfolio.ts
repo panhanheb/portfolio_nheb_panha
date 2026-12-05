@@ -133,7 +133,6 @@ export const buildSystemPrompt = (ctx: PortfolioContext) => {
   const postLines = ctx.posts.map(p => `- "${p.title}" (${p.category}): ${p.summary}`).join('\n')
   const contactLines = [
     profile.email && `Email: ${profile.email}`,
-    profile.telegram && `Telegram: @${profile.telegram} (https://t.me/${profile.telegram})`,
     profile.github_url && `GitHub: ${profile.github_url}`,
     profile.linkedin_url && `LinkedIn: ${profile.linkedin_url}`,
     'Or use the contact form on this website.'
@@ -192,8 +191,8 @@ export const builtInAnswer = (rawPrompt: string, ctx: PortfolioContext): string 
   if (has('availab', 'hire', 'freelance', 'job', 'work with', 'collaborat')) {
     return `${profile.availability}. The quickest way to reach ${first} is the contact form on this page or email at ${profile.email}.`
   }
-  if (has('contact', 'email', 'telegram', 'reach', 'phone')) {
-    const ways = [`email at ${profile.email}`, profile.telegram && `Telegram @${profile.telegram}`, 'the contact form on this page'].filter(Boolean) as string[]
+  if (has('contact', 'email', 'reach', 'phone')) {
+    const ways = [`email at ${profile.email}`, 'the contact form on this page']
     return `You can contact ${first} via ${list(ways)}.`
   }
   if (has('research', 'paper', 'publication', 'publish', 'thesis', 'journal')) {

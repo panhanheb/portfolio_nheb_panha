@@ -20,12 +20,6 @@
               {{ copied ? t('contact.copied') : t('contact.copy') }}
             </button>
           </li>
-          <li v-if="c.profile.telegram" class="card flex items-center gap-3 p-4">
-            <span class="material-symbols-outlined text-[20px] text-on-surface-variant">send</span>
-            <a :href="`https://t.me/${c.profile.telegram}`" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-on-surface hover:text-primary">
-              Telegram: @{{ c.profile.telegram }}
-            </a>
-          </li>
           <li class="card flex items-center gap-3 p-4">
             <span class="material-symbols-outlined text-[20px] text-on-surface-variant">location_on</span>
             <span class="text-sm font-medium text-on-surface">{{ c.profile.location }} <span class="font-normal text-on-surface-variant">({{ c.profile.timezone }})</span></span>

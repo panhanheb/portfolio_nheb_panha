@@ -64,7 +64,7 @@ This repository is my portfolio website.
 
 * ⚡ **Nuxt 4 + Vue 3 + Tailwind CSS**, clean light/dark design
 * 🤖 **AI assistant** chat powered by Google Gemini (with built-in fallback answers)
-* 📬 **Contact form** that saves to Supabase and notifies me on Telegram
+* 📬 **Contact form** that saves to Supabase (read it in Admin → Messages)
 * ☁️ Deployed on **Cloudflare Workers** (static assets + server API)
 * 🔒 All API keys stay on the server, never in the browser
 
@@ -77,7 +77,7 @@ app/
   assets/css/        # design tokens and shared styles
 server/api/
   chat.post.ts       # AI chat endpoint (Gemini)
-  contact.post.ts    # contact form endpoint (Supabase + Telegram)
+  contact.post.ts    # contact form endpoint (saves to Supabase)
 public/              # images, logo, robots.txt
 supabase_schema.sql  # database tables and policies
 wrangler.jsonc       # Cloudflare Workers config
@@ -103,8 +103,6 @@ npm run dev            # http://localhost:3000
 | Variable | Purpose |
 | --- | --- |
 | `NUXT_GEMINI_API_KEY` | Google Gemini key for the AI chat (optional, falls back to built-in answers) |
-| `NUXT_TELEGRAM_BOT_TOKEN` | Telegram bot that sends contact-form notifications |
-| `NUXT_TELEGRAM_CHAT_ID` | Telegram chat that receives them |
 | `NUXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NUXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon) key |
 | `NUXT_SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (server only) |

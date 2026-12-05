@@ -73,12 +73,6 @@
               {{ c.profile.email }}
             </a>
           </li>
-          <li v-if="c.profile.telegram">
-            <a :href="`https://t.me/${c.profile.telegram}`" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 text-on-surface-variant transition-colors hover:text-primary">
-              <Icon name="mdi:telegram" class="shrink-0 text-xl text-primary" />
-              @{{ c.profile.telegram }}
-            </a>
-          </li>
         </ul>
         <ul class="mt-6 flex flex-wrap gap-2">
           <li v-for="tech in c.footer.tech" :key="tech.name" class="chip !rounded-full !bg-background !px-3 !py-1.5">
@@ -125,7 +119,6 @@ const socialLinks = computed(() => {
   return [
     { name: 'GitHub', href: p.github_url, icon: 'mdi:github' },
     { name: 'LinkedIn', href: p.linkedin_url, icon: 'mdi:linkedin' },
-    { name: 'Telegram', href: p.telegram ? `https://t.me/${p.telegram}` : '', icon: 'mdi:telegram' },
     { name: 'Email', href: p.email ? `mailto:${p.email}` : '', icon: 'mdi:email-outline' }
   ].filter(s => s.href)
 })

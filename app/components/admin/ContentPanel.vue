@@ -75,7 +75,6 @@
         <template v-if="lang === 'en'">
         <label><span class="label">Time zone</span><input v-model="f.profile.timezone" class="input" placeholder="UTC+7" /></label>
         <label><span class="label">Email</span><input v-model="f.profile.email" type="email" class="input" /></label>
-        <label><span class="label">Telegram username <span class="font-normal text-on-surface-variant">(without @)</span></span><input v-model="f.profile.telegram" class="input" /></label>
         <label><span class="label">GitHub URL</span><input v-model="f.profile.github_url" type="url" class="input" /></label>
         <label><span class="label">LinkedIn URL</span><input v-model="f.profile.linkedin_url" type="url" class="input" /></label>
         </template>
@@ -223,7 +222,7 @@
       <div v-else-if="active === 'contact'" class="space-y-4">
         <label class="block"><span class="label">Heading</span><input v-model="f.contact.title" class="input" /></label>
         <label class="block"><span class="label">Intro text</span><textarea v-model="f.contact.lead" rows="3" class="input"></textarea></label>
-        <p class="text-xs text-on-surface-variant">Email, Telegram and location are edited under <button type="button" class="text-primary hover:underline" @click="active = 'profile'">Profile</button>.</p>
+        <p class="text-xs text-on-surface-variant">Email and location are edited under <button type="button" class="text-primary hover:underline" @click="active = 'profile'">Profile</button>.</p>
       </div>
 
       <!-- FOOTER -->
