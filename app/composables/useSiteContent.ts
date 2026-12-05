@@ -15,6 +15,7 @@ import {
   DEFAULT_CONTENT_KM,
   DEFAULT_EXPERIENCES,
   clone,
+  localizeSection,
   mergeSection,
   pickTranslatable,
   type SiteContent,
@@ -44,7 +45,7 @@ export const useSiteContent = () => {
     const out = { ...baseContent.value } as SiteContent
     for (const key of Object.keys(out) as SiteSection[]) {
       const km = kmContent.value[key]
-      if (km) (out as any)[key] = { ...baseContent.value[key], ...pickTranslatable(key, km as any) }
+      if (km) (out as any)[key] = localizeSection(key, baseContent.value[key], km as any)
     }
     return out
   })

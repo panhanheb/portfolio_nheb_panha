@@ -7,7 +7,7 @@
         class="flex items-start gap-2 rounded-xl border border-line bg-surface/60 p-2"
       >
         <!-- Reorder -->
-        <div class="flex shrink-0 flex-col">
+        <div v-if="!fixed" class="flex shrink-0 flex-col">
           <button type="button" class="reorder-btn" :disabled="i === 0" aria-label="Move up" @click="move(i, -1)">
             <span class="material-symbols-outlined text-[18px]">keyboard_arrow_up</span>
           </button>
@@ -37,7 +37,7 @@
 
         <!-- List of objects -->
         <div v-else class="grid flex-1 gap-2" :class="gridClass">
-          <div v-for="f in fields" :key="f.key" :class="f.type === 'textarea' ? 'sm:col-span-full' : ''">
+          <div v-for="f in visibleFields" :key="f.key" :class="f.type === 'textarea' ? 'sm:col-span-full' : ''">
             <label class="sr-only">{{ f.label }}</label>
             <textarea
               v-if="f.type === 'textarea'"
@@ -68,14 +68,14 @@
           </div>
         </div>
 
-        <button type="button" class="reorder-btn mt-1.5 hover:!text-rose-600" aria-label="Remove" @click="removeAt(i)">
+        <button v-if="!fixed" type="button" class="reorder-btn mt-1.5 hover:!text-rose-600" aria-label="Remove" @click="removeAt(i)">
           <span class="material-symbols-outlined text-[18px]">delete</span>
         </button>
       </li>
     </ol>
     <p v-else class="rounded-xl border border-dashed border-line px-4 py-3 text-sm text-on-surface-variant">Nothing here yet.</p>
 
-    <button type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" @click="add">
+    <button v-if="!fixed" type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" @click="add">
       <span class="material-symbols-outlined text-[18px]">add</span>{{ addLabel }}
     </button>
   </div>
@@ -99,10 +99,16 @@ const props = withDefaults(defineProps<{
   addLabel?: string
   placeholder?: string
   multiline?: boolean
-}>(), { addLabel: 'Add item', placeholder: '', multiline: false })
+  /** Translation mode: items can't be added, removed or reordered, and icons are hidden (they're shared). */
+  fixed?: boolean
+}>(), { addLabel: 'Add item', placeholder: '', multiline: false, fixed: false })
+
+const visibleFields = computed(() =>
+  (props.fields ?? []).filter(f => !(props.fixed && (f.type === 'icon' || f.type === 'symbol')))
+)
 
 const gridClass = computed(() => {
-  const inline = (props.fields ?? []).filter(f => f.type !== 'textarea').length
+  const inline = visibleFields.value.filter(f => f.type !== 'textarea').length
   return inline >= 3 ? 'sm:grid-cols-3' : inline === 2 ? 'sm:grid-cols-2' : ''
 })
 

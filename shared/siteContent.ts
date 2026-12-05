@@ -310,7 +310,57 @@ export const pickTranslatable = <K extends SiteSection>(key: K, value: Partial<S
   return out as Partial<SiteContent[K]>
 }
 
-export const DEFAULT_CONTENT_KM: { [K in SiteSection]?: Partial<SiteContent[K]> } = {
+/** Keys inside translated lists that are never translated (shared with English). */
+const SHARED_KEYS = new Set(['icon', 'logo', 'url', 'href', 'link', 'image'])
+
+/**
+ * Lay Khmer text over an English value.
+ * English decides the structure: which list items exist, their order, logos, icons and links.
+ * Khmer only replaces text, matched by position; empty or missing Khmer text falls back to English.
+ * So an item added in English shows on the Khmer site straight away (in English until translated).
+ */
+export const overlayText = <T>(en: T, km: unknown): T => {
+  if (km === undefined || km === null) return en
+  if (typeof en === 'string') return (typeof km === 'string' && km.trim() ? km : en) as T
+  if (Array.isArray(en)) {
+    if (!Array.isArray(km)) return en
+    return en.map((item, i) => overlayText(item, km[i])) as T
+  }
+  if (en && typeof en === 'object') {
+    if (typeof km !== 'object' || Array.isArray(km)) return en
+    const out: Record<string, unknown> = { ...(en as Record<string, unknown>) }
+    for (const k of Object.keys(out)) {
+      if (!SHARED_KEYS.has(k)) out[k] = overlayText(out[k], (km as Record<string, unknown>)[k])
+    }
+    return out as T
+  }
+  return en
+}
+
+/**
+ * The reverse, for saving: Khmer text that is just the English text again is stored as ''
+ * so later English edits keep showing until that text is actually translated.
+ */
+export const stripUntranslated = <T>(en: unknown, km: T): T => {
+  if (typeof km === 'string') return (km === en ? '' : km) as T
+  if (Array.isArray(km)) return km.map((item, i) => stripUntranslated(Array.isArray(en) ? en[i] : undefined, item)) as T
+  if (km && typeof km === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(km)) out[k] = stripUntranslated((en as any)?.[k], v)
+    return out as T
+  }
+  return km
+}
+
+/** A whole section in Khmer: the English section with the Khmer text fields laid over it. */
+export const localizeSection = <K extends SiteSection>(key: K, en: SiteContent[K], km: Partial<SiteContent[K]> | undefined): SiteContent[K] => {
+  const out = { ...en } as Record<string, unknown>
+  const picked = pickTranslatable(key, km) as Record<string, unknown>
+  for (const f of Object.keys(picked)) out[f] = overlayText(out[f], picked[f])
+  return out as SiteContent[K]
+}
+
+export const DEFAULT_CONTENT_KM:{ [K in SiteSection]?: Partial<SiteContent[K]> } = {
   profile: {
     role: 'អ្នកអភិវឌ្ឍន៍ Flutter និង Full-Stack',
     availability: 'អាចទទួលការងារ Freelance និងការងារពេញម៉ោង',

@@ -89,7 +89,7 @@
         <label class="block"><span class="label">Introduction</span><textarea v-model="f.hero.intro" rows="4" class="input"></textarea></label>
         <div>
           <span class="label">Quick facts <span class="font-normal text-on-surface-variant">(under the intro)</span></span>
-          <AdminListEditor v-model="f.hero.facts" :fields="[{ key: 'label', label: 'Label' }, { key: 'value', label: 'Value' }]" add-label="Add fact" />
+          <AdminListEditor :fixed="lang === 'km'" v-model="f.hero.facts" :fields="[{ key: 'label', label: 'Label' }, { key: 'value', label: 'Value' }]" add-label="Add fact" />
         </div>
         <p class="text-xs text-on-surface-variant">Name, role, availability and photo are edited under <button type="button" class="text-primary hover:underline" @click="active = 'profile'">Profile</button>.</p>
       </div>
@@ -99,7 +99,7 @@
         <label class="block"><span class="label">Heading</span><input v-model="f.about.title" class="input" /></label>
         <div>
           <span class="label">Paragraphs</span>
-          <AdminListEditor v-model="f.about.paragraphs" multiline add-label="Add paragraph" />
+          <AdminListEditor :fixed="lang === 'km'" v-model="f.about.paragraphs" multiline add-label="Add paragraph" />
         </div>
         <div v-if="lang === 'en'">
           <span class="label">Core stack chips</span>
@@ -107,7 +107,7 @@
         </div>
         <div>
           <span class="label">Service cards</span>
-          <AdminListEditor
+          <AdminListEditor :fixed="lang === 'km'"
             v-model="f.about.services"
             :fields="[{ key: 'title', label: 'Title' }, { key: 'icon', label: 'Icon', placeholder: 'smartphone', type: 'symbol' }, { key: 'body', label: 'Description', type: 'textarea' }]"
             add-label="Add service"
@@ -129,14 +129,14 @@
             <div v-for="(group, gi) in f.skills.groups" :key="gi" class="rounded-xl border border-line p-4">
               <div class="flex flex-wrap items-end gap-2">
                 <label class="min-w-[10rem] flex-1"><span class="label">Group name</span><input v-model="group.title" class="input" /></label>
-                <label class="w-44">
+                <label v-if="lang === 'en'" class="w-44">
                   <span class="label">Icon</span>
                   <div class="relative">
                     <input v-model="group.icon" class="input !pr-10" placeholder="smartphone" />
                     <span class="material-symbols-outlined pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[20px] text-primary">{{ group.icon }}</span>
                   </div>
                 </label>
-                <button type="button" class="btn-secondary !px-2.5" :disabled="gi === 0" aria-label="Move group up" @click="moveGroup(gi, -1)">
+                <template v-if="lang === 'en'"><button type="button" class="btn-secondary !px-2.5" :disabled="gi === 0" aria-label="Move group up" @click="moveGroup(gi, -1)">
                   <span class="material-symbols-outlined text-[18px]">arrow_upward</span>
                 </button>
                 <button type="button" class="btn-secondary !px-2.5" :disabled="gi === f.skills.groups.length - 1" aria-label="Move group down" @click="moveGroup(gi, 1)">
@@ -144,10 +144,10 @@
                 </button>
                 <button type="button" class="btn-secondary !px-2.5 hover:!border-rose-400 hover:!text-rose-600" aria-label="Delete group" @click="removeGroup(gi)">
                   <span class="material-symbols-outlined text-[18px]">delete</span>
-                </button>
+                </button></template>
               </div>
               <div class="mt-3">
-                <AdminListEditor
+                <AdminListEditor :fixed="lang === 'km'"
                   v-model="group.items"
                   :fields="[{ key: 'name', label: 'Skill' }, { key: 'icon', label: 'Icon', placeholder: 'devicon:flutter', type: 'icon' }, { key: 'note', label: 'Note (optional)' }]"
                   add-label="Add skill"
@@ -155,14 +155,14 @@
               </div>
             </div>
           </div>
-          <button type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" @click="f.skills.groups.push({ title: '', icon: 'code', items: [] })">
+          <button v-if="lang === 'en'" type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" @click="f.skills.groups.push({ title: '', icon: 'code', items: [] })">
             <span class="material-symbols-outlined text-[18px]">add</span>Add group
           </button>
         </div>
 
         <div>
           <span class="label">"How I work" points</span>
-          <AdminListEditor v-model="f.skills.practices" add-label="Add point" />
+          <AdminListEditor :fixed="lang === 'km'" v-model="f.skills.practices" add-label="Add point" />
         </div>
       </div>
 
@@ -182,7 +182,7 @@
                   <span class="material-symbols-outlined text-[20px] text-primary">school</span>
                   {{ edu.degree || 'New entry' }}
                 </span>
-                <div class="flex gap-1">
+                <div v-if="lang === 'en'" class="flex gap-1">
                   <button type="button" class="btn-secondary !px-2 !py-1" :disabled="ei === 0" aria-label="Move up" @click="moveEducation(ei, -1)">
                     <span class="material-symbols-outlined text-[18px]">arrow_upward</span>
                   </button>
@@ -197,7 +197,7 @@
               <div class="grid gap-3 sm:grid-cols-2">
                 <label class="sm:col-span-2"><span class="label">Degree / qualification *</span><input v-model="edu.degree" class="input" placeholder="Master of Information Technology Engineering (ITE)" /></label>
                 <label class="sm:col-span-2"><span class="label">School / university</span><input v-model="edu.school" class="input" placeholder="Royal University of Phnom Penh (RUPP)" /></label>
-                <div class="sm:col-span-2">
+                <div v-if="lang === 'en'" class="sm:col-span-2">
                   <span class="label">School logo <span class="font-normal text-on-surface-variant">(optional, square; ITE and RUPP logos are added automatically)</span></span>
                   <AdminImageUpload v-model="edu.logo" folder="education" aspect="square" />
                 </div>
@@ -208,13 +208,15 @@
             </div>
           </div>
           <button
+            v-if="lang === 'en'"
             type="button"
             class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
             @click="f.education.items.push({ degree: '', school: '', logo: '', period: '', location: '', description: '' })"
           >
             <span class="material-symbols-outlined text-[18px]">add</span>Add degree
           </button>
-          <p class="mt-1 text-xs text-on-surface-variant">Remove every entry to hide the Education section from your website.</p>
+          <p v-if="lang === 'km'" class="mt-1 text-xs text-on-surface-variant">Degrees are added, removed and reordered in the English tab; they appear here to translate.</p>
+          <p v-else class="mt-1 text-xs text-on-surface-variant">Remove every entry to hide the Education section from your website.</p>
         </div>
       </div>
 
@@ -230,7 +232,7 @@
         <label class="block"><span class="label">Short description</span><textarea v-model="f.footer.tagline" rows="2" class="input"></textarea></label>
         <div>
           <span class="label">Services list</span>
-          <AdminListEditor v-model="f.footer.services" :fields="iconItemFields" add-label="Add service" />
+          <AdminListEditor :fixed="lang === 'km'" v-model="f.footer.services" :fields="iconItemFields" add-label="Add service" />
         </div>
         <div v-if="lang === 'en'">
           <span class="label">Technology badges</span>
@@ -263,7 +265,7 @@
 
         <div>
           <span class="label">Suggestion buttons</span>
-          <AdminListEditor
+          <AdminListEditor :fixed="lang === 'km'"
             v-model="f.chatbot.suggestions"
             :fields="[{ key: 'label', label: 'Button label' }, { key: 'question', label: 'Question it sends' }]"
             add-label="Add suggestion"
@@ -306,6 +308,8 @@ import {
   DEFAULT_CONTENT,
   DEFAULT_CONTENT_KM,
   pickTranslatable,
+  localizeSection,
+  stripUntranslated,
   kmKey,
   type SiteContent,
   type SiteSection
@@ -382,8 +386,8 @@ const load = async () => {
 
       // Khmer: saved translation, else the built-in Khmer text, laid over the English values.
       const kmRow = rows.find((r: any) => r.key === kmKey(s.key))
-      const km = pickTranslatable(s.key, (kmRow?.value ?? DEFAULT_CONTENT_KM[s.key]) as any)
-      ;(formKm as any)[s.key] = { ...clone(form[s.key]), ...clone(km) }
+      const km = { ...(DEFAULT_CONTENT_KM[s.key] ?? {}), ...pickTranslatable(s.key, kmRow?.value as any) }
+      ;(formKm as any)[s.key] = clone(localizeSection(s.key, form[s.key], km as any))
       saved[`km:${s.key}`] = snapshot('km', s.key)
       if (kmRow?.updated_at) savedAt[`km:${s.key}`] = kmRow.updated_at
     }
@@ -401,15 +405,19 @@ const saveActive = async () => {
   notice.value = null
   try {
     if (l === 'km') {
-      const value = clone(pickTranslatable(key, formKm[key] as any))
+      // Text left equal to the English is saved empty, so it keeps following the English.
+      const value = clone(stripUntranslated(form[key], pickTranslatable(key, formKm[key] as any)))
       await saveContent(kmKey(key), value)
       ;(kmContent.value as any)[key] = value // the public site picks it up without a reload
     } else {
       const value = clone(form[key])
+      const lastEn = saved[`en:${key}`]
+      const previous = lastEn ? JSON.parse(lastEn) : form[key] // English as last saved
       await saveContent(key, value)
       ;(baseContent.value as any)[key] = value
-      // Shared fields (links, icons, logos…) also appear in the Khmer form.
-      ;(formKm as any)[key] = { ...clone(value), ...clone(pickTranslatable(key, formKm[key] as any)) }
+      // Rebuild the Khmer form on the new English: new items, links, icons and logos appear there too.
+      const km = stripUntranslated(previous, pickTranslatable(key, formKm[key] as any))
+      ;(formKm as any)[key] = clone(localizeSection(key, value, km as any))
     }
     saved[`${l}:${key}`] = snapshot(l, key)
     savedAt[`${l}:${key}`] = new Date().toISOString()
@@ -428,7 +436,7 @@ const resetActive = () => {
   if (!confirm(`Replace the ${current.value.label} fields with the built-in defaults? Nothing is saved until you click Save.`)) return
   const key = active.value
   if (lang.value === 'km') {
-    ;(formKm as any)[key] = { ...clone(form[key]), ...clone(pickTranslatable(key, DEFAULT_CONTENT_KM[key] as any)) }
+    ;(formKm as any)[key] = clone(localizeSection(key, form[key], DEFAULT_CONTENT_KM[key] as any))
   } else {
     ;(form as any)[key] = clone(DEFAULT_CONTENT[key])
   }
