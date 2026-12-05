@@ -1,7 +1,3 @@
-const siteTitle = 'Nheb Panha — Flutter & Full-Stack Developer'
-const siteDescription =
-  'Portfolio of Nheb Panha, a Flutter and full-stack developer in Phnom Penh, Cambodia, building mobile apps and web platforms with Flutter, Nuxt, Laravel and Supabase.'
-
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   modules: ['@nuxtjs/tailwindcss', '@nuxt/icon'],
@@ -23,19 +19,18 @@ export default defineNuxtConfig({
     public: {
       supabaseUrl: '',
       supabaseAnonKey: '',
+      // Canonical English origin, e.g. https://example.com (Khmer is then https://km.example.com).
+      // Optional: without it the request's own host is used. Set NUXT_PUBLIC_SITE_URL in production.
+      siteUrl: '',
     }
   },
   app: {
     head: {
-      htmlAttrs: { lang: 'en' },
-      title: siteTitle,
+      // lang, title, description, og:*, canonical and hreflang depend on the domain
+      // (example.com = en, km.example.com = km): see server/plugins/localeHead.ts and app/app.vue.
       meta: [
-        { name: 'description', content: siteDescription },
         { name: 'theme-color', content: '#030712' },
         { property: 'og:type', content: 'website' },
-        { property: 'og:title', content: siteTitle },
-        { property: 'og:description', content: siteDescription },
-        { property: 'og:image', content: '/image/panha_portrait.jpg' },
         { name: 'twitter:card', content: 'summary_large_image' },
       ],
       link: [

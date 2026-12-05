@@ -1,11 +1,11 @@
 import { computed } from 'vue'
-import { messages, LOCALES, type Locale } from '~/i18n/messages'
-
-const STORAGE_KEY = 'locale'
+import { messages, type Locale } from '~/i18n/messages'
+import { localeFromHost, originForLocale } from '#shared/locale'
 
 /**
- * Tiny i18n: English / Khmer.
- *   const { t, locale, setLocale } = useI18n()
+ * Tiny i18n: English / Khmer. The language comes from the domain
+ * (example.com = English, km.example.com = Khmer), so every language has its own URL for SEO.
+ *   const { t, locale, switchLocale } = useI18n()
  *   t('nav.about')                    -> "About" / "អំពីខ្ញុំ"
  *   t('hero.portrait', { name })      -> fills {name}
  */
@@ -22,29 +22,28 @@ export const useI18n = () => {
     return text
   }
 
-  const applyToDocument = (loc: Locale) => {
-    if (typeof document === 'undefined') return
-    document.documentElement.lang = loc
+  /** URL of the current page in another language (same path and #section). */
+  const localeUrl = (loc: Locale): string => {
+    const { siteUrl } = useRuntimeConfig().public
+    const { host, protocol, pathname, search, hash } = window.location
+    return originForLocale(loc, { host, protocol }, siteUrl || undefined) + pathname + search + hash
   }
 
-  const setLocale = (loc: Locale) => {
-    if (!LOCALES.includes(loc)) return
-    locale.value = loc
-    applyToDocument(loc)
-    try { localStorage.setItem(STORAGE_KEY, loc) } catch { /* ignore */ }
+  /** Go to the other language's domain. */
+  const switchLocale = (loc: Locale) => {
+    if (loc === locale.value) return
+    window.location.assign(localeUrl(loc))
   }
 
-  const toggleLocale = () => setLocale(locale.value === 'en' ? 'km' : 'en')
+  const toggleLocale = () => switchLocale(locale.value === 'en' ? 'km' : 'en')
 
-  /** Read the saved choice (or the browser's language) once on startup. */
+  /** Read the language from the domain once on startup. */
   const initLocale = () => {
-    let saved: string | null = null
-    try { saved = localStorage.getItem(STORAGE_KEY) } catch { /* ignore */ }
-    const fromBrowser = navigator.language?.toLowerCase().startsWith('km') ? 'km' : 'en'
-    setLocale((LOCALES as readonly string[]).includes(saved ?? '') ? (saved as Locale) : fromBrowser)
+    locale.value = localeFromHost(window.location.host)
+    document.documentElement.lang = locale.value
   }
 
   const isKhmer = computed(() => locale.value === 'km')
 
-  return { locale, isKhmer, t, setLocale, toggleLocale, initLocale }
+  return { locale, isKhmer, t, localeUrl, switchLocale, toggleLocale, initLocale }
 }

@@ -3,8 +3,9 @@
  * Website content you edit in /admin (profile, about, skills, ...) is translated there instead,
  * see shared/siteContent.ts (DEFAULT_CONTENT_KM) and Admin -> Website -> ខ្មែរ.
  */
-export const LOCALES = ['en', 'km'] as const
-export type Locale = (typeof LOCALES)[number]
+import type { Locale } from '#shared/locale'
+
+export { LOCALES, type Locale } from '#shared/locale'
 
 const en = {
   nav: {

@@ -30,15 +30,18 @@
       <!-- Actions -->
       <div class="flex items-center gap-2">
         <!-- Language: EN / ខ្មែរ -->
-        <button
+        <a
+          :href="otherLocaleUrl"
+          :hreflang="otherLocale"
+          :lang="otherLocale"
           class="flex h-9 items-center gap-1.5 rounded-lg border border-line px-2.5 text-sm font-medium text-on-surface-variant transition-colors hover:border-primary/40 hover:text-on-surface"
           :aria-label="locale === 'en' ? 'Switch to Khmer' : 'ប្តូរទៅភាសាអង់គ្លេស'"
           :title="locale === 'en' ? 'ភាសាខ្មែរ' : 'English'"
-          @click="toggleLocale"
+          @click.prevent="switchLocale(otherLocale)"
         >
           <span class="material-symbols-outlined text-[18px]">translate</span>
           <span :class="{ 'font-khmer': locale === 'en' }">{{ locale === 'en' ? 'ខ្មែរ' : 'EN' }}</span>
-        </button>
+        </a>
 
         <button
           class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-on-surface-variant transition-colors hover:text-on-surface"
@@ -88,12 +91,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
 
 const { content: siteContent } = useSiteContent()
-const { t, locale, toggleLocale } = useI18n()
+const { t, locale, localeUrl, switchLocale } = useI18n()
+
+// The language switch links to the other domain (example.com <-> km.example.com).
+const otherLocale = computed(() => (locale.value === 'en' ? 'km' : 'en'))
+const otherLocaleUrl = ref('')
+const refreshLocaleUrl = () => { otherLocaleUrl.value = localeUrl(otherLocale.value) }
+watch(otherLocale, refreshLocaleUrl)
 
 const navLinks = computed(() => [
   { name: t('nav.about'), href: '#about' },
@@ -168,6 +177,7 @@ const toggleDark = () => {
 }
 
 onMounted(() => {
+  refreshLocaleUrl()
   // The theme class was already applied by the inline script in nuxt.config.ts.
   isDark.value = document.documentElement.classList.contains('dark')
   window.addEventListener('scroll', handleScroll, { passive: true })

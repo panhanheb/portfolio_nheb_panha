@@ -1,6 +1,6 @@
 import { useI18n } from '~/composables/useI18n'
 
-// Apply the visitor's saved language (or browser language) before the page renders.
+// Pick the language from the domain (km.example.com = Khmer) before the page renders.
 export default defineNuxtPlugin(() => {
   useI18n().initLocale()
 })
