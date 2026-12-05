@@ -18,12 +18,25 @@ import {
 
 export interface PortfolioProject { title: string; category: string; description: string; tags: string[]; demo_url?: string }
 export interface PortfolioPost { title: string; category: string; summary: string; slug: string }
+export interface PortfolioResearch { title: string; category: string; summary: string; authors: string; venue: string; year: string; status: string; link?: string }
+
+export interface PortfolioResearch {
+  title: string
+  category: string
+  summary: string
+  authors: string
+  venue: string
+  year: string
+  status: string
+  link?: string
+}
 
 export interface PortfolioContext {
   content: SiteContent
   experiences: Experience[]
   projects: PortfolioProject[]
   posts: PortfolioPost[]
+  research: PortfolioResearch[]
 }
 
 const FALLBACK_PROJECTS: PortfolioProject[] = [
@@ -43,7 +56,8 @@ export const getPortfolioContext = async (event: H3Event): Promise<PortfolioCont
     content: clone(DEFAULT_CONTENT),
     experiences: clone(DEFAULT_EXPERIENCES),
     projects: FALLBACK_PROJECTS,
-    posts: []
+    posts: [],
+    research: []
   }
 
   const config = useRuntimeConfig(event)
@@ -53,11 +67,12 @@ export const getPortfolioContext = async (event: H3Event): Promise<PortfolioCont
   if (url?.startsWith('http') && key) {
     try {
       const supabase = createClient(url, key, { auth: { persistSession: false } })
-      const [content, exp, projects, posts] = await Promise.all([
+      const [content, exp, projects, posts, research] = await Promise.all([
         supabase.from('site_content').select('key, value'),
         supabase.from('experiences').select('*').order('sort_order', { ascending: true }),
         supabase.from('projects').select('title, category, description, tags, demo_url, featured'),
-        supabase.from('blog_posts').select('title, category, summary, slug').order('created_at', { ascending: false }).limit(10)
+        supabase.from('blog_posts').select('title, category, summary, slug').order('created_at', { ascending: false }).limit(10),
+        supabase.from('research').select('title, category, summary, authors, venue, year, status, link, featured').order('sort_order', { ascending: true })
       ])
 
       for (const row of content.data ?? []) {
@@ -82,6 +97,11 @@ export const getPortfolioContext = async (event: H3Event): Promise<PortfolioCont
           }))
       }
       if (posts.data?.length) ctx.posts = posts.data as PortfolioPost[]
+      if (research.data?.length) {
+        ctx.research = research.data
+          .filter((r: any) => r.featured !== false)
+          .map((r: any) => ({ title: r.title, category: r.category || '', summary: r.summary || '', authors: r.authors || '', venue: r.venue || '', year: r.year || '', status: r.status || '', link: r.link || undefined }))
+      }
     } catch (err: any) {
       console.warn('Chatbot: could not load portfolio from Supabase, using defaults:', err?.message || err)
     }
@@ -106,6 +126,9 @@ export const buildSystemPrompt = (ctx: PortfolioContext) => {
   const eduLines = ctx.content.education.items
     .filter(e => e.degree?.trim())
     .map(e => `- ${e.degree}${e.school ? `, ${e.school}` : ''}${e.period ? ` (${e.period})` : ''}${e.description ? `. ${e.description}` : ''}`)
+    .join('\n')
+  const researchLines = ctx.research
+    .map(r => `- "${r.title}" [${r.category}${r.status ? `, ${r.status}` : ''}]${r.authors ? ` by ${r.authors}` : ''}${r.venue ? `, ${r.venue}` : ''}${r.year ? ` (${r.year})` : ''}.${r.summary ? ` ${r.summary}` : ''}${r.link ? ` Link: ${r.link}` : ''}`)
     .join('\n')
   const postLines = ctx.posts.map(p => `- "${p.title}" (${p.category}): ${p.summary}`).join('\n')
   const contactLines = [
@@ -139,6 +162,7 @@ ${expLines}
 
 EDUCATION
 ${eduLines || '- Not listed'}
+${researchLines ? `\nRESEARCH & PUBLICATIONS\n${researchLines}\n` : ''}
 
 PROJECTS
 ${projectLines}
@@ -171,6 +195,12 @@ export const builtInAnswer = (rawPrompt: string, ctx: PortfolioContext): string 
   if (has('contact', 'email', 'telegram', 'reach', 'phone')) {
     const ways = [`email at ${profile.email}`, profile.telegram && `Telegram @${profile.telegram}`, 'the contact form on this page'].filter(Boolean) as string[]
     return `You can contact ${first} via ${list(ways)}.`
+  }
+  if (has('research', 'paper', 'publication', 'publish', 'thesis', 'journal')) {
+    const papers = ctx.research.slice(0, 3).map(r => `"${r.title}"${r.year ? ` (${r.year})` : ''}`)
+    return papers.length
+      ? `${first}'s research includes ${list(papers)}. See the Research section for details and links.`
+      : `${first} doesn't have research listed yet. You can ask about projects or experience instead.`
   }
   if (has('education', 'degree', 'study', 'studied', 'university', 'school', 'master', 'bachelor', 'qualification')) {
     const degrees = ctx.content.education.items

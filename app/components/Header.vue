@@ -13,11 +13,11 @@
       </a>
 
       <!-- Desktop links -->
-      <ul class="hidden items-center gap-0.5 lg:flex xl:gap-1">
+      <ul class="hidden items-center gap-0.5 xl:flex 2xl:gap-1">
         <li v-for="link in navLinks" :key="link.href">
           <a
             :href="link.href"
-            class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors xl:px-3"
+            class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors 2xl:px-3"
             :class="activeHref === link.href ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
             :aria-current="activeHref === link.href ? 'true' : undefined"
             @click="(e) => scrollToSection(e, link.href)"
@@ -53,7 +53,7 @@
         </a>
 
         <button
-          class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-on-surface lg:hidden"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-on-surface xl:hidden"
           :aria-expanded="isMenuOpen"
           aria-controls="mobile-menu"
           :aria-label="t('nav.menu')"
@@ -66,7 +66,7 @@
 
     <!-- Mobile menu -->
     <Transition name="drawer">
-      <div v-show="isMenuOpen" id="mobile-menu" class="border-t border-line bg-background lg:hidden">
+      <div v-show="isMenuOpen" id="mobile-menu" class="border-t border-line bg-background xl:hidden">
         <ul class="container-page flex flex-col py-3">
           <li v-for="link in navLinks" :key="link.href">
             <a
@@ -99,6 +99,7 @@ const navLinks = computed(() => [
   { name: t('nav.about'), href: '#about' },
   { name: t('nav.experience'), href: '#timeline' },
   { name: t('nav.education'), href: '#education' },
+  { name: t('nav.research'), href: '#research' },
   { name: t('nav.projects'), href: '#portfolio' },
   { name: t('nav.skills'), href: '#skills' },
   { name: t('nav.writing'), href: '#blog' },

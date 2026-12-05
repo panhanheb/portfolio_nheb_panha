@@ -11,6 +11,7 @@ const en = {
     about: 'About',
     experience: 'Experience',
     education: 'Education',
+    research: 'Research',
     projects: 'Projects',
     skills: 'Skills',
     writing: 'Writing',
@@ -35,6 +36,17 @@ const en = {
     lead: 'Roles across mobile, web and backend development, most recent first.'
   },
   education: { eyebrow: 'Education' },
+  research: {
+    eyebrow: 'Research',
+    title: 'Research and Publications',
+    lead: 'Papers, studies and academic work, from published articles to research in progress.',
+    all: 'All',
+    filter: 'Filter research by category',
+    prev: 'Previous',
+    next: 'Next',
+    read: 'Read paper',
+    status: { Published: 'Published', 'Under review': 'Under review', 'In progress': 'In progress', Thesis: 'Thesis' }
+  },
   projects: {
     eyebrow: 'Projects',
     title: 'Selected work',
@@ -140,6 +152,7 @@ const km: Messages = {
     about: 'អំពីខ្ញុំ',
     experience: 'បទពិសោធន៍',
     education: 'ការអប់រំ',
+    research: 'ស្រាវជ្រាវ',
     projects: 'គម្រោង',
     skills: 'ជំនាញ',
     writing: 'អត្ថបទ',
@@ -164,6 +177,17 @@ const km: Messages = {
     lead: 'តួនាទីលើការអភិវឌ្ឍកម្មវិធីទូរស័ព្ទ គេហទំព័រ និង backend ដោយចាប់ពីថ្មីបំផុត។'
   },
   education: { eyebrow: 'ការអប់រំ' },
+  research: {
+    eyebrow: 'ស្រាវជ្រាវ',
+    title: 'ការស្រាវជ្រាវ និងការបោះពុម្ពផ្សាយ',
+    lead: 'អត្ថបទស្រាវជ្រាវ ការសិក្សា និងការងារសិក្សា ចាប់ពីអត្ថបទដែលបានបោះពុម្ព រហូតដល់ការស្រាវជ្រាវកំពុងដំណើរការ។',
+    all: 'ទាំងអស់',
+    filter: 'ច្រោះការស្រាវជ្រាវតាមប្រភេទ',
+    prev: 'មុន',
+    next: 'បន្ទាប់',
+    read: 'អានអត្ថបទ',
+    status: { Published: 'បានបោះពុម្ព', 'Under review': 'កំពុងពិនិត្យ', 'In progress': 'កំពុងដំណើរការ', Thesis: 'និក្ខេបបទ' }
+  },
   projects: {
     eyebrow: 'គម្រោង',
     title: 'ស្នាដៃដែលបានជ្រើសរើស',

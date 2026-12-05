@@ -384,3 +384,35 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_chat_replies(TEXT, TIMESTAMPTZ) FROM public;
 GRANT EXECUTE ON FUNCTION public.get_chat_replies(TEXT, TIMESTAMPTZ) TO anon, authenticated;
+
+
+-- =====================================================================
+-- 9. RESEARCH & PUBLICATIONS (/admin -> Research)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.research (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    title TEXT NOT NULL,
+    title_km TEXT,                       -- optional Khmer title
+    summary TEXT DEFAULT '',
+    summary_km TEXT,                     -- optional Khmer summary
+    category TEXT DEFAULT 'Research',    -- e.g. Machine Learning, Mobile, Data
+    authors TEXT DEFAULT '',             -- e.g. "N. Panha, S. Dara et al."
+    venue TEXT DEFAULT '',               -- journal, conference or university
+    year TEXT DEFAULT '',
+    status TEXT DEFAULT 'Published',     -- Published, Under review, In progress, Thesis
+    link TEXT,                           -- paper / DOI / PDF URL
+    cover_image TEXT,
+    featured BOOLEAN DEFAULT true,       -- false = hidden from the website
+    sort_order INTEGER DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.research ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read access to research" ON public.research;
+CREATE POLICY "Allow public read access to research" ON public.research
+FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins manage research" ON public.research;
+CREATE POLICY "Admins manage research" ON public.research
+FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());

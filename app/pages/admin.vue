@@ -371,6 +371,7 @@
 
           <AdminContentPanel v-else-if="tab === 'website'" />
           <AdminExperiencePanel v-else-if="tab === 'experience'" @changed="refreshCounts" />
+          <AdminResearchPanel v-else-if="tab === 'research'" @changed="refreshCounts" />
           <AdminProjectsPanel v-else-if="tab === 'projects'" @changed="refreshCounts" />
           <AdminBlogPanel v-else-if="tab === 'blog'" @changed="refreshCounts" />
           <AdminMessagesPanel v-else-if="tab === 'messages'" @changed="refreshCounts" />
@@ -441,7 +442,7 @@ const { isConfigured, session, isAdmin, ready, init, signIn, sendCode, verifyCod
 const year = new Date().getFullYear()
 
 /* ------------------------------- Navigation ------------------------------- */
-type TabKey = 'dashboard' | 'website' | 'experience' | 'projects' | 'blog' | 'messages' | 'chats'
+type TabKey = 'dashboard' | 'website' | 'experience' | 'research' | 'projects' | 'blog' | 'messages' | 'chats'
 interface NavItem { key: TabKey; label: string; icon: string; table?: AdminTable }
 
 const navGroups: { title: string; items: NavItem[] }[] = [
@@ -451,6 +452,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { key: 'website', label: 'Website', icon: 'web' },
       { key: 'experience', label: 'Experience', icon: 'timeline', table: 'experiences' },
+      { key: 'research', label: 'Research', icon: 'science', table: 'research' },
       { key: 'projects', label: 'Projects', icon: 'work', table: 'projects' },
       { key: 'blog', label: 'Blog posts', icon: 'article', table: 'blog_posts' }
     ]

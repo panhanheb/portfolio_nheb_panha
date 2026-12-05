@@ -3,6 +3,7 @@
   <About />
   <WorkTimeline />
   <Education />
+  <Research />
   <Portfolio />
   <Skills />
   <Blog />
