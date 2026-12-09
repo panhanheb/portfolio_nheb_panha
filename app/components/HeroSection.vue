@@ -5,6 +5,8 @@
       element, so nothing expensive has to be repainted while the page scrolls.
     -->
     <div aria-hidden="true" class="hero-backdrop pointer-events-none absolute inset-0 -z-10"></div>
+    <!-- Interactive layer on top: crossing marks, cursor crosshair, streaks along the grid. -->
+    <HeroGrid />
 
     <div class="container-page grid items-center gap-14 lg:grid-cols-12 lg:gap-10">
       <!-- Intro: each line eases in on first paint with a short stagger (pure CSS, no JS wait). -->
