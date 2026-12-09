@@ -42,9 +42,9 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
  * time (.jpg/.png/.webp): front, left, right, up, down, and the diagonals
  * up-left, up-right, down-left, down-right ("top"/"bottom" work too). "left"
  * means looking toward the left side of the screen. Use square images with the
- * same framing as front.jpg. Missing views are fine: a diagonal falls back to
- * the nearest straight view, and with no picture at all the portrait turns
- * with a 3D tilt only.
+ * same framing as the front view. Missing views are fine: a diagonal falls back
+ * to the nearest straight view, and with no picture at all the front picture
+ * just leans toward the cursor.
  * ------------------------------------------------------------------------- */
 // The turned views clockwise from "right", 45° apart (screen angles, y points down).
 const DIRECTIONS = ['right', 'down-right', 'down', 'down-left', 'left', 'up-left', 'up', 'up-right'] as const
@@ -344,7 +344,7 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-/* Tilts in 3D toward the cursor. */
+/* Leans toward the cursor (flat transform, set from the script). */
 .pa-tilt {
   position: absolute;
   inset: 0;
