@@ -29,7 +29,7 @@
         </div>
 
         <div class="relative max-w-md">
-          <div class="mb-8 h-36 w-36"><ChatBotAvatar /></div>
+          <div class="mb-8 h-36 w-36"><ChatPortraitAvatar float on-dark /></div>
           <h2 class="text-3xl font-semibold leading-tight tracking-tight text-white">Manage your whole portfolio from one place.</h2>
           <ul class="mt-8 space-y-4">
             <li v-for="f in features" :key="f.title" class="flex gap-3">

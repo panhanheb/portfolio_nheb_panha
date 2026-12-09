@@ -10,7 +10,7 @@
           
           <div class="flex items-center gap-3">
             <div class="h-10 w-10 shrink-0">
-              <ChatBotAvatar />
+              <ChatPortraitAvatar />
             </div>
             <div>
               <h3 class="text-sm font-semibold text-on-surface">{{ bot.title }}</h3>
@@ -93,9 +93,9 @@
             class="pointer-events-auto relative h-16 w-16 rounded-full transition-transform duration-300 hover:scale-105 active:scale-95"
             :aria-label="isOpen ? t('chat.close') : t('chat.openShort')" :aria-expanded="isOpen">
 
-      <!-- The robot always stays as the button -->
+      <!-- The assistant portrait always stays as the button; it turns to face the cursor -->
       <span class="absolute inset-0">
-        <ChatBotAvatar aria-hidden="true" />
+        <ChatPortraitAvatar float aria-hidden="true" />
       </span>
 
       <!-- New replies from the owner while the chat is closed -->
