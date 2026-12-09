@@ -4,21 +4,29 @@
   <span ref="rootEl" class="pa" :class="{ 'has-float': float, 'is-on-dark': onDark }">
     <span ref="tiltEl" class="pa-tilt">
       <span ref="turnEl" class="pa-turn">
-        <!-- Transparent images, so only the active view is shown (front included). -->
-        <img
+        <!-- Transparent images, so only the active view is shown (front included).
+             The turn animates the wrapper, not the <img>: an animated <img> gets
+             scaled on the GPU without smoothing and looks jagged mid-turn. -->
+        <span
           v-for="name in allViews"
           :key="name"
-          :src="views[name]"
-          :alt="name === 'front' ? alt : ''"
-          :aria-hidden="name === 'front' && alt ? undefined : 'true'"
-          class="pa-img"
+          :ref="(el) => setPic(name, el)"
+          class="pa-pic"
           :class="{ 'is-active': view === name }"
-          width="320"
-          height="320"
-          decoding="async"
-          :fetchpriority="name === 'front' ? 'auto' : 'low'"
-          draggable="false"
-        />
+        >
+          <img
+            :ref="(el) => setImg(name, el)"
+            :src="views[name]"
+            :alt="name === 'front' ? alt : ''"
+            :aria-hidden="name === 'front' && alt ? undefined : 'true'"
+            class="pa-img"
+            width="320"
+            height="320"
+            decoding="async"
+            :fetchpriority="name === 'front' ? 'auto' : 'low'"
+            draggable="false"
+          />
+        </span>
       </span>
     </span>
   </span>
@@ -75,13 +83,35 @@ const tiltEl = ref<HTMLElement | null>(null)
 const turnEl = ref<HTMLElement | null>(null)
 const view = ref<View>('front')
 
-const look = { x: 0, y: 0 } // eased gaze, -1..1 on each axis (screen directions)
+// Each view's <img> and its wrapper, and which images have finished decoding. Only
+// decoded views are used, so the first turn to a new picture never flashes blank.
+const imgEls: Partial<Record<View, HTMLImageElement>> = {}
+const picEls: Partial<Record<View, HTMLElement>> = {}
+const decoded = new Set<View>(['front'])
+const setImg = (name: View, el: unknown) => {
+  if (el instanceof HTMLImageElement) imgEls[name] = el
+}
+const setPic = (name: View, el: unknown) => {
+  if (el instanceof HTMLElement) picEls[name] = el
+}
+
+const look = { x: 0, y: 0 } // gaze, -1..1 on each axis (screen directions)
+const vel = { x: 0, y: 0 } // gaze speed, per second
 const target = { x: 0, y: 0 }
 const pointer = { x: 0, y: 0, fresh: false }
+// Extra tilt/shift on top of the picture: full on the front view, half on a turned
+// picture (which already shows the turn). Eased, so a switch never jolts.
+let depth = 1
 let frame = 0
+let lastTime = 0
 let followingPointer = false
 let idleTimer: ReturnType<typeof setTimeout> | undefined
 let idleStep = 0
+
+// Critically damped spring: eases in and out, never overshoots (an overshoot could
+// flip the picture back and forth).
+const STIFFNESS = 70
+const DAMPING = 2 * Math.sqrt(STIFFNESS)
 
 // With no mouse (touch screens, or the cursor left the window) it looks around by
 // itself, sweeping through the views: [x, y, hold ms].
@@ -106,6 +136,7 @@ const nearestView = (angle: number): View => {
   let best: View = 'front'
   let bestGap = 2 * SECTOR - 0.01
   for (const v of turnedViews) {
+    if (!decoded.has(v)) continue
     const gap = angleGap(angle, angleOf(v))
     if (gap < bestGap) { best = v; bestGap = gap }
   }
@@ -126,19 +157,61 @@ const pickView = () => {
     if (current === 'front' || best === 'front' || angleGap(angle, angleOf(current)) > SECTOR / 2 + 0.14) next = best
   }
 
-  if (next !== current) view.value = next
+  if (next !== current) {
+    swap(current, next)
+    view.value = next
+  }
+}
+
+// Screen direction each picture faces, so the cross-fade can slide the way the head turns.
+const D = Math.SQRT1_2
+const FACING: Record<View, [number, number]> = {
+  front: [0, 0], right: [1, 0], 'down-right': [D, D], down: [0, 1], 'down-left': [-D, D],
+  left: [-1, 0], 'up-left': [-D, -D], up: [0, -1], 'up-right': [D, -D],
+}
+const SLIDE = 4 // % of the avatar's size
+
+/** Cross-fade that reads as a turn: the old picture drifts the way the head turns
+ *  as it fades, the new one arrives from the other side and settles. Each starts
+ *  from its current opacity, so quick back-and-forth turns stay smooth. */
+const swap = (from: View, to: View) => {
+  const dx = FACING[to][0] - FACING[from][0]
+  const dy = FACING[to][1] - FACING[from][1]
+  const len = Math.hypot(dx, dy) || 1
+  const sx = f2((dx / len) * SLIDE)
+  const sy = f2((dy / len) * SLIDE)
+  const neg = (v: string) => f2(-parseFloat(v))
+
+  const incoming = picEls[to]
+  if (incoming) {
+    const opacity = getComputedStyle(incoming).opacity
+    incoming.getAnimations().forEach((a) => a.cancel())
+    incoming.animate(
+      [{ opacity, transform: `translate(${neg(sx)}%, ${neg(sy)}%)` }, { opacity: 1, transform: 'translate(0, 0)' }],
+      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }
+  const outgoing = picEls[from]
+  if (outgoing) {
+    const opacity = getComputedStyle(outgoing).opacity
+    outgoing.getAnimations().forEach((a) => a.cancel())
+    outgoing.animate(
+      [{ opacity, transform: 'translate(0, 0)' }, { opacity: 0, transform: `translate(${sx}%, ${sy}%)` }],
+      { duration: 200, delay: 20, easing: 'cubic-bezier(0.2, 0, 0.4, 1)', fill: 'backwards' },
+    )
+  }
 }
 
 /** Write the current pose onto the elements. */
 const render = () => {
   const { x, y } = look
-  // A turned picture already shows the turn, so shift and tilt less on top of it.
-  const k = view.value === 'front' ? 1 : 0.5
+  // A flat squash toward the gaze (rotate without perspective). No perspective():
+  // Chrome renders a perspective layer at low resolution and it looks pixelated.
   if (tiltEl.value) {
-    tiltEl.value.style.transform = `perspective(240px) rotateY(${f2(x * 10 * k)}deg) rotateX(${f2(-y * 8 * k)}deg)`
+    tiltEl.value.style.transform = `rotateY(${f2(x * 14 * depth)}deg) rotateX(${f2(-y * 12 * depth)}deg)`
   }
   if (turnEl.value) {
-    turnEl.value.style.transform = `translate3d(${f2(x * 4 * k)}%, ${f2(y * 3 * k)}%, 0)`
+    turnEl.value.style.transform = `translate3d(${f2(x * 4 * depth)}%, ${f2(y * 3 * depth)}%, 0)`
   }
 }
 
@@ -147,30 +220,51 @@ const render = () => {
  *  without this the cursor could never get far enough right or below it. */
 const reach = (space: number) => Math.max(40, Math.min(180, space - 8))
 
+// Where the avatar is on screen. Measured a few times a second rather than every
+// frame: reading layout right after writing transforms would force a recalculation.
+let center = { x: 0, y: 0 }
+let measuredAt = -Infinity
+const measure = (now: number) => {
+  if (!rootEl.value || now - measuredAt < 300) return
+  const r = rootEl.value.getBoundingClientRect()
+  center = { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  measuredAt = now
+}
+const forgetPosition = () => { measuredAt = -Infinity }
+
 /** Turn the latest mouse position into a gaze target (once per frame). */
-const aim = () => {
-  const el = rootEl.value
-  if (!el || !pointer.fresh) return
+const aim = (now: number) => {
+  if (!pointer.fresh) return
   pointer.fresh = false
-  const r = el.getBoundingClientRect()
-  const cx = r.left + r.width / 2
-  const cy = r.top + r.height / 2
-  const dx = pointer.x - cx
-  const dy = pointer.y - cy
-  target.x = clamp(dx / reach(dx < 0 ? cx : window.innerWidth - cx))
-  target.y = clamp(dy / reach(dy < 0 ? cy : window.innerHeight - cy))
+  measure(now)
+  const dx = pointer.x - center.x
+  const dy = pointer.y - center.y
+  target.x = clamp(dx / reach(dx < 0 ? center.x : window.innerWidth - center.x))
+  target.y = clamp(dy / reach(dy < 0 ? center.y : window.innerHeight - center.y))
 }
 
-const step = () => {
-  aim()
-  look.x += (target.x - look.x) * 0.12
-  look.y += (target.y - look.y) * 0.12
+const step = (now: number) => {
+  // Real elapsed time, so the motion is the same at 60Hz and 120Hz (capped after a stall).
+  const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 1 / 60
+  lastTime = now
+  aim(now)
+  for (const axis of ['x', 'y'] as const) {
+    vel[axis] += (STIFFNESS * (target[axis] - look[axis]) - DAMPING * vel[axis]) * dt
+    look[axis] += vel[axis] * dt
+  }
   pickView()
+  const depthTarget = view.value === 'front' ? 1 : 0.5
+  depth += (depthTarget - depth) * (1 - Math.exp(-dt * 7))
   render()
-  if (pointer.fresh || Math.abs(target.x - look.x) > 0.002 || Math.abs(target.y - look.y) > 0.002) {
+
+  const settled =
+    Math.abs(target.x - look.x) < 0.001 && Math.abs(target.y - look.y) < 0.001 &&
+    Math.abs(vel.x) < 0.005 && Math.abs(vel.y) < 0.005 && Math.abs(depthTarget - depth) < 0.002
+  if (pointer.fresh || !settled) {
     frame = requestAnimationFrame(step)
   } else {
     frame = 0
+    lastTime = 0
   }
 }
 const kick = () => {
@@ -220,7 +314,12 @@ const onVisibility = () => {
 onMounted(() => {
   render()
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  for (const name of turnedViews) {
+    imgEls[name]?.decode().then(() => decoded.add(name), () => {})
+  }
   window.addEventListener('pointermove', onPointerMove, { passive: true })
+  window.addEventListener('scroll', forgetPosition, { passive: true, capture: true })
+  window.addEventListener('resize', forgetPosition)
   document.addEventListener('mouseout', onPointerLeave)
   document.addEventListener('visibilitychange', onVisibility)
   scheduleIdle(1800)
@@ -228,6 +327,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('scroll', forgetPosition, { capture: true })
+  window.removeEventListener('resize', forgetPosition)
   document.removeEventListener('mouseout', onPointerLeave)
   document.removeEventListener('visibilitychange', onVisibility)
   clearTimeout(idleTimer)
@@ -268,22 +369,21 @@ onBeforeUnmount(() => {
   filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.35)) drop-shadow(0 4px 8px rgb(0 0 0 / 0.5));
 }
 
-/* Only the active view shows. The new one fades in quickly while the old one
-   lingers a moment, so the outline never blinks. */
-.pa-img {
+/* Only the active view shows; swap() in the script animates the turn between two. */
+.pa-pic {
   position: absolute;
   inset: 0;
+  opacity: 0;
+}
+.pa-pic.is-active {
+  opacity: 1;
+}
+.pa-img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   user-select: none;
-  opacity: 0;
-  transition: opacity 0.2s ease 0.06s;
-}
-.pa-img.is-active {
-  opacity: 1;
-  transition: opacity 0.14s ease;
 }
 
 .has-float {
@@ -296,6 +396,5 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .has-float { animation: none; }
-  .pa-img { transition: none; }
 }
 </style>
