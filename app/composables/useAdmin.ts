@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useSupabase } from '~/composables/useSupabase'
 
-export type AdminTable = 'projects' | 'blog_posts' | 'contact_submissions' | 'chat_logs' | 'chat_replies' | 'experiences' | 'research'
+export type AdminTable = 'projects' | 'blog_posts' | 'contact_submissions' | 'chat_logs' | 'chat_replies' | 'experiences' | 'research' | 'skills'
 
 /**
  * Admin dashboard helpers: Supabase Auth sign-in plus simple CRUD.

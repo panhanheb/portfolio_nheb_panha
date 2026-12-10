@@ -1,28 +1,30 @@
 <template>
   <div>
     <!-- Hero -->
+    <!-- Same backdrop and interactive grid as the portfolio hero; the lines ease in with a short stagger. -->
     <section class="relative isolate overflow-hidden">
-      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
-        <div class="skills-grid absolute inset-0"></div>
-        <div class="skills-glow absolute inset-x-0 top-0 h-[34rem]"></div>
-      </div>
+      <div aria-hidden="true" class="hero-backdrop pointer-events-none absolute inset-0 -z-10"></div>
+      <HeroGrid />
 
       <div class="container-page pb-14 pt-16 text-center sm:pb-16 sm:pt-24">
-        <span class="inline-flex items-center gap-2 rounded-full border border-line bg-background/70 px-3 py-1 text-xs font-medium text-on-surface-variant backdrop-blur">
-          <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+        <span class="hero-in inline-flex items-center gap-2 rounded-full border border-line bg-background/70 px-3 py-1 text-xs font-medium text-on-surface-variant backdrop-blur" style="--d: 0ms">
+          <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
+            <span class="ping-soft absolute inset-0 rounded-full bg-primary"></span>
+            <span class="relative h-1.5 w-1.5 rounded-full bg-primary"></span>
+          </span>
           Free SKILL.md guides from real projects
         </span>
 
-        <h1 class="mx-auto mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-on-surface sm:text-5xl lg:text-[3.5rem] lg:leading-[1.1]">
+        <h1 class="hero-in mx-auto mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-on-surface sm:text-5xl lg:text-[3.5rem] lg:leading-[1.1]" style="--d: 60ms">
           Skills that teach your AI agent <span class="text-primary">how I build</span>
         </h1>
-        <p class="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-on-surface-variant md:text-lg">
+        <p class="hero-in mx-auto mt-5 max-w-2xl text-base leading-relaxed text-on-surface-variant md:text-lg" style="--d: 120ms">
           Step-by-step guides your coding agent can follow. Add one to Claude Code, Codex, Cursor or VS Code and it
           builds the same way I do, from the design system to the small details.
         </p>
 
         <!-- Search -->
-        <form class="mx-auto mt-9 max-w-xl" role="search" @submit.prevent="jumpToResults">
+        <form class="hero-in mx-auto mt-9 max-w-xl" style="--d: 180ms" role="search" @submit.prevent="jumpToResults">
           <label for="skill-search" class="sr-only">Search skills</label>
           <div class="relative">
             <span class="material-symbols-outlined pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant" aria-hidden="true">search</span>
@@ -43,7 +45,7 @@
           </div>
         </form>
 
-        <div class="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2.5 text-sm text-on-surface-variant">
+        <div class="hero-in mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2.5 text-sm text-on-surface-variant" style="--d: 240ms">
           <span class="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 font-medium text-primary">
             {{ skills ? `${skills.length} ${skills.length === 1 ? 'skill' : 'skills'}` : 'Loading skills' }}
           </span>
@@ -62,7 +64,8 @@
     <section id="browse" class="scroll-mt-16 pb-20 md:pb-28">
       <div class="container-page">
         <!-- Featured -->
-        <article v-if="featured && showFeatured" class="card card-hover group relative grid overflow-hidden lg:grid-cols-[1.1fr_1fr]">
+        <!-- A wide card, so a gentler tilt (3°) than the grid cards. -->
+        <article v-if="featured && showFeatured" v-reveal v-tilt="3" class="card card-hover group relative grid overflow-hidden lg:grid-cols-[1.1fr_1fr]">
           <div class="flex flex-col p-7 sm:p-9">
             <div class="flex flex-wrap items-center gap-2.5 text-xs">
               <span class="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 font-semibold text-white dark:text-zinc-950">
@@ -76,7 +79,9 @@
             </h2>
             <p class="mt-3 line-clamp-4 leading-relaxed text-on-surface-variant">{{ featured.description }}</p>
             <ul v-if="featured.tags.length" class="mt-5 flex flex-wrap gap-1.5" aria-label="Tags">
-              <li v-for="tag in featured.tags" :key="tag" class="chip">{{ tag }}</li>
+              <li v-for="tag in featured.tags" :key="tag">
+                <NuxtLink :to="`/tags/${slugify(tag)}`" class="chip relative z-10 transition-colors hover:border-primary/40 hover:text-on-surface">{{ tag }}</NuxtLink>
+              </li>
             </ul>
             <div class="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-7 text-sm text-on-surface-variant">
               <span class="inline-flex items-center gap-1.5">
@@ -113,7 +118,7 @@
         </article>
 
         <!-- Filters -->
-        <div class="flex flex-wrap items-end justify-between gap-4" :class="featured && showFeatured ? 'mt-14' : ''">
+        <div v-reveal class="flex flex-wrap items-end justify-between gap-4" :class="featured && showFeatured ? 'mt-14' : ''">
           <div>
             <h2 class="text-xl font-semibold tracking-tight text-on-surface">
               {{ query.trim() ? `Results for “${query.trim()}”` : 'All skills' }}
@@ -121,6 +126,9 @@
             <p class="mt-1 text-sm text-on-surface-variant" aria-live="polite">
               <template v-if="skills">Showing {{ filtered.length }} of {{ skills.length }}</template>
               <template v-else>Loading…</template>
+              <span aria-hidden="true"> · </span>
+              <NuxtLink v-if="query.trim()" :to="{ path: '/search', query: { q: query.trim() } }" class="font-medium text-primary hover:underline">Search inside the guides</NuxtLink>
+              <NuxtLink v-else to="/categories" class="font-medium text-primary hover:underline">Browse by category</NuxtLink>
             </p>
           </div>
           <div v-if="categories.length > 2" role="group" aria-label="Filter by category" class="flex flex-wrap gap-2">
@@ -143,9 +151,17 @@
           <div v-for="n in 3" :key="n" class="card h-64 animate-pulse bg-surface"></div>
         </div>
         <div v-else-if="filtered.length" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <AgentSkillCard v-for="skill in filtered" :key="skill.slug" :skill="skill" :href="`/${skill.slug}`" />
+          <!-- Stagger capped at the 6th card, so a long list doesn't keep cards waiting. -->
+          <AgentSkillCard
+            v-for="(skill, i) in filtered"
+            :key="skill.slug"
+            v-reveal="Math.min(i, 5) * 70"
+            v-tilt
+            :skill="skill"
+            :href="`/${skill.slug}`"
+          />
         </div>
-        <div v-else class="card mt-6 flex flex-col items-center px-6 py-14 text-center">
+        <div v-else v-reveal class="card mt-6 flex flex-col items-center px-6 py-14 text-center">
           <span class="material-symbols-outlined text-[32px] text-on-surface-variant" aria-hidden="true">{{ failed ? 'cloud_off' : 'search_off' }}</span>
           <p class="mt-3 font-medium text-on-surface">{{ failed ? 'The skills could not be loaded.' : 'No skills match your search.' }}</p>
           <p class="mt-1 text-sm text-on-surface-variant">{{ failed ? 'Check your connection and try again.' : 'Try another word, or show every skill.' }}</p>
@@ -159,13 +175,13 @@
     <!-- How to use -->
     <section id="how-to-use" class="section section-alt scroll-mt-16">
       <div class="container-page">
-        <div class="max-w-2xl">
-          <span class="eyebrow">How to use</span>
-          <h2 class="section-title">From this page to your agent in a minute</h2>
-          <p class="section-lead">A skill is one Markdown file, SKILL.md. Your agent reads it when a task matches its description and follows the steps.</p>
-        </div>
+        <SectionHeading
+          eyebrow="How to use"
+          title="From this page to your agent in a minute"
+          lead="A skill is one Markdown file, SKILL.md. Your agent reads it when a task matches its description and follows the steps."
+        />
         <ol class="mt-12 grid gap-5 md:grid-cols-3">
-          <li v-for="(step, i) in STEPS" :key="step.title" class="card p-6">
+          <li v-for="(step, i) in STEPS" :key="step.title" v-reveal="i * 70" class="card p-6">
             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary">{{ i + 1 }}</span>
             <h3 class="mt-4 font-semibold text-on-surface">{{ step.title }}</h3>
             <p class="mt-2 text-sm leading-relaxed text-on-surface-variant" v-html="step.html"></p>
@@ -179,6 +195,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { SKILLS_SEO } from '#shared/skills'
+import { slugify } from '#shared/skillFormat'
 import { useAgentSkills } from '~/composables/useAgentSkills'
 
 definePageMeta({ layout: 'skills' })
@@ -266,19 +283,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <style scoped>
-/* Faint blueprint grid behind the hero, fading out toward the edges. */
-.skills-grid {
-  background-image:
-    linear-gradient(rgb(var(--border-rgb) / 0.7) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(var(--border-rgb) / 0.7) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
-}
-
-.skills-glow {
-  background: radial-gradient(ellipse 50% 60% at 50% 0%, rgb(var(--accent-rgb) / 0.16), transparent 70%);
-}
-
 #how-to-use :deep(code) {
   @apply rounded bg-background px-1 py-0.5 font-mono text-[12px] text-on-surface ring-1 ring-line;
 }

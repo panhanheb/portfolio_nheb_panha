@@ -227,6 +227,29 @@
 .heading-motion.is-revealed > :nth-child(2) { transition-delay: 0.08s; }
 .heading-motion.is-revealed > :nth-child(3) { transition-delay: 0.16s; }
 
+/* Hero backdrop (portfolio hero, skills site): a static accent glow plus a 56px grid, faded
+   out toward the edges. HeroGrid.vue draws its interactive layer on these same 56px cells
+   and uses the same fade, so keep the two in step. */
+.hero-backdrop {
+  background-image:
+    radial-gradient(ellipse 60% 55% at 50% -5%, rgb(var(--accent-rgb) / 0.14), transparent 70%),
+    linear-gradient(to right, rgb(var(--border-rgb) / 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--border-rgb) / 0.55) 1px, transparent 1px);
+  background-size: 100% 100%, 56px 56px, 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 35%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 35%, transparent 80%);
+}
+
+/* Hero entrance: each line eases in on first paint, staggered with style="--d: 60ms". */
+.hero-in {
+  animation: heroIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes heroIn {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
 /* v-tilt: cursor spotlight on cards. */
 .tilt-card {
   position: relative;

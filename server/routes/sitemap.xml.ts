@@ -8,7 +8,7 @@ ${urls}
 
 /**
  * Portfolio: one <url> per language, each listing every language version (hreflang) of the page.
- * Skills site (skill.example.com): its home page plus one <url> per skill.
+ * Skills site (skill.example.com): home, categories, each listed skill and each tag page.
  */
 export default defineEventHandler(async event => {
   setHeader(event, 'content-type', 'application/xml; charset=utf-8')
@@ -18,9 +18,17 @@ export default defineEventHandler(async event => {
     const protocol = getRequestProtocol(event, { xForwardedProto: true }) + ':'
     const siteUrl = useRuntimeConfig(event).public.siteUrl as string | undefined
     const origin = skillsOrigin({ host, protocol }, siteUrl || undefined)
-    const skills = await loadAgentSkills()
-    const paths = ['/', ...skills.map(s => `/${s.summary.slug}`)]
-    return xml(paths.map(p => `  <url>\n    <loc>${origin}${p}</loc>\n  </url>`).join('\n'))
+    const registry = await loadRegistry(event)
+    const listed = registry.skills.filter(s => s.listed)
+    const urls: { path: string; lastmod?: string | null }[] = [
+      { path: '/' },
+      ...(registry.categories.length ? [{ path: '/categories' }] : []),
+      ...listed.map(s => ({ path: `/${s.summary.slug}`, lastmod: s.summary.updatedAt })),
+      ...listTags(registry.skills).map(t => ({ path: `/tags/${t.slug}` }))
+    ]
+    return xml(urls.map(u =>
+      `  <url>\n    <loc>${origin}${u.path}</loc>\n${u.lastmod ? `    <lastmod>${u.lastmod.slice(0, 10)}</lastmod>\n` : ''}  </url>`
+    ).join('\n'))
   }
 
   const { origins } = getSiteLocale(event)

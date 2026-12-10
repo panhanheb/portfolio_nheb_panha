@@ -1,7 +1,8 @@
 <template>
   <!--
-    Interactive blueprint layer, drawn on top of the static CSS grid in HeroSection (.hero-backdrop).
+    Interactive blueprint layer, drawn on top of the static CSS grid (.hero-backdrop in main.css).
     The CSS grid stays the base, so the hero looks right before this mounts and if it never does.
+    It reacts to the pointer anywhere over its parent element, so place it directly inside the hero.
   -->
   <div
     ref="root"

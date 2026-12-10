@@ -1,0 +1,118 @@
+/*
+ * The rendered SKILL.md (shared/markdown.ts): the skill pages and the admin editor's preview.
+ * Global on purpose: it styles v-html content.
+ */
+.skill-prose {
+  @apply text-[15.5px] leading-[1.75] text-on-surface-variant;
+}
+.skill-prose > :first-child {
+  margin-top: 0;
+}
+.skill-prose h2,
+.skill-prose h3,
+.skill-prose h4 {
+  @apply relative font-semibold tracking-tight text-on-surface;
+}
+.skill-prose h2 {
+  @apply mb-4 mt-14 border-t border-line pt-10 text-2xl;
+}
+.skill-prose > h2:first-child {
+  @apply border-t-0 pt-0;
+}
+.skill-prose h3 {
+  @apply mb-3 mt-9 text-lg;
+}
+.skill-prose h4 {
+  @apply mb-2 mt-7 text-base;
+}
+.skill-prose .heading-anchor {
+  @apply absolute -left-6 hidden font-normal text-on-surface-variant/0 no-underline transition-colors lg:inline;
+}
+.skill-prose h2 .heading-anchor {
+  top: 2.5rem;
+}
+.skill-prose > h2:first-child .heading-anchor {
+  top: 0;
+}
+.skill-prose h2:hover .heading-anchor,
+.skill-prose h3:hover .heading-anchor,
+.skill-prose h4:hover .heading-anchor {
+  @apply text-primary;
+}
+.skill-prose p {
+  @apply my-4;
+}
+.skill-prose strong {
+  @apply font-semibold text-on-surface;
+}
+.skill-prose a {
+  @apply font-medium text-primary underline decoration-primary/30 underline-offset-[3px] transition-colors hover:decoration-primary;
+}
+.skill-prose .repo-path {
+  @apply font-medium text-on-surface;
+}
+.skill-prose ul,
+.skill-prose ol {
+  @apply my-4 space-y-1.5 pl-6;
+}
+.skill-prose ul {
+  list-style: disc;
+}
+.skill-prose ol {
+  list-style: decimal;
+}
+.skill-prose li > ul,
+.skill-prose li > ol {
+  @apply my-1.5;
+}
+.skill-prose li::marker {
+  color: rgb(var(--muted-rgb) / 0.7);
+}
+.skill-prose li.task {
+  @apply -ml-6 list-none;
+}
+.skill-prose li.task input {
+  @apply mr-1.5 h-4 w-4 translate-y-[2px] rounded border-line accent-primary;
+}
+.skill-prose hr {
+  @apply my-10 border-line;
+}
+.skill-prose :not(pre) > code {
+  @apply rounded-md bg-surface px-1.5 py-0.5 font-mono text-[0.85em] text-on-surface ring-1 ring-line;
+  overflow-wrap: anywhere;
+}
+.skill-prose .code-block {
+  @apply my-6 overflow-hidden rounded-xl bg-zinc-950 ring-1 ring-line dark:ring-white/10;
+}
+.skill-prose .code-head {
+  @apply flex items-center justify-between border-b border-white/10 py-1.5 pl-4 pr-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-500;
+}
+.skill-prose .code-copy {
+  @apply rounded-md px-2.5 py-1 font-sans text-xs normal-case tracking-normal text-zinc-400 transition-colors hover:bg-white/10 hover:text-white;
+}
+.skill-prose .code-copy.is-copied {
+  @apply text-emerald-400;
+}
+.skill-prose pre {
+  @apply overflow-x-auto p-4 font-mono text-[13px] leading-relaxed text-zinc-200;
+  tab-size: 2;
+}
+.skill-prose .table-wrap {
+  @apply my-6 overflow-x-auto rounded-xl border border-line;
+}
+.skill-prose table {
+  @apply w-full border-collapse text-left text-sm;
+}
+.skill-prose th {
+  @apply whitespace-nowrap border-b border-line bg-surface px-4 py-2.5 font-semibold text-on-surface;
+}
+.skill-prose td {
+  @apply border-b border-line px-4 py-2.5 align-top;
+}
+.skill-prose tbody tr:last-child td {
+  @apply border-b-0;
+}
+.skill-prose img {
+  @apply my-6 h-auto max-w-full rounded-xl border border-line;
+}
+

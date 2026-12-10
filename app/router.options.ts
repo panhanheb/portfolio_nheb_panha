@@ -2,12 +2,14 @@ import type { RouterConfig } from '@nuxt/schema'
 import type { RouteRecordRaw } from 'vue-router'
 import { isSkillsHost, skillsOrigin } from '#shared/locale'
 
-const SKILL_PAGES = new Set(['skills', 'skills-slug'])
+/** pages/skills/** (the skills site): /skills, /skills/:slug, /skills/categories, /skills/search, /skills/tags/:tag. */
+const isSkillsPage = (r: RouteRecordRaw) => r.path === '/skills' || r.path.startsWith('/skills/')
 
 /**
  * One app, two sites, chosen by domain:
  *   example.com, km.example.com  -> the portfolio (pages/index.vue, pages/admin.vue)
- *   skill.example.com            -> the agent-skills site (pages/skills/*, served at / and /:slug)
+ *   skill.example.com            -> the skills site (pages/skills/**, with "/skills" taken off the paths:
+ *                                   /, /:slug, /categories, /search, /tags/:tag)
  * The app is client-rendered (ssr: false), so the host is known when the router is built.
  */
 export default <RouterConfig>{
@@ -17,14 +19,14 @@ export default <RouterConfig>{
 
     if (isSkillsHost(host)) {
       const skillRoutes = routes
-        .filter(r => SKILL_PAGES.has(String(r.name)))
-        .map(r => ({ ...r, path: r.name === 'skills' ? '/' : '/:slug()' }) as RouteRecordRaw)
+        .filter(isSkillsPage)
+        .map(r => ({ ...r, path: r.path.slice('/skills'.length) || '/' }) as RouteRecordRaw)
       return [...skillRoutes, { path: '/:rest(.*)*', redirect: '/' }]
     }
 
     // On the portfolio domains, /skills/... moves to the skills subdomain.
     return [
-      ...routes.filter(r => !SKILL_PAGES.has(String(r.name))),
+      ...routes.filter(r => !isSkillsPage(r)),
       {
         path: '/skills/:rest(.*)*',
         component: { render: () => null },

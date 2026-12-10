@@ -7,7 +7,8 @@
           role="dialog"
           aria-modal="true"
           :aria-label="title"
-          class="card relative z-10 my-8 w-full max-w-2xl p-6 shadow-2xl sm:p-7"
+          class="card relative z-10 my-8 w-full p-6 shadow-2xl sm:p-7"
+          :class="wide ? 'max-w-5xl' : 'max-w-2xl'"
         >
           <div class="mb-6 flex items-center justify-between gap-4">
             <h2 class="text-lg font-semibold text-on-surface">{{ title }}</h2>
@@ -29,7 +30,7 @@
 <script setup lang="ts">
 import { watch, onBeforeUnmount } from 'vue'
 
-const props = defineProps<{ open: boolean; title: string }>()
+const props = defineProps<{ open: boolean; title: string; /** Wider dialog (max-w-5xl) for side-by-side content. */ wide?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const onKey = (e: KeyboardEvent) => {

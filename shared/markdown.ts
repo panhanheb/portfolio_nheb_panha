@@ -1,12 +1,15 @@
-import type { SkillHeading } from '#shared/skills'
+import type { SkillHeading } from './skills'
 
 /*
- * Small Markdown -> HTML renderer for the agent skill files (our own files from the
- * repo). It covers what those files use: headings (with ids and anchors), paragraphs,
- * fenced code, tables, nested / ordered / task lists, horizontal rules, **bold**,
- * *italic*, `code` and [links](https://...). Raw HTML in the Markdown is escaped, not
- * rendered. Links to repo paths (not http/mailto/#) show as plain text, since those
- * files don't exist on the skills site.
+ * Small Markdown -> HTML renderer for SKILL.md files. Used by the server (skill pages) and
+ * by the admin editor's live preview, so both show the same thing. It covers headings (with
+ * ids and anchors), paragraphs, fenced code, tables, nested / ordered / task lists,
+ * horizontal rules, **bold**, *italic*, `code`, [links](https://...) and
+ * ![images](https://...).
+ *
+ * Safe for text written in the admin: raw HTML is escaped, never rendered; links only keep
+ * http(s), mailto and #anchors, and images only https. Other links (repo paths) show as
+ * plain text, since those files don't exist on the skills site.
  */
 
 const escapeHtml = (s: string) =>
@@ -35,6 +38,10 @@ const inline = (text: string): string => {
     return `\u0000${codes.length - 1}\u0000`
   })
   s = escapeHtml(s)
+  // Images before links, since ![alt](url) contains [alt](url).
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, url: string) =>
+    /^https:\/\//i.test(url) ? `<img src="${url}" alt="${alt}" loading="lazy" decoding="async">` : alt,
+  )
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
     if (/^https?:\/\//i.test(url)) return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
     if (/^(mailto:|#)/i.test(url)) return `<a href="${url}">${label}</a>`
@@ -49,6 +56,20 @@ const inline = (text: string): string => {
 const FENCE = /^\s*```\s*([\w+#.-]*)\s*$/
 const FENCE_END = /^\s*```\s*$/
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/
+
+/**
+ * Each line of `markdown` that is not inside a ``` code block, with its line number.
+ * Use it to look for headings without matching `# comments` inside shell examples.
+ */
+export const proseLines = (markdown: string): { line: string; index: number }[] => {
+  const result: { line: string; index: number }[] = []
+  let inFence = false
+  markdown.split('\n').forEach((line, index) => {
+    if (inFence ? FENCE_END.test(line) : FENCE.test(line)) inFence = !inFence
+    else if (!inFence) result.push({ line, index })
+  })
+  return result
+}
 const HR = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/
 const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*$/

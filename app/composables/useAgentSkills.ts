@@ -1,16 +1,21 @@
-import type { SkillDetail, SkillSummary } from '#shared/skills'
+import type { SkillCategory, SkillDetail, SkillSummary } from '#shared/skills'
 import { isSkillsHost, originForLocale, skillsOrigin } from '#shared/locale'
 
+export interface SkillTag { slug: string; name: string; count: number }
+export interface SkillSearch { q?: string; category?: string; tag?: string }
+
 /**
- * Agent skills (agent/*.md), served by /api/skills. Used by the skills site (skill.example.com)
+ * The skills registry's public data (/api/skills). Used by the skills site (skill.example.com)
  * and by the portfolio's home section, header and footer links.
  *   const { skills, load, skillsUrl } = useAgentSkills()
- *   await load()            -> fills `skills` once per page load
+ *   await load()            -> fills `skills` (every listed skill) once per page load
  *   skillsUrl('/my-skill')  -> "https://skill.example.com/my-skill" (or "/my-skill" on that site)
  */
 export const useAgentSkills = () => {
   const skills = useState<SkillSummary[] | null>('agent-skills', () => null)
   const failed = useState('agent-skills-failed', () => false)
+  const categories = useState<SkillCategory[] | null>('agent-skill-categories', () => null)
+  const tags = useState<SkillTag[] | null>('agent-skill-tags', () => null)
 
   let pending: Promise<SkillSummary[]> | null = null
   const load = (): Promise<SkillSummary[]> => {
@@ -30,10 +35,31 @@ export const useAgentSkills = () => {
     return pending
   }
 
+  /** Categories (with counts) and every tag in use. */
+  let pendingCategories: Promise<void> | null = null
+  const loadCategories = (): Promise<void> => {
+    if (categories.value && tags.value) return Promise.resolve()
+    pendingCategories ??= $fetch<{ categories: SkillCategory[]; tags: SkillTag[] }>('/api/skills/categories')
+      .then(res => {
+        categories.value = res.categories
+        tags.value = res.tags
+      })
+      .finally(() => { pendingCategories = null })
+    return pendingCategories
+  }
+
+  /** Server-side search: every word of `q` must match; `category` and `tag` are slugs. */
+  const search = (params: SkillSearch) => {
+    const query = Object.fromEntries(Object.entries(params).filter(([, v]) => v))
+    return $fetch<SkillSummary[]>('/api/skills', { query })
+  }
+
   const getSkill = (slug: string) => $fetch<SkillDetail>(`/api/skills/${encodeURIComponent(slug)}`)
 
-  /** URL of the raw SKILL.md file. */
+  /** The SKILL.md file (Copy). */
   const markdownUrl = (slug: string) => `/api/skills/${encodeURIComponent(slug)}.md`
+  /** The SKILL.md file as a download, counted (Download button, install command). */
+  const downloadUrl = (slug: string) => `/api/skills/${encodeURIComponent(slug)}/download`
 
   const onSkillsSite = () => import.meta.client && isSkillsHost(window.location.host)
 
@@ -50,5 +76,5 @@ export const useAgentSkills = () => {
     return originForLocale('en', window.location, siteUrl || undefined) + '/'
   }
 
-  return { skills, failed, load, getSkill, markdownUrl, skillsUrl, portfolioUrl, onSkillsSite }
+  return { skills, failed, load, categories, tags, loadCategories, search, getSkill, markdownUrl, downloadUrl, skillsUrl, portfolioUrl, onSkillsSite }
 }

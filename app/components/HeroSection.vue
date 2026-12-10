@@ -114,26 +114,7 @@ const scrollTo = (href: string, e: Event) => {
   contain: paint;
 }
 
-.hero-backdrop {
-  background-image:
-    radial-gradient(ellipse 60% 55% at 50% -5%, rgb(var(--accent-rgb) / 0.14), transparent 70%),
-    linear-gradient(to right, rgb(var(--border-rgb) / 0.55) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(var(--border-rgb) / 0.55) 1px, transparent 1px);
-  background-size: 100% 100%, 56px 56px, 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 35%, transparent 80%);
-  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 35%, transparent 80%);
-}
-
-/* Entrance: opacity + transform only (GPU-friendly), smooth ease-out, staggered via --d. */
-.hero-in {
-  animation: heroIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: var(--d, 0ms);
-}
-
-@keyframes heroIn {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); }
-  to   { opacity: 1; transform: none; }
-}
+/* .hero-backdrop and .hero-in live in main.css (the skills site uses them too). */
 
 .hero-photo {
   opacity: 0;

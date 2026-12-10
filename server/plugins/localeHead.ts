@@ -6,6 +6,38 @@ const esc = (s: string) =>
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
 
+/** Title (before the site suffix), description, share image and indexing for a skills-site path. */
+const skillsPageHead = async (
+  event: Parameters<typeof getQuery>[0],
+  path: string
+): Promise<{ title?: string; description?: string; image?: string; index: boolean }> => {
+  const decode = (p: string) => { try { return decodeURIComponent(p) } catch { return p } }
+  const parts = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean).map(decode)
+  if (!parts.length) return { index: true }
+  const registry = await loadRegistry(event).catch(() => null)
+  if (!registry) return { index: false }
+
+  if (parts.length === 1 && parts[0] === 'categories') {
+    const names = registry.categories.map(c => c.name).join(', ')
+    return { title: 'Skill categories', description: `Browse the agent skills by category${names ? `: ${names}` : ''}.`, index: true }
+  }
+  if (parts.length === 1 && parts[0] === 'search') {
+    const q = getQuery(event)
+    return { title: 'Search skills', description: 'Search the agent skills by keyword, category or tag.', index: !q.q && !q.tag && !q.category }
+  }
+  if (parts.length === 2 && parts[0] === 'tags') {
+    const tag = listTags(registry.skills).find(t => t.slug === parts[1])
+    return tag
+      ? { title: `Skills tagged “${tag.name}”`, description: `${tag.count} agent ${tag.count === 1 ? 'skill' : 'skills'} tagged ${tag.name}.`, index: true }
+      : { title: 'Tag not found', index: false }
+  }
+  if (parts.length === 1) {
+    const skill = registry.skills.find(s => s.summary.slug === parts[0])
+    if (skill) return { title: skill.summary.title, description: skill.summary.description, image: skill.summary.coverImage ?? undefined, index: skill.listed }
+  }
+  return { title: 'Not found', index: false }
+}
+
 /**
  * The site is a client-rendered SPA, so the HTML shell is the only thing crawlers see before JS runs.
  * Write the language-specific <html lang>, title, description, canonical and hreflang links into it,
@@ -23,10 +55,10 @@ export default defineNitroPlugin(nitroApp => {
       const protocol = getRequestProtocol(event, { xForwardedProto: true }) + ':'
       const siteUrl = useRuntimeConfig(event).public.siteUrl as string | undefined
       const origin = skillsOrigin({ host, protocol }, siteUrl || undefined)
-      const slug = path.replace(/^\/+|\/+$/g, '')
-      const skill = slug ? await findAgentSkill(slug).catch(() => undefined) : undefined
-      const title = skill ? `${skill.summary.title} · ${SKILLS_SEO.suffix}` : SKILLS_SEO.title
-      const description = clip(skill ? skill.summary.description : SKILLS_SEO.description, 300)
+      const page = await skillsPageHead(event, path)
+      const title = page.title ? `${page.title} · ${SKILLS_SEO.suffix}` : SKILLS_SEO.title
+      const description = clip(page.description ?? SKILLS_SEO.description, 300)
+      const image = page.image ?? `${origin}/image/panha_portrait.jpg`
       lang = 'en'
       tags = [
         `<title>${esc(title)}</title>`,
@@ -34,10 +66,10 @@ export default defineNitroPlugin(nitroApp => {
         `<meta property="og:title" content="${esc(title)}">`,
         `<meta property="og:description" content="${esc(description)}">`,
         `<meta property="og:url" content="${origin}${path}">`,
-        `<meta property="og:image" content="${origin}/image/panha_portrait.jpg">`,
+        `<meta property="og:image" content="${esc(image)}">`,
         `<meta property="og:locale" content="en_US">`,
-        // An unknown skill shows "not found" in the app: keep it out of search results.
-        slug && !skill ? `<meta name="robots" content="noindex">` : `<link rel="canonical" href="${origin}${path}">`
+        // Unknown and unlisted pages stay out of search results.
+        page.index ? `<link rel="canonical" href="${origin}${path}">` : `<meta name="robots" content="noindex">`
       ]
     } else {
       const { locale, origins } = getSiteLocale(event)

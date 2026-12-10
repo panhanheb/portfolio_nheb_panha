@@ -416,3 +416,148 @@ FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Admins manage research" ON public.research;
 CREATE POLICY "Admins manage research" ON public.research
 FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+
+-- =====================================================================
+-- 10. SKILLS REGISTRY (skill.<domain>, /admin -> Skills; see registry.md)
+-- Anyone can read published skills (listed or unlisted) and categories.
+-- Drafts, archived skills, version history, the tag list and download
+-- counts are admin-only. Downloads are recorded through
+-- record_skill_download(), which only counts published skills.
+-- Until these tables exist, the site serves the repo's agent/*.md files;
+-- after running this, open /admin -> Skills and import them.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.skill_categories (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    description TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.skills (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    title TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 64),
+    description TEXT NOT NULL DEFAULT '',
+    category_id UUID REFERENCES public.skill_categories (id) ON DELETE SET NULL,
+    content TEXT NOT NULL DEFAULT '',                -- the Markdown body (the frontmatter is built from the columns)
+    version TEXT NOT NULL DEFAULT '1.0.0',
+    tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    cover_image TEXT,
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+    is_public BOOLEAN NOT NULL DEFAULT true,         -- false = unlisted: published, but only reachable by its link
+    featured BOOLEAN NOT NULL DEFAULT false,         -- the big card at the top of the skills site
+    author TEXT NOT NULL DEFAULT 'Nheb Panha',
+    author_id UUID REFERENCES auth.users (id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    published_at TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX IF NOT EXISTS skills_status_idx ON public.skills (status, is_public);
+
+-- One snapshot per version: the whole SKILL.md (frontmatter + body) as it was saved.
+CREATE TABLE IF NOT EXISTS public.skill_versions (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    skill_id UUID NOT NULL REFERENCES public.skills (id) ON DELETE CASCADE,
+    version TEXT NOT NULL,
+    content TEXT NOT NULL,
+    change_notes TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    UNIQUE (skill_id, version)
+);
+
+-- Every tag used so far, so the same tag keeps one spelling across skills.
+CREATE TABLE IF NOT EXISTS public.skill_tags (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS public.skill_downloads (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    skill_id UUID NOT NULL REFERENCES public.skills (id) ON DELETE CASCADE,
+    downloaded_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS skill_downloads_skill_idx ON public.skill_downloads (skill_id);
+
+-- Keep updated_at current on every change.
+CREATE OR REPLACE FUNCTION public.touch_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+    NEW.updated_at := timezone('utc'::text, now());
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS skills_touch_updated_at ON public.skills;
+CREATE TRIGGER skills_touch_updated_at BEFORE UPDATE ON public.skills
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+ALTER TABLE public.skill_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.skills ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.skill_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.skill_tags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.skill_downloads ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read access to skill categories" ON public.skill_categories;
+CREATE POLICY "Allow public read access to skill categories" ON public.skill_categories
+FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow public read access to published skills" ON public.skills;
+CREATE POLICY "Allow public read access to published skills" ON public.skills
+FOR SELECT USING (status = 'published');
+
+DROP POLICY IF EXISTS "Admins manage skill categories" ON public.skill_categories;
+CREATE POLICY "Admins manage skill categories" ON public.skill_categories
+FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage skills" ON public.skills;
+CREATE POLICY "Admins manage skills" ON public.skills
+FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage skill versions" ON public.skill_versions;
+CREATE POLICY "Admins manage skill versions" ON public.skill_versions
+FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage skill tags" ON public.skill_tags;
+CREATE POLICY "Admins manage skill tags" ON public.skill_tags
+FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage skill downloads" ON public.skill_downloads;
+CREATE POLICY "Admins manage skill downloads" ON public.skill_downloads
+FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+-- Count a download (Download button, install command). Published skills only.
+CREATE OR REPLACE FUNCTION public.record_skill_download(p_slug TEXT)
+RETURNS void
+LANGUAGE sql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    INSERT INTO public.skill_downloads (skill_id)
+    SELECT s.id FROM public.skills s
+    WHERE s.slug = p_slug AND s.status = 'published';
+$$;
+
+REVOKE ALL ON FUNCTION public.record_skill_download(TEXT) FROM public;
+GRANT EXECUTE ON FUNCTION public.record_skill_download(TEXT) TO anon, authenticated;
+
+-- Downloads per skill for the admin list (RLS on skill_downloads: other users get no rows).
+CREATE OR REPLACE FUNCTION public.skill_download_counts()
+RETURNS TABLE (skill_id UUID, downloads BIGINT)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+    SELECT d.skill_id, count(*) FROM public.skill_downloads d GROUP BY d.skill_id;
+$$;
+
+REVOKE ALL ON FUNCTION public.skill_download_counts() FROM public;
+GRANT EXECUTE ON FUNCTION public.skill_download_counts() TO authenticated;

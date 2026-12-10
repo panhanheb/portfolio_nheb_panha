@@ -1,5 +1,13 @@
 <template>
   <article class="card card-hover group relative flex flex-col p-6">
+    <img
+      v-if="skill.coverImage"
+      :src="skill.coverImage"
+      alt=""
+      loading="lazy"
+      decoding="async"
+      class="-mx-6 -mt-6 mb-5 aspect-[16/9] w-[calc(100%+3rem)] max-w-none rounded-t-2xl border-b border-line object-cover"
+    />
     <div class="flex items-center justify-between gap-3">
       <span class="text-xs font-semibold uppercase tracking-wider text-primary">{{ skill.category }}</span>
       <span v-if="skill.featured" class="inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant">
@@ -28,7 +36,8 @@
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">format_list_bulleted</span>
           {{ sectionsLabel }}
         </span>
-        <span class="material-symbols-outlined ml-auto text-[18px] text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true">arrow_forward</span>
+        <span class="ml-auto font-mono text-[11px]">v{{ skill.version }}</span>
+        <span class="material-symbols-outlined text-[18px] text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true">arrow_forward</span>
       </div>
     </div>
   </article>

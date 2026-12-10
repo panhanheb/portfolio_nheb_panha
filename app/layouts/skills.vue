@@ -3,6 +3,7 @@
      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-primary focus:text-white focus:text-xs focus:font-bold">
     Skip to content
   </a>
+  <ScrollProgress />
 
   <header
     class="fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color] duration-300"
@@ -23,8 +24,20 @@
         <NuxtLink to="/#browse" class="hidden rounded-md px-2.5 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface md:block">
           Browse
         </NuxtLink>
-        <NuxtLink to="/#how-to-use" class="hidden rounded-md px-2.5 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface md:block">
+        <NuxtLink to="/categories" class="hidden rounded-md px-2.5 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface md:block" active-class="!text-on-surface">
+          Categories
+        </NuxtLink>
+        <NuxtLink to="/#how-to-use" class="hidden rounded-md px-2.5 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface lg:block">
           How to use
+        </NuxtLink>
+        <NuxtLink
+          to="/search"
+          class="flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface hover:text-on-surface"
+          active-class="!text-primary"
+          aria-label="Search skills"
+          title="Search skills"
+        >
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
         </NuxtLink>
         <a
           :href="portfolioHref"
@@ -51,7 +64,8 @@
   <footer class="border-t border-line bg-surface">
     <div class="container-page flex flex-col items-center justify-between gap-4 py-8 text-sm text-on-surface-variant sm:flex-row">
       <p>&copy; {{ year }} Nheb Panha. Skills are free to use and adapt.</p>
-      <ul class="flex items-center gap-5">
+      <ul class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+        <li><NuxtLink to="/categories" class="transition-colors hover:text-primary">Categories</NuxtLink></li>
         <li><NuxtLink to="/#how-to-use" class="transition-colors hover:text-primary">How to use</NuxtLink></li>
         <li><a href="/sitemap.xml" class="transition-colors hover:text-primary">Sitemap</a></li>
         <li><a :href="portfolioHref" class="transition-colors hover:text-primary">Portfolio</a></li>

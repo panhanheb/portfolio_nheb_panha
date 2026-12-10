@@ -374,6 +374,7 @@
           <AdminResearchPanel v-else-if="tab === 'research'" @changed="refreshCounts" />
           <AdminProjectsPanel v-else-if="tab === 'projects'" @changed="refreshCounts" />
           <AdminBlogPanel v-else-if="tab === 'blog'" @changed="refreshCounts" />
+          <AdminSkillsPanel v-else-if="tab === 'skills'" @changed="refreshCounts" />
           <AdminMessagesPanel v-else-if="tab === 'messages'" @changed="refreshCounts" />
           <AdminChatLogsPanel v-else-if="tab === 'chats'" />
         </main>
@@ -442,7 +443,7 @@ const { isConfigured, session, isAdmin, ready, init, signIn, sendCode, verifyCod
 const year = new Date().getFullYear()
 
 /* ------------------------------- Navigation ------------------------------- */
-type TabKey = 'dashboard' | 'website' | 'experience' | 'research' | 'projects' | 'blog' | 'messages' | 'chats'
+type TabKey = 'dashboard' | 'website' | 'experience' | 'research' | 'projects' | 'blog' | 'skills' | 'messages' | 'chats'
 interface NavItem { key: TabKey; label: string; icon: string; table?: AdminTable }
 
 const navGroups: { title: string; items: NavItem[] }[] = [
@@ -454,7 +455,8 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { key: 'experience', label: 'Experience', icon: 'timeline', table: 'experiences' },
       { key: 'research', label: 'Research', icon: 'science', table: 'research' },
       { key: 'projects', label: 'Projects', icon: 'work', table: 'projects' },
-      { key: 'blog', label: 'Blog posts', icon: 'article', table: 'blog_posts' }
+      { key: 'blog', label: 'Blog posts', icon: 'article', table: 'blog_posts' },
+      { key: 'skills', label: 'Agent skills', icon: 'auto_awesome', table: 'skills' }
     ]
   },
   {
@@ -502,6 +504,7 @@ const quickActions: { label: string; hint: string; icon: string; to?: TabKey; hr
   { label: 'Add a project', hint: 'Show new work', icon: 'add_box', to: 'projects' },
   { label: 'Write a blog post', hint: 'Share an article', icon: 'edit_note', to: 'blog' },
   { label: 'Update experience', hint: 'Work history timeline', icon: 'timeline', to: 'experience' },
+  { label: 'Publish an agent skill', hint: 'SKILL.md for your skills site', icon: 'auto_awesome', to: 'skills' },
   { label: 'Open live website', hint: 'See your changes', icon: 'open_in_new', href: '/' }
 ]
 
