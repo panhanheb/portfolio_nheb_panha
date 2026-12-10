@@ -126,7 +126,7 @@
               <input
                 id="skill-tags"
                 v-model="tagDraft"
-                class="min-w-[6rem] flex-1 border-0 bg-transparent p-1 text-sm focus:ring-0"
+                class="min-w-[4rem] flex-1 border-0 bg-transparent p-1 text-sm focus:ring-0"
                 :placeholder="form.tags.length ? '' : 'Nuxt, Vue, TypeScript'"
                 @keydown="onTagKey"
                 @blur="addTags(tagDraft)"
@@ -741,6 +741,8 @@ const save = async (publish: boolean) => {
     }
     const saved = current.value ? await update(current.value.id, input) : await create(input)
     current.value = saved
+    // Saved means it has an address now: the slug stops following the title.
+    slugTouched.value = true
     Object.assign(form, formFrom(saved))
     baseline.value = fingerprint()
     attempted.value = null
