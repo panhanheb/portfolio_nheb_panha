@@ -13,11 +13,13 @@
     "enabled": true
   },
   // Languages are served by domain: nhebpanha.cyou = English (default), km.nhebpanha.cyou = Khmer.
+  // skill.nhebpanha.cyou = the agent-skills site (agent/*.md), same Worker: see app/router.options.ts.
   // Custom domains: `wrangler deploy` attaches them and creates their DNS records.
   // Set NUXT_PUBLIC_SITE_URL=https://nhebpanha.cyou so canonical/hreflang URLs always use the real domain.
   "routes": [
     { "pattern": "nhebpanha.cyou", "custom_domain": true },
-    { "pattern": "km.nhebpanha.cyou", "custom_domain": true }
+    { "pattern": "km.nhebpanha.cyou", "custom_domain": true },
+    { "pattern": "skill.nhebpanha.cyou", "custom_domain": true }
   ]
   // Secrets (NUXT_OPENAI_API_KEY, NUXT_GEMINI_API_KEY,
   // NUXT_SUPABASE_SERVICE_ROLE_KEY) and NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY

@@ -1,6 +1,10 @@
 ---
 name: turnaround-chat-avatar
 description: Create an animated chat-assistant avatar from one portrait. Generate a 3×3 head-turn sheet (front plus 8 directions), cut the background out into transparent WebPs, and add a Vue/Nuxt component that turns toward the cursor with spring easing and a sliding cross-fade between poses. Use when the user wants an avatar, mascot or chatbot character that looks at the cursor, can be "seen from left, right, top and bottom", or a turnaround/head-turn avatar for a chat button.
+metadata:
+  category: Animation
+  tags: vue, nuxt, avatar, image generation, chatbot
+  featured: true
 ---
 
 # Turnaround chat avatar

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   modules: ['@nuxtjs/tailwindcss', '@nuxt/icon'],
@@ -7,6 +9,9 @@ export default defineNuxtConfig({
   // preset targets Workers Sites and imports `__STATIC_CONTENT_MANIFEST`, which fails to deploy.
   nitro: {
     preset: 'cloudflare_module',
+    // The agent skills (agent/*.md) ship inside the server bundle and are served on
+    // skill.<domain>: see server/utils/agentSkills.ts.
+    serverAssets: [{ baseName: 'agent', dir: fileURLToPath(new URL('./agent', import.meta.url)) }],
   },
   runtimeConfig: {
     // Server-only secrets. Never put these under `public`: everything in `public` ships to the browser.

@@ -25,6 +25,16 @@
             {{ link.name }}
           </a>
         </li>
+        <!-- The skills site lives on its own subdomain (skill.example.com). -->
+        <li>
+          <a
+            :href="agentSkillsHref"
+            class="flex items-center gap-0.5 whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface 2xl:px-3"
+          >
+            {{ t('nav.agentSkills') }}
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_outward</span>
+          </a>
+        </li>
       </ul>
 
       <!-- Actions -->
@@ -81,6 +91,12 @@
               {{ link.name }}
             </a>
           </li>
+          <li>
+            <a :href="agentSkillsHref" class="flex items-center gap-1 rounded-md px-2 py-3 text-base font-medium text-on-surface">
+              {{ t('nav.agentSkills') }}
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">arrow_outward</span>
+            </a>
+          </li>
           <li class="pt-2">
             <a href="#contact" class="btn-primary w-full" @click="(e) => scrollToSection(e, '#contact')">{{ t('nav.contactMe') }}</a>
           </li>
@@ -94,8 +110,10 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
+import { useAgentSkills } from '~/composables/useAgentSkills'
 
 const { content: siteContent } = useSiteContent()
+const agentSkillsHref = useAgentSkills().skillsUrl('/')
 const { t, locale, localeUrl, switchLocale } = useI18n()
 
 // The language switch links to the other domain (example.com <-> km.example.com).

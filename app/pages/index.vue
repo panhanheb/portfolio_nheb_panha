@@ -7,6 +7,7 @@
   <Portfolio />
   <Skills />
   <Blog />
+  <AgentSkills />
   <ExperienceContact />
 </template>
 

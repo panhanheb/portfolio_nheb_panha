@@ -1,6 +1,9 @@
 ---
 name: calm-portfolio-ui
 description: Scaffold a new Nuxt + Tailwind website with the same UI as the Nheb Panha portfolio (calm neutral palette with one indigo accent, light/dark themes, Inter + Battambang fonts, section/card/button building blocks, subtle scroll and hover motion, optional English/Khmer by domain). Use when the user asks to start a new project, landing page, portfolio or company site "with the same UI/style as the portfolio".
+metadata:
+  category: Web design
+  tags: nuxt, tailwind, design system, dark mode, i18n
 ---
 
 # Calm portfolio UI: build a new project with this look

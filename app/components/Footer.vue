@@ -102,10 +102,12 @@
 import { computed } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
+import { useAgentSkills } from '~/composables/useAgentSkills'
 
 const year = new Date().getFullYear()
 const { content: c } = useSiteContent()
 const { t } = useI18n()
+const agentSkillsHref = useAgentSkills().skillsUrl('/')
 
 // "Nheb Panha" -> "Nheb" + highlighted "Panha"
 const firstName = computed(() => c.value.profile.name.split(' ').slice(0, -1).join(' ') || c.value.profile.name)
@@ -128,7 +130,8 @@ const quickLinks = computed(() => [
   { name: t('footer.aboutMe'), href: '#about' },
   { name: t('footer.projects'), href: '#portfolio' },
   { name: t('footer.blog'), href: '#blog' },
-  { name: t('footer.contact'), href: '#contact' }
+  { name: t('footer.contact'), href: '#contact' },
+  { name: t('footer.agentSkills'), href: agentSkillsHref }
 ])
 
 </script>

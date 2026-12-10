@@ -41,11 +41,31 @@ export const localeFromHost = (host: string): Locale => {
   return DEFAULT_LOCALE
 }
 
-/** "km.example.com:3000" -> "example.com:3000" (the default-language host). */
+/**
+ * The agent-skills site is a second site on its own subdomain: skill.example.com
+ * (English only). Same app and Worker; the router serves different pages there
+ * (app/router.options.ts).
+ */
+export const SKILLS_PREFIX = 'skill.'
+
+/** "skill.example.com" (any port) -> true. */
+export const isSkillsHost = (host: string): boolean => stripPort(host.toLowerCase()).startsWith(SKILLS_PREFIX)
+
+/** "km.example.com:3000" or "skill.example.com:3000" -> "example.com:3000" (the default-language host). */
 export const baseHost = (host: string): string => {
-  const lower = host.toLowerCase()
+  let lower = host.toLowerCase()
+  if (isSkillsHost(lower)) lower = lower.slice(SKILLS_PREFIX.length)
   const prefix = PREFIX[localeFromHost(lower)]
   return prefix ? lower.slice(prefix.length) : lower
+}
+
+/** Origin of the agent-skills site ("https://skill.example.com"), from any host of the site. */
+export const skillsOrigin = (current: { host: string; protocol: string }, siteUrl?: string): string => {
+  if (siteUrl) {
+    const u = new URL(siteUrl)
+    return `${u.protocol}//${SKILLS_PREFIX}${baseHost(u.host)}`
+  }
+  return `${current.protocol}//${SKILLS_PREFIX}${baseHost(current.host)}`
 }
 
 /** Host serving `locale`, given any host of the site. */

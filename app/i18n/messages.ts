@@ -18,6 +18,7 @@ const en = {
     writing: 'Writing',
     contact: 'Contact',
     contactMe: 'Contact me',
+    agentSkills: 'Agent skills',
     skip: 'Skip to content',
     menu: 'Toggle navigation menu',
     themeLight: 'Switch to light theme',
@@ -67,6 +68,15 @@ const en = {
     close: 'Close'
   },
   skills: { eyebrow: 'Skills', howIWork: 'How I work' },
+  agentSkills: {
+    eyebrow: 'Agent skills',
+    title: 'Skills I wrote for AI coding agents',
+    lead: 'Copy-ready SKILL.md guides from my own projects. Add one to Claude Code, Codex, Cursor or VS Code and your agent builds the way I do.',
+    browse: 'Browse all skills',
+    featured: 'Featured',
+    minRead: '{n} min read',
+    sections: '{n} sections'
+  },
   blog: {
     eyebrow: 'Writing',
     title: 'Notes and articles',
@@ -106,6 +116,7 @@ const en = {
     projects: 'Projects',
     blog: 'Blog',
     contact: 'Contact',
+    agentSkills: 'Agent skills',
     rights: 'All rights reserved.',
     madeWith: 'Made with',
     inCambodia: 'in Cambodia'
@@ -159,6 +170,7 @@ const km: Messages = {
     writing: 'អត្ថបទ',
     contact: 'ទំនាក់ទំនង',
     contactMe: 'ទាក់ទងខ្ញុំ',
+    agentSkills: 'ជំនាញ AI',
     skip: 'រំលងទៅមាតិកា',
     menu: 'បើក/បិទម៉ឺនុយ',
     themeLight: 'ប្តូរទៅពន្លឺភ្លឺ',
@@ -208,6 +220,15 @@ const km: Messages = {
     close: 'បិទ'
   },
   skills: { eyebrow: 'ជំនាញ', howIWork: 'របៀបដែលខ្ញុំធ្វើការ' },
+  agentSkills: {
+    eyebrow: 'ជំនាញ AI Agent',
+    title: 'ជំនាញដែលខ្ញុំបានសរសេរសម្រាប់ AI Agent សរសេរកូដ',
+    lead: 'ឯកសារណែនាំ SKILL.md ពីគម្រោងពិតរបស់ខ្ញុំ ដែលអាចចម្លងយកទៅប្រើបានភ្លាម។ បន្ថែមវាទៅ Claude Code, Codex, Cursor ឬ VS Code ហើយ Agent របស់អ្នកនឹងធ្វើការតាមរបៀបដែលខ្ញុំធ្វើ។',
+    browse: 'មើលជំនាញទាំងអស់',
+    featured: 'ពិសេស',
+    minRead: 'អាន {n} នាទី',
+    sections: '{n} ផ្នែក'
+  },
   blog: {
     eyebrow: 'អត្ថបទ',
     title: 'កំណត់ត្រា និងអត្ថបទ',
@@ -247,6 +268,7 @@ const km: Messages = {
     projects: 'គម្រោង',
     blog: 'អត្ថបទ',
     contact: 'ទំនាក់ទំនង',
+    agentSkills: 'ជំនាញ AI',
     rights: 'រក្សាសិទ្ធិគ្រប់យ៉ាង។',
     madeWith: 'បង្កើតដោយ',
     inCambodia: 'នៅកម្ពុជា'
