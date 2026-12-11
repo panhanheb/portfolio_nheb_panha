@@ -39,28 +39,72 @@
     <div v-if="loading" class="mt-6 text-sm text-on-surface-variant">Loading…</div>
 
     <!-- Tables not created yet -->
-    <div v-else-if="missingTables" class="card mt-6 px-6 py-8">
+    <div v-else-if="missingTables" class="card mt-6 px-5 py-7 sm:px-6 sm:py-8">
       <div class="flex items-start gap-4">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+        <span class="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 sm:flex">
           <span class="material-symbols-outlined">database</span>
         </span>
-        <div class="text-sm text-on-surface-variant">
-          <p class="text-base font-semibold text-on-surface">Set up the docs tables</p>
+        <div class="min-w-0 flex-1 text-sm text-on-surface-variant">
+          <p class="text-base font-semibold text-on-surface">One step before you can add docs here</p>
           <p class="mt-1">
-            Run section 13 (“DOCS”) of <code class="font-mono">supabase_schema.sql</code> in Supabase → SQL Editor, then reload this page.
-            Until then the docs site keeps serving the bundled files in <code class="font-mono">content/docs</code>, which you can also edit in the repository.
+            Your Supabase project doesn't have the docs tables yet. Create them once, and then you can write, import and publish docs from this page.
+            Until then the docs site keeps serving the files in <code class="font-mono">content/docs</code>.
           </p>
-          <button class="btn-secondary mt-4" @click="load">
-            <span class="material-symbols-outlined text-[18px]">refresh</span>Check again
-          </button>
+
+          <ol class="mt-5 space-y-4">
+            <li class="flex gap-3">
+              <span class="step-no">1</span>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-on-surface">Copy the setup SQL</p>
+                <p class="mt-0.5">It creates <code class="font-mono">doc_topics</code> and <code class="font-mono">doc_pages</code>, readable by everyone when published and writable by admins only. It is section 13 of <code class="font-mono">supabase_schema.sql</code>, safe to run again.</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  <button class="btn-secondary" @click="copySetupSql">
+                    <span class="material-symbols-outlined text-[18px]">{{ sqlCopied ? 'check' : 'content_copy' }}</span>{{ sqlCopied ? 'Copied' : 'Copy SQL' }}
+                  </button>
+                  <button class="btn-secondary" :aria-expanded="showSql" @click="showSql = !showSql">
+                    <span class="material-symbols-outlined text-[18px]">{{ showSql ? 'visibility_off' : 'code' }}</span>{{ showSql ? 'Hide SQL' : 'Show SQL' }}
+                  </button>
+                </div>
+                <pre v-if="showSql" class="mt-3 max-h-72 overflow-auto rounded-lg border border-outline-variant/40 bg-surface p-3 font-mono text-[12px] leading-relaxed text-on-surface">{{ docsSetupSql }}</pre>
+              </div>
+            </li>
+            <li class="flex gap-3">
+              <span class="step-no">2</span>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-on-surface">Run it in the Supabase SQL Editor</p>
+                <p class="mt-0.5">Paste it into a new query and press <strong class="text-on-surface">Run</strong>.</p>
+                <a :href="sqlEditorUrl" target="_blank" rel="noopener" class="btn-secondary mt-2 inline-flex">
+                  <span class="material-symbols-outlined text-[18px]">open_in_new</span>Open SQL Editor
+                </a>
+              </div>
+            </li>
+            <li class="flex gap-3">
+              <span class="step-no">3</span>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-on-surface">Come back and check</p>
+                <p class="mt-0.5">Then import the bundled docs or add your own.</p>
+                <button class="btn-primary mt-2" :disabled="loading" @click="recheck">
+                  <span class="material-symbols-outlined text-[18px]">refresh</span>Check again
+                </button>
+              </div>
+            </li>
+          </ol>
         </div>
       </div>
     </div>
 
     <div v-else-if="!topics.length" class="card mt-6 px-6 py-12 text-center text-sm text-on-surface-variant">
       <span class="material-symbols-outlined text-3xl opacity-50">menu_book</span>
-      <p class="mt-2">No topics in the database yet.</p>
-      <p class="mt-1">Import the bundled docs to edit them here, or start a new topic.</p>
+      <p class="mt-2 text-base font-semibold text-on-surface">No docs in the database yet</p>
+      <p class="mt-1">Import the bundled docs{{ bundledPages ? ` (${bundledPages} pages)` : '' }} to edit them here, or start your own topic.</p>
+      <div class="mt-5 flex flex-wrap justify-center gap-2">
+        <button class="btn-secondary" :disabled="importing" @click="importDialog = true">
+          <span class="material-symbols-outlined text-[18px]">download</span>Import bundled docs
+        </button>
+        <button class="btn-primary" @click="openTopic()">
+          <span class="material-symbols-outlined text-[18px]">add</span>New topic
+        </button>
+      </div>
     </div>
 
     <!-- Sections -> topics -> pages -->
@@ -285,6 +329,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { DOC_LIMITS, checkDocTopic, cleanDocList, type DocStatus, type DocsIndex } from '#shared/docs'
 import { useDocs } from '~/composables/useDocs'
+// Section 13 of supabase_schema.sql (tests/docs.test.ts keeps the two identical).
+import docsSetupSql from '~/assets/sql/docs.sql?raw'
 import {
   docsErrorMessage,
   isMissingDocsTables,
@@ -375,6 +421,32 @@ const load = async () => {
     loading.value = false
   }
   loadSource()
+}
+
+/* ------------------------- First-time table setup ------------------------- */
+const showSql = ref(false)
+const sqlCopied = ref(false)
+const copySetupSql = async () => {
+  try {
+    await navigator.clipboard.writeText(docsSetupSql)
+    sqlCopied.value = true
+    setTimeout(() => { sqlCopied.value = false }, 2500)
+  } catch {
+    showSql.value = true
+    flash(false, 'Copying was blocked by the browser. Select the SQL below and copy it.')
+  }
+}
+/** The project's SQL Editor when the URL is a standard <ref>.supabase.co one. */
+const supabaseUrl = String(useRuntimeConfig().public.supabaseUrl || '')
+const sqlEditorUrl = computed(() => {
+  const project = supabaseUrl.match(/^https:\/\/([a-z0-9]+)\.supabase\.co\/?$/i)?.[1]
+  return project ? `https://supabase.com/dashboard/project/${project}/sql/new` : 'https://supabase.com/dashboard/projects'
+})
+const recheck = async () => {
+  notice.value = null
+  await load()
+  if (missingTables.value) flash(false, 'The docs tables are still missing. Run the SQL, wait a few seconds, then check again.')
+  else if (!notice.value) flash(true, 'Docs tables found. Import the bundled docs or start a new topic.')
 }
 
 const toggle = (id: string) => (open.has(id) ? open.delete(id) : open.add(id))
@@ -607,5 +679,8 @@ onMounted(load)
 }
 .status {
   @apply rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide;
+}
+.step-no {
+  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary;
 }
 </style>

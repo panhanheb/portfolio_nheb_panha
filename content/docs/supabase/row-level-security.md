@@ -100,7 +100,6 @@ For admins, keep the list of admins in a table that the API can't reach, and che
 
 ```sql
 create schema if not exists private;
-
 create table private.admin_users (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
@@ -147,10 +146,8 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated"}', true);
-
 select auth.uid();                  -- the id above
 select count(*) from public.notes;  -- only this user's notes
-
 -- Must fail: new row violates row-level security policy
 insert into public.notes (user_id, body)
 values ('00000000-0000-0000-0000-000000000002', 'not mine');
@@ -181,8 +178,7 @@ app with two real accounts: user B must not see user A's rows.
 
 Policies are extra `where` conditions on every query, so make them cheap:
 
-- **Index the columns policies use**, such as `user_id` and `author_id`.
-  See [indexes](/postgresql/indexes).
+- **Index the columns policies use**, such as `user_id` and `author_id` ([indexes](/postgresql/indexes)).
 - **Wrap functions in a select:** `(select auth.uid()) = user_id` is evaluated once per statement,
   while `auth.uid() = user_id` may be called for every row.
 - **Name the role** with `to authenticated`, so the policy is skipped entirely for `anon` requests.
@@ -199,6 +195,5 @@ using (
 - **Filter in the query too:** `.eq('user_id', userId)` lets PostgreSQL use the index directly,
   even though the policy already limits the rows.
 
-Measure with `explain analyze` while impersonating a user, as in the test above, to see the policy's
-real cost. For keeping these queries in one place in the app, see
-[Flutter architecture](/flutter/architecture).
+Measure with `explain analyze` while impersonating a user, as in the test above. To keep these
+queries in one place in the app, see [Flutter architecture](/flutter/architecture).

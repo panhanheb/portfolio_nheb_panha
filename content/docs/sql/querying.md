@@ -61,8 +61,7 @@ scroll, use keyset pagination: remember the last row you showed and ask for rows
 
 ```sql
 -- Next page: pass the created_at and id of the last row on the current page
-select id, total_cents, created_at
-from orders
+select id, total_cents, created_at from orders
 where customer_id = 42
   and (created_at, id) < ('2026-11-30 10:15:00+07', 9811)
 order by created_at desc, id desc
@@ -78,9 +77,7 @@ Aggregates (`count`, `sum`, `avg`, `min`, `max`) collapse many rows into one val
 you get one result row per group.
 
 ```sql
-select customer_id,
-       count(*) as orders,
-       sum(total_cents) as spent_cents,
+select customer_id, count(*) as orders, sum(total_cents) as spent_cents,
        count(*) filter (where status = 'cancelled') as cancelled   -- PostgreSQL and SQLite
 from orders
 where created_at >= now() - interval '90 days'
@@ -103,8 +100,7 @@ A join combines rows of two tables on a condition, usually a foreign key.
 
 ```sql
 select o.id, c.name, o.total_cents
-from orders o
-join customers c on c.id = o.customer_id;
+from orders o join customers c on c.id = o.customer_id;
 
 select c.id, c.name, count(o.id) as paid_orders
 from customers c

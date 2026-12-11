@@ -9,8 +9,7 @@ libraries, strict warnings, sanitizers in debug builds and clang-format for styl
 
 ## Compilers
 
-You will meet three compilers. Most projects build with at least two of them in CI, because each one
-catches different mistakes.
+You will meet three compilers. Build with at least two in CI: each one catches different mistakes.
 
 | Compiler | Platforms | Install |
 | --- | --- | --- |
@@ -43,7 +42,6 @@ it in terms of targets (a library or an executable) and attach settings to each 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
 project(my_app VERSION 0.1.0 LANGUAGES CXX)
-
 # A library with the app's logic, so tests can link it too
 add_library(core src/core/geometry.cpp)
 target_include_directories(core PUBLIC include)

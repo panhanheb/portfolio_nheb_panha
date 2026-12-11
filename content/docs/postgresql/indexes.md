@@ -17,10 +17,9 @@ and `unique` constraints create one automatically; foreign keys do not.
 create index orders_customer_id_idx on orders (customer_id);
 ```
 
-Name indexes `<table>_<columns>_idx` (PostgreSQL picks a similar name if you leave it out), so plans
-and error messages tell you what they are. Indexes don't help a query that returns a large share of
-the table, or a column with only a few distinct values: reading the table directly is then faster,
-and the planner knows it.
+Name indexes `<table>_<columns>_idx` so plans and error messages tell you what they are. Indexes don't
+help a query that returns a large share of the table, or a column with only a few distinct values:
+reading the table directly is then faster, and the planner knows it.
 
 ## Composite indexes and column order
 
@@ -41,12 +40,8 @@ first column when it has few distinct values, but don't design for it.) A B-tree
 backwards, so `created_at desc` needs no separate index; declare `desc` only when the query mixes
 directions, as in `order by created_at desc, id asc`.
 
-Add `include` to store extra columns in the index so the query never touches the table, an
-index-only scan:
-
-```sql
-create index orders_customer_created_total_idx on orders (customer_id, created_at) include (total_cents);
-```
+Adding `include (total_cents)` stores an extra column in the index, so a query that needs only the
+indexed and included columns can usually skip the table (an index-only scan).
 
 ## Partial and expression indexes
 
@@ -56,7 +51,6 @@ and the query must include the same condition for the planner to use it:
 ```sql
 -- Only pending orders, which the dashboard polls; shipped orders are never searched this way
 create index orders_pending_created_idx on orders (created_at) where status = 'pending';
-
 -- Unique among rows that aren't soft-deleted
 create unique index customers_email_active_key on customers (lower(email)) where deleted_at is null;
 ```
@@ -65,7 +59,6 @@ An expression index stores the result of an expression. The query must use the e
 
 ```sql
 create index customers_email_lower_idx on customers (lower(email));
-
 select id from customers where lower(email) = lower('Dara@Example.com');   -- uses the index
 select id from customers where email = 'Dara@Example.com';                 -- does not
 ```
@@ -85,10 +78,8 @@ create table products (
   name text not null,
   attributes jsonb not null default '{}'
 );
-
 -- One GIN index answers @> for any key
 create index products_attributes_idx on products using gin (attributes jsonb_path_ops);
-
 select id, name from products where attributes @> '{"color": "black", "wireless": true}';
 
 -- A B-tree on one key you filter or sort by often (note the double parentheses)
@@ -105,11 +96,9 @@ on a key in most queries, it probably wants to be a real column.
 ```sql
 alter table articles add column search tsvector
   generated always as (to_tsvector('english', coalesce(title, '') || ' ' || coalesce(body, ''))) stored;
-
 create index articles_search_idx on articles using gin (search);
 
-select id, title
-from articles
+select id, title from articles
 where search @@ websearch_to_tsquery('english', 'flutter riverpod -bloc')
 order by ts_rank(search, websearch_to_tsquery('english', 'flutter riverpod -bloc')) desc
 limit 10;
@@ -122,8 +111,9 @@ GIN operator class: `create index on products using gin (name gin_trgm_ops);`.
 ## Reading EXPLAIN
 
 `explain` shows the plan PostgreSQL chose; `explain (analyze, buffers)` also runs the query and
-reports real times and how much data it touched. Since PostgreSQL 18, `analyze` includes buffers
-automatically.
+reports real times and how much data it touched (since PostgreSQL 18, `analyze` includes buffers
+automatically). Because it really runs the statement, wrap an `update` or `delete` in `begin` and
+`rollback` when you analyze it.
 
 ```sql
 explain (analyze, buffers, costs off)
@@ -157,25 +147,19 @@ What to look for:
 
 - Read from the most indented node outwards; each node feeds its parent.
 - A `Seq Scan` with a large `Rows Removed by Filter` on a big table is the classic missing index.
-- Estimated rows far from actual rows (run without `costs off` to see estimates) mean stale
-  statistics: run `analyze orders;`.
+- Estimates (shown without `costs off`) far from actual rows mean stale statistics: run `analyze orders;`.
 - `Buffers: shared hit` pages came from memory, `read` pages from disk. Fewer is better.
 - Times are per loop: multiply by `loops` for nodes inside a nested loop.
-
-`explain analyze` really executes the statement. Wrap an `update` or `delete` in `begin` and
-`rollback` when you analyze it.
 
 ## Adding indexes safely
 
 Every index has a price: each insert, and each update of an indexed column, must update it too, and
 it takes disk space and cache memory. A write-heavy table with ten indexes pays ten times.
 
-A plain `create index` blocks writes to the table until it finishes, which can take minutes on a
-large table. In production, build it concurrently:
+A plain `create index` blocks writes until it finishes, minutes on a large table. In production:
 
 ```sql
 create index concurrently orders_customer_created_idx on orders (customer_id, created_at);
-
 -- If the build failed, it leaves an INVALID index behind: find it, drop it, try again
 select indexrelid::regclass as index_name from pg_index where not indisvalid;
 drop index concurrently orders_customer_created_idx;
@@ -190,9 +174,7 @@ a bloated index the same way.
 PostgreSQL counts how often each index is used. Indexes that are never scanned only cost you writes:
 
 ```sql
-select s.relname as table_name,
-       s.indexrelname as index_name,
-       s.idx_scan,
+select s.relname as table_name, s.indexrelname as index_name, s.idx_scan,
        s.last_idx_scan,                                   -- PostgreSQL 16 and later
        pg_size_pretty(pg_relation_size(s.indexrelid)) as size
 from pg_stat_user_indexes s
@@ -210,9 +192,7 @@ them (Supabase enables it by default; self-hosted servers need it in `shared_pre
 
 ```sql
 select calls, round(mean_exec_time::numeric, 1) as mean_ms, query
-from pg_stat_statements
-order by total_exec_time desc
-limit 10;
+from pg_stat_statements order by total_exec_time desc limit 10;
 ```
 
 Run `explain (analyze, buffers)` on the top entries and index what the plans ask for. For query

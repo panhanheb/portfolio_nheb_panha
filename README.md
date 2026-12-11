@@ -67,6 +67,7 @@ This repository is my portfolio website.
 * 📬 **Contact form** that saves to Supabase (read it in Admin → Messages)
 * ☁️ Deployed on **Cloudflare Workers** (static assets + server API)
 * 🧩 **Skills Registry** on `skill.` + domain: browse, search and install Agent Skills for Claude Code, Codex, Cursor and more, with the [`panha-skills`](packages/cli/README.md) CLI (`npx panha-skills add nuxt-development`). Skills live in a GitHub repository ([packages/nhebpanha-skills](packages/nhebpanha-skills/README.md)); architecture, setup and deployment are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md)
+* 📚 **Panha Docs** on `doc.` + domain: my developer documentation (Flutter, Laravel, Nuxt, Dart, C++, SQL, PostgreSQL, Supabase, Git, Docker) with search, a table of contents and related pages. Pages ship in [content/docs](content/docs/README.md) and can be edited in **Admin → Docs** once the docs tables exist (section 13 of `supabase_schema.sql`)
 * 🔒 All API keys stay on the server, never in the browser
 
 ### 📁 Project Structure
@@ -77,10 +78,13 @@ app/
   composables/       # useSupabase (projects & articles data), useScrollAnimate
   assets/css/        # design tokens and shared styles
   pages/skills/      # Skills Registry pages (served at the root of skill.<domain>)
+  pages/docs/        # docs site pages (served at the root of doc.<domain>)
+content/docs/        # bundled docs pages (Markdown) and docs.json, see its README
 server/api/
   chat.post.ts       # AI chat endpoint (Gemini)
   contact.post.ts    # contact form endpoint (saves to Supabase)
   skills/ registry/  # Skills Registry API (see SKILLS_REGISTRY.md)
+  docs/              # docs site API: index, pages, search
 shared/              # code shared by the site and the CLI (skill format, safe paths, agents)
 packages/
   cli/               # panha-skills, the npm CLI
@@ -136,6 +140,7 @@ npx wrangler deploy    # deploys the "panha" Worker
 
 Cloudflare also builds and deploys automatically on every push to `main` (build command `npm run build`, deploy command `npx wrangler deploy`).
 Add the environment variables above under **Worker → Settings → Variables and Secrets**.
+The Worker answers on every domain listed in `wrangler.jsonc` (`routes`): the portfolio, `km.`, `skill.` and `doc.`. Cloudflare creates the DNS records for custom domains on deploy, so the zone must be on the same Cloudflare account.
 
 ---
 

@@ -148,3 +148,19 @@ describe('docs: highlighting', () => {
     expect(highlight('x <y>', 'unknown')).toBe('x &lt;y&gt;')
   })
 })
+
+describe('docs: database setup SQL', () => {
+  const lf = (s: string) => s.replace(/\r\n/g, '\n').trim()
+  const schema = lf(readFileSync(join(__dirname, '..', 'supabase_schema.sql'), 'utf8'))
+  const setup = lf(readFileSync(join(__dirname, '..', 'app', 'assets', 'sql', 'docs.sql'), 'utf8'))
+
+  it('copies section 13 of supabase_schema.sql exactly (the admin "Copy SQL" button)', () => {
+    expect(setup.startsWith('-- ===')).toBe(true)
+    expect(setup).toContain('13. DOCS')
+    expect(schema.includes(setup), 'app/assets/sql/docs.sql differs from section 13 of supabase_schema.sql').toBe(true)
+  })
+
+  it('only touches the docs tables', () => {
+    expect(setup).not.toMatch(/@|admin_users|DROP TABLE|TRUNCATE|DELETE FROM/i)
+  })
+})

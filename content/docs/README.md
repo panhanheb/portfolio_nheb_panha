@@ -100,3 +100,21 @@ Anything shipped in the app can be read by its users.
 ```
 
 Kinds: `note`, `info`, `tip`, `warning`, `danger`. The text after the kind is an optional title.
+
+## Editing in /admin
+
+1. Run section 13 ("DOCS") of `supabase_schema.sql` in the Supabase SQL editor. It creates
+   `doc_topics` and `doc_pages`; anyone can read published rows, only admins can write.
+   Until the tables exist, **/admin → Docs** shows this SQL with a Copy button and a link to
+   your project's SQL editor. The copy lives in `app/assets/sql/docs.sql`, and a test keeps it
+   identical to section 13, so change both together.
+2. Open **/admin → Docs** (on the docs site, `/admin` takes you there) and click
+   **Import bundled docs**. It copies these files into the database and never overwrites a
+   topic or page that already exists. With "Publish what's imported" on, the site switches to the
+   database right away and looks the same.
+3. From then on, add topics (title, section, icon, tags, related docs, cover image) and pages
+   (Markdown with a live preview, the toolbar inserts steps, cards and callouts) there.
+   Arrows reorder sections, topics and pages; the first page of a topic is its overview.
+
+The site shows one source at a time: the database once it has a published page in a published
+topic, these files otherwise. Changes show within 30 seconds (the server caches the docs briefly).

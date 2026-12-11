@@ -16,10 +16,8 @@ and your row level security policies can use it. This page shows the same flows 
    request.
 3. PostgreSQL runs the request as the `authenticated` role, and `auth.uid()` returns the user's id.
    Requests without a user token run as `anon`.
-4. Before the access token expires, the client exchanges the refresh token for a new session.
-
-A refresh token can be used only once, and the clients handle all of this for you. Your job is to
-choose sign-in methods, react to sign-in and sign-out, and write policies.
+4. Before the access token expires, the client exchanges the refresh token (usable only once) for a
+   new session. The clients do all of this for you; you choose sign-in methods and write policies.
 
 ## Which key goes where
 
@@ -116,15 +114,9 @@ In **Flutter**, the session is stored on the device and restored by `Supabase.in
 final user = supabase.auth.currentUser;   // null when signed out
 
 final subscription = supabase.auth.onAuthStateChange.listen((data) {
-  switch (data.event) {
-    case AuthChangeEvent.signedIn:
-      // load the profile, go to the home screen
-      break;
-    case AuthChangeEvent.signedOut:
-      // clear cached data, go to the sign-in screen
-      break;
-    default:
-      break;
+  // Events: initialSession, signedIn, signedOut, tokenRefreshed, userUpdated, passwordRecovery
+  if (data.event == AuthChangeEvent.signedOut) {
+    // clear cached data, go to the sign-in screen
   }
 });
 // Cancel it in dispose(): subscription.cancel();
