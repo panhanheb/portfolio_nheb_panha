@@ -1,4 +1,6 @@
 import type { SkillHeading } from './skills'
+import { DOC_INTERNAL_LINK } from './docs'
+import { highlight, isShellLanguage, languageLabel } from './highlight'
 
 /*
  * Small Markdown -> HTML renderer for SKILL.md files. Used by the server (skill pages) and
@@ -10,7 +12,19 @@ import type { SkillHeading } from './skills'
  * Safe for text written in the admin: raw HTML is escaped, never rendered; links only keep
  * http(s), mailto and #anchors, and images only https. Other links (repo paths) show as
  * plain text, since those files don't exist on the skills site.
+ *
+ * Docs mode (the docs site, doc.<domain>) adds, on top of that:
+ *   - links between docs pages: [Installation](/flutter/installation)
+ *   - highlighted code; shell blocks (bash, powershell...) get a "Terminal" frame
+ *   - blocks between ":::name" and ":::" lines:
+ *       :::steps            an ordered list shown as numbered steps (a code block inside sits beside it)
+ *       :::cards            "- :icon: [Title](/topic/page) Description" items shown as cards
+ *       :::tip [Title]      also :::note, :::info, :::warning and :::danger callouts
  */
+
+export interface RenderOptions {
+  mode?: 'skill' | 'doc'
+}
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -31,7 +45,7 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, '') || 'section'
 
 /** Inline Markdown: code spans first (their content is never formatted), then links, bold, italic. */
-const inline = (text: string): string => {
+const inline = (text: string, doc = false): string => {
   const codes: string[] = []
   let s = text.replace(/`([^`]+)`/g, (_, code: string) => {
     codes.push(`<code>${escapeHtml(code)}</code>`)
@@ -45,6 +59,7 @@ const inline = (text: string): string => {
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
     if (/^https?:\/\//i.test(url)) return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
     if (/^(mailto:|#)/i.test(url)) return `<a href="${url}">${label}</a>`
+    if (doc && DOC_INTERNAL_LINK.test(url)) return `<a href="${url}" data-doc-link>${label}</a>`
     return `<span class="repo-path">${label}</span>`
   })
   s = s.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
@@ -97,9 +112,61 @@ const splitRow = (row: string): string[] => {
   return cells
 }
 
-export const renderMarkdown = (markdown: string): { html: string; toc: SkillHeading[] } => {
-  const lines = markdown.replace(/\r\n?/g, '\n').replace(/\t/g, '  ').split('\n')
-  const out: string[] = []
+const DIRECTIVE = /^\s*:::\s*([a-z]+)(?:\s+(.*?))?\s*$/
+const DIRECTIVE_END = /^\s*:::\s*$/
+const CALLOUTS: Record<string, [string, string]> = {
+  note: ['Note', 'info'],
+  info: ['Info', 'info'],
+  tip: ['Tip', 'lightbulb'],
+  warning: ['Warning', 'warning'],
+  danger: ['Danger', 'dangerous'],
+}
+/** "- :layers: [Widgets](/flutter/widgets) The building blocks of Flutter UI." */
+const CARD = /^\s*[-*+]\s+(?::([a-z0-9_]+):\s*)?\[([^\]]+)\]\(([^)\s]+)\)\s*(?:[-–—:]\s*)?(.*)$/
+
+const codeBlock = (lang: string, code: string, doc: boolean) => {
+  if (!doc) {
+    // The Copy button works through a click listener on the page (pages/skills/[slug].vue).
+    return (
+      `<div class="code-block"><div class="code-head"><span>${escapeHtml(lang || 'text')}</span>` +
+      `<button type="button" class="code-copy" aria-label="Copy code">Copy</button></div>` +
+      `<pre><code>${escapeHtml(code)}</code></pre></div>`
+    )
+  }
+  // Docs: the Copy button is handled by pages/docs/[topic]/[page].vue.
+  const shell = isShellLanguage(lang)
+  return (
+    `<div class="code-block${shell ? ' is-terminal' : ''}"${lang ? ` data-lang="${escapeHtml(lang.toLowerCase())}"` : ''}>` +
+    `<div class="code-head">${shell ? '<span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}` +
+    `<span class="code-lang">${escapeHtml(shell ? 'Terminal' : languageLabel(lang))}</span>` +
+    `<button type="button" class="code-copy" aria-label="Copy code" title="Copy"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span></button></div>` +
+    `<pre><code>${highlight(code, lang)}</code></pre></div>`
+  )
+}
+
+/** :::cards: one card per "- :icon: [Title](link) Description" item. */
+const renderCards = (lines: string[]) => {
+  const cards = lines
+    .map(l => l.match(CARD))
+    .filter((m): m is RegExpMatchArray => !!m)
+    .map((m, k) => {
+      const [, icon, label, url, text] = m
+      const title = escapeHtml(stripInline(label!))
+      const desc = text ? `<span class="doc-card-text">${escapeHtml(stripInline(text))}</span>` : ''
+      const head =
+        `<span class="doc-card-head"><span class="material-symbols-outlined doc-card-icon" aria-hidden="true">${icon || 'article'}</span>` +
+        `<span class="material-symbols-outlined doc-card-arrow" aria-hidden="true">arrow_forward</span></span>` +
+        `<span class="doc-card-title">${title}</span>${desc}`
+      const href = escapeHtml(url!)
+      if (DOC_INTERNAL_LINK.test(url!)) return `<a class="doc-card" data-tone="${k % 4}" href="${href}" data-doc-link>${head}</a>`
+      if (/^https:\/\//i.test(url!)) return `<a class="doc-card" data-tone="${k % 4}" href="${href}" target="_blank" rel="noopener noreferrer">${head}</a>`
+      return `<div class="doc-card" data-tone="${k % 4}">${head}</div>`
+    })
+  return cards.length ? `<div class="doc-cards">${cards.join('')}</div>` : ''
+}
+
+export const renderMarkdown = (markdown: string, options: RenderOptions = {}): { html: string; toc: SkillHeading[] } => {
+  const doc = options.mode === 'doc'
   const toc: SkillHeading[] = []
   const usedIds = new Map<string, number>()
 
@@ -110,136 +177,177 @@ export const renderMarkdown = (markdown: string): { html: string; toc: SkillHead
     return n ? `${base}-${n}` : base
   }
 
-  const startsTable = (i: number) => lines[i]!.includes('|') && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1]!)
-  const startsBlock = (i: number) => {
-    const l = lines[i]!
-    return FENCE.test(l) || HEADING.test(l) || HR.test(l) || LIST_ITEM.test(l) || startsTable(i)
-  }
+  /** Render a run of lines (the whole document, or the inside of a ::: block). */
+  const renderBlock = (lines: string[]): string => {
+    const out: string[] = []
 
-  /** One list (and any lists nested in its items), starting at line `start`. */
-  const parseList = (start: number): [string, number] => {
-    const first = lines[start]!.match(LIST_ITEM)!
-    const indent = first[1]!.length
-    const ordered = isOrdered(first[2]!)
-    const startNumber = ordered ? parseInt(first[2]!, 10) : 1
-    const items: string[] = []
-    let i = start
+    const startsTable = (i: number) => lines[i]!.includes('|') && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1]!)
+    const startsBlock = (i: number) => {
+      const l = lines[i]!
+      return FENCE.test(l) || HEADING.test(l) || HR.test(l) || LIST_ITEM.test(l) || startsTable(i) || (doc && (DIRECTIVE.test(l) || DIRECTIVE_END.test(l)))
+    }
 
-    while (i < lines.length) {
-      const line = lines[i]!
-      if (isBlank(line)) {
-        // A blank line ends the list unless another item of the same list follows.
-        let j = i + 1
-        while (j < lines.length && isBlank(lines[j]!)) j++
-        const next = j < lines.length ? lines[j]!.match(LIST_ITEM) : null
-        if (next && next[1]!.length === indent && isOrdered(next[2]!) === ordered) { i = j; continue }
-        break
-      }
-      const m = line.match(LIST_ITEM)
-      if (!m || m[1]!.length !== indent || isOrdered(m[2]!) !== ordered) break
+    /** One list (and any lists nested in its items), starting at line `start`. */
+    const parseList = (start: number): [string, number] => {
+      const first = lines[start]!.match(LIST_ITEM)!
+      const indent = first[1]!.length
+      const ordered = isOrdered(first[2]!)
+      const startNumber = ordered ? parseInt(first[2]!, 10) : 1
+      const items: string[] = []
+      let i = start
 
-      // The item: its first line, continuation lines, and nested lists.
-      const text: string[] = [m[3]!]
-      let nested = ''
-      i++
       while (i < lines.length) {
-        const l = lines[i]!
-        if (isBlank(l)) {
+        const line = lines[i]!
+        if (isBlank(line)) {
+          // A blank line ends the list unless another item of the same list follows.
           let j = i + 1
           while (j < lines.length && isBlank(lines[j]!)) j++
-          if (j < lines.length && indentOf(lines[j]!) > indent && !FENCE.test(lines[j]!)) { i = j; continue }
+          const next = j < lines.length ? lines[j]!.match(LIST_ITEM) : null
+          if (next && next[1]!.length === indent && isOrdered(next[2]!) === ordered) { i = j; continue }
           break
         }
-        const sub = l.match(LIST_ITEM)
-        if (sub && sub[1]!.length > indent) {
-          const [html, next] = parseList(i)
-          nested += html
-          i = next
+        const m = line.match(LIST_ITEM)
+        if (!m || m[1]!.length !== indent || isOrdered(m[2]!) !== ordered) break
+
+        // The item: its first line, continuation lines, and nested lists.
+        const text: string[] = [m[3]!]
+        let nested = ''
+        i++
+        while (i < lines.length) {
+          const l = lines[i]!
+          if (isBlank(l)) {
+            let j = i + 1
+            while (j < lines.length && isBlank(lines[j]!)) j++
+            if (j < lines.length && indentOf(lines[j]!) > indent && !FENCE.test(lines[j]!)) { i = j; continue }
+            break
+          }
+          const sub = l.match(LIST_ITEM)
+          if (sub && sub[1]!.length > indent) {
+            const [html, next] = parseList(i)
+            nested += html
+            i = next
+            continue
+          }
+          if (sub || startsBlock(i)) break
+          text.push(l.trim()) // continuation line
+          i++
+        }
+
+        let body = text.join(' ')
+        const task = body.match(/^\[( |x|X)\]\s+(.*)$/)
+        if (task) {
+          body = task[2]!
+          items.push(`<li class="task"><input type="checkbox" disabled${task[1] === ' ' ? '' : ' checked'}> ${inline(body, doc)}${nested}</li>`)
+        } else {
+          items.push(`<li>${inline(body, doc)}${nested}</li>`)
+        }
+      }
+
+      const tag = ordered ? 'ol' : 'ul'
+      const startAttr = ordered && startNumber !== 1 ? ` start="${startNumber}"` : ''
+      return [`<${tag}${startAttr}>${items.join('')}</${tag}>`, i]
+    }
+
+    let i = 0
+    while (i < lines.length) {
+      const line = lines[i]!
+      if (isBlank(line)) { i++; continue }
+
+      const fence = line.match(FENCE)
+      if (fence) {
+        const lang = fence[1] ?? ''
+        const body: string[] = []
+        i++
+        while (i < lines.length && !FENCE_END.test(lines[i]!)) body.push(lines[i++]!)
+        i++ // closing fence
+        out.push(codeBlock(lang, body.join('\n'), doc))
+        continue
+      }
+
+      if (doc) {
+        const directive = line.match(DIRECTIVE)
+        if (directive) {
+          // Collect the inside up to the matching ":::" (code fences and nested blocks included).
+          const name = directive[1]!
+          const title = directive[2] ?? ''
+          const inner: string[] = []
+          let depth = 0
+          let inFence = false
+          i++
+          while (i < lines.length) {
+            const l = lines[i]!
+            if (inFence ? FENCE_END.test(l) : FENCE.test(l)) inFence = !inFence
+            else if (!inFence && DIRECTIVE.test(l)) depth++
+            else if (!inFence && DIRECTIVE_END.test(l)) {
+              if (!depth) break
+              depth--
+            }
+            inner.push(l)
+            i++
+          }
+          i++ // closing :::
+          if (name === 'steps') out.push(`<div class="doc-steps">${renderBlock(inner)}</div>`)
+          else if (name === 'cards') out.push(renderCards(inner))
+          else if (CALLOUTS[name]) {
+            const [label, icon] = CALLOUTS[name]!
+            out.push(
+              `<div class="doc-callout" data-kind="${name}"><p class="doc-callout-title">` +
+                `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${title ? inline(title, true) : label}</p>` +
+                `${renderBlock(inner)}</div>`,
+            )
+          } else out.push(renderBlock(inner))
           continue
         }
-        if (sub || startsBlock(i)) break
-        text.push(l.trim()) // continuation line
+        // A stray closing ":::".
+        if (DIRECTIVE_END.test(line)) { i++; continue }
+      }
+
+      const heading = line.match(HEADING)
+      if (heading) {
+        const level = heading[1]!.length
+        const text = heading[2]!
+        const id = uniqueId(text)
+        if (level === 2 || level === 3) toc.push({ id, text: stripInline(text), level })
+        out.push(`<h${level} id="${id}"><a class="heading-anchor" href="#${id}" aria-hidden="true" tabindex="-1">#</a>${inline(text, doc)}</h${level}>`)
         i++
+        continue
       }
 
-      let body = text.join(' ')
-      const task = body.match(/^\[( |x|X)\]\s+(.*)$/)
-      if (task) {
-        body = task[2]!
-        items.push(`<li class="task"><input type="checkbox" disabled${task[1] === ' ' ? '' : ' checked'}> ${inline(body)}${nested}</li>`)
-      } else {
-        items.push(`<li>${inline(body)}${nested}</li>`)
+      if (HR.test(line)) { out.push('<hr>'); i++; continue }
+
+      if (startsTable(i)) {
+        const header = splitRow(line)
+        const aligns = splitRow(lines[i + 1]!).map((c) =>
+          c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : '',
+        )
+        const align = (k: number) => (aligns[k] ? ` style="text-align:${aligns[k]}"` : '')
+        i += 2
+        const rows: string[][] = []
+        while (i < lines.length && !isBlank(lines[i]!) && lines[i]!.includes('|')) rows.push(splitRow(lines[i++]!))
+        const head = header.map((c, k) => `<th${align(k)}>${inline(c, doc)}</th>`).join('')
+        const bodyRows = rows
+          .map((r) => `<tr>${header.map((_, k) => `<td${align(k)}>${inline(r[k] ?? '', doc)}</td>`).join('')}</tr>`)
+          .join('')
+        out.push(`<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table></div>`)
+        continue
       }
+
+      if (LIST_ITEM.test(line)) {
+        const [html, next] = parseList(i)
+        out.push(html)
+        i = next
+        continue
+      }
+
+      const para = [line.trim()]
+      i++
+      while (i < lines.length && !isBlank(lines[i]!) && !startsBlock(i)) para.push(lines[i++]!.trim())
+      out.push(`<p>${inline(para.join(' '), doc)}</p>`)
     }
 
-    const tag = ordered ? 'ol' : 'ul'
-    const startAttr = ordered && startNumber !== 1 ? ` start="${startNumber}"` : ''
-    return [`<${tag}${startAttr}>${items.join('')}</${tag}>`, i]
+    return out.join('\n')
   }
 
-  let i = 0
-  while (i < lines.length) {
-    const line = lines[i]!
-    if (isBlank(line)) { i++; continue }
-
-    const fence = line.match(FENCE)
-    if (fence) {
-      const lang = fence[1] ?? ''
-      const body: string[] = []
-      i++
-      while (i < lines.length && !FENCE_END.test(lines[i]!)) body.push(lines[i++]!)
-      i++ // closing fence
-      // The Copy button works through a click listener on the page (pages/skills/[slug].vue).
-      out.push(
-        `<div class="code-block"><div class="code-head"><span>${escapeHtml(lang || 'text')}</span>` +
-          `<button type="button" class="code-copy" aria-label="Copy code">Copy</button></div>` +
-          `<pre><code>${escapeHtml(body.join('\n'))}</code></pre></div>`,
-      )
-      continue
-    }
-
-    const heading = line.match(HEADING)
-    if (heading) {
-      const level = heading[1]!.length
-      const text = heading[2]!
-      const id = uniqueId(text)
-      if (level === 2 || level === 3) toc.push({ id, text: stripInline(text), level })
-      out.push(`<h${level} id="${id}"><a class="heading-anchor" href="#${id}" aria-hidden="true" tabindex="-1">#</a>${inline(text)}</h${level}>`)
-      i++
-      continue
-    }
-
-    if (HR.test(line)) { out.push('<hr>'); i++; continue }
-
-    if (startsTable(i)) {
-      const header = splitRow(line)
-      const aligns = splitRow(lines[i + 1]!).map((c) =>
-        c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : '',
-      )
-      const align = (k: number) => (aligns[k] ? ` style="text-align:${aligns[k]}"` : '')
-      i += 2
-      const rows: string[][] = []
-      while (i < lines.length && !isBlank(lines[i]!) && lines[i]!.includes('|')) rows.push(splitRow(lines[i++]!))
-      const head = header.map((c, k) => `<th${align(k)}>${inline(c)}</th>`).join('')
-      const bodyRows = rows
-        .map((r) => `<tr>${header.map((_, k) => `<td${align(k)}>${inline(r[k] ?? '')}</td>`).join('')}</tr>`)
-        .join('')
-      out.push(`<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table></div>`)
-      continue
-    }
-
-    if (LIST_ITEM.test(line)) {
-      const [html, next] = parseList(i)
-      out.push(html)
-      i = next
-      continue
-    }
-
-    const para = [line.trim()]
-    i++
-    while (i < lines.length && !isBlank(lines[i]!) && !startsBlock(i)) para.push(lines[i++]!.trim())
-    out.push(`<p>${inline(para.join(' '))}</p>`)
-  }
-
-  return { html: out.join('\n'), toc }
+  const html = renderBlock(markdown.replace(/\r\n?/g, '\n').replace(/\t/g, '  ').split('\n'))
+  return { html, toc }
 }

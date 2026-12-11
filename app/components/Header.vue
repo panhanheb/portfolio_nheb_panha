@@ -7,7 +7,7 @@
   >
     <nav class="container-page flex h-16 items-center justify-between" aria-label="Main">
       <!-- Logo -->
-      <a href="#hero" class="flex shrink-0 items-center gap-2.5" @click="(e) => scrollToSection(e, '#hero')">
+      <a :href="`${base}#hero`" class="flex shrink-0 items-center gap-2.5" @click="(e) => scrollToSection(e, '#hero')">
         <img src="/logo_test.png" alt="" class="h-8 w-8 rounded-lg bg-zinc-900 object-contain p-1 ring-1 ring-line" />
         <span class="whitespace-nowrap text-[15px] font-semibold tracking-tight text-on-surface">{{ siteContent.profile.name }}</span>
       </a>
@@ -17,11 +17,13 @@
       <ul class="hidden items-center gap-0.5 xl:flex">
         <li v-for="link in navLinks" :key="link.href">
           <a
-            :href="link.href"
+            :href="link.url"
             class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors"
-            :class="activeHref === link.href ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
-            :aria-current="activeHref === link.href ? 'true' : undefined"
-            @click="(e) => scrollToSection(e, link.href)"
+            :class="isCurrent(link)
+              ? link.docs ? 'bg-primary !px-3 text-white shadow-sm shadow-primary/30 dark:text-zinc-950' : 'text-on-surface'
+              : 'text-on-surface-variant hover:text-on-surface'"
+            :aria-current="isCurrent(link) ? (link.docs ? 'page' : 'true') : undefined"
+            @click="(e) => onNavClick(e, link)"
           >
             {{ link.name }}
           </a>
@@ -40,8 +42,9 @@
 
       <!-- Actions -->
       <div class="flex shrink-0 items-center gap-2">
-        <!-- Language: EN / ខ្មែរ -->
+        <!-- Language: EN / ខ្មែរ (the docs site is English only) -->
         <a
+          v-if="!onDocs"
           :href="otherLocaleUrl"
           :hreflang="otherLocale"
           :lang="otherLocale"
@@ -62,7 +65,7 @@
           <span class="material-symbols-outlined text-[20px]">{{ isDark ? 'light_mode' : 'dark_mode' }}</span>
         </button>
 
-        <a href="#contact" class="btn-primary hidden whitespace-nowrap !px-4 !py-2 sm:inline-flex" @click="(e) => scrollToSection(e, '#contact')">
+        <a :href="`${base}#contact`" class="btn-primary hidden whitespace-nowrap !px-4 !py-2 sm:inline-flex" @click="(e) => scrollToSection(e, '#contact')">
           {{ t('nav.contactMe') }}
         </a>
 
@@ -84,10 +87,11 @@
         <ul class="container-page flex flex-col py-3">
           <li v-for="link in navLinks" :key="link.href">
             <a
-              :href="link.href"
+              :href="link.url"
               class="block rounded-md px-2 py-3 text-base font-medium"
-              :class="activeHref === link.href ? 'text-primary' : 'text-on-surface'"
-              @click="(e) => scrollToSection(e, link.href)"
+              :class="isCurrent(link) ? 'text-primary' : 'text-on-surface'"
+              :aria-current="isCurrent(link) && link.docs ? 'page' : undefined"
+              @click="(e) => onNavClick(e, link)"
             >
               {{ link.name }}
             </a>
@@ -99,7 +103,7 @@
             </a>
           </li>
           <li class="pt-2">
-            <a href="#contact" class="btn-primary w-full" @click="(e) => scrollToSection(e, '#contact')">{{ t('nav.contactMe') }}</a>
+            <a :href="`${base}#contact`" class="btn-primary w-full" @click="(e) => scrollToSection(e, '#contact')">{{ t('nav.contactMe') }}</a>
           </li>
         </ul>
       </div>
@@ -112,9 +116,21 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
 import { useAgentSkills } from '~/composables/useAgentSkills'
+import { useDocs } from '~/composables/useDocs'
+
+/**
+ * The portfolio's bar. The docs site (layouts/docs.vue, doc.example.com) shows it too, with
+ * "Docs" current and the other links pointing back to the portfolio's sections.
+ */
+const props = withDefaults(defineProps<{ site?: 'portfolio' | 'docs' }>(), { site: 'portfolio' })
+const onDocs = computed(() => props.site === 'docs')
 
 const { content: siteContent } = useSiteContent()
 const agentSkillsHref = useAgentSkills().skillsUrl('/')
+const docs = useDocs()
+const docsHref = docs.docsUrl('/')
+/** "" on the portfolio (links are #sections); the portfolio's home URL on the docs site. */
+const base = onDocs.value ? docs.portfolioUrl() : ''
 const { t, locale, localeUrl, switchLocale } = useI18n()
 
 // The language switch links to the other domain (example.com <-> km.example.com).
@@ -123,15 +139,26 @@ const otherLocaleUrl = ref('')
 const refreshLocaleUrl = () => { otherLocaleUrl.value = localeUrl(otherLocale.value) }
 watch(otherLocale, refreshLocaleUrl)
 
-const navLinks = computed(() => [
-  { name: t('nav.about'), href: '#about' },
-  { name: t('nav.experience'), href: '#timeline' },
-  { name: t('nav.education'), href: '#education' },
-  { name: t('nav.research'), href: '#research' },
-  { name: t('nav.projects'), href: '#portfolio' },
-  { name: t('nav.skills'), href: '#skills' },
-  { name: t('nav.writing'), href: '#blog' },
-  { name: t('nav.contact'), href: '#contact' }
+interface NavLink {
+  name: string
+  /** "#about" for the page's sections; the docs link is the docs site. */
+  href: string
+  /** Where the link goes from this site. */
+  url: string
+  docs?: boolean
+}
+
+const section = (name: string, href: string): NavLink => ({ name, href, url: `${base}${href}` })
+const navLinks = computed<NavLink[]>(() => [
+  section(t('nav.about'), '#about'),
+  section(t('nav.experience'), '#timeline'),
+  section(t('nav.education'), '#education'),
+  section(t('nav.research'), '#research'),
+  section(t('nav.projects'), '#portfolio'),
+  section(t('nav.skills'), '#skills'),
+  { name: t('nav.docs'), href: 'docs', url: docsHref, docs: true },
+  section(t('nav.writing'), '#blog'),
+  section(t('nav.contact'), '#contact')
 ])
 
 const isMenuOpen = ref(false)
@@ -139,14 +166,28 @@ const scrolled = ref(false)
 const activeHref = ref('')
 const isDark = ref(false)
 
+const isCurrent = (link: NavLink) => (link.docs ? onDocs.value : activeHref.value === link.href)
+
+/** Scroll to a section of this page. Links elsewhere (the docs site, or back to the portfolio) navigate normally. */
 const scrollToSection = (e: Event, href: string) => {
-  e.preventDefault()
   isMenuOpen.value = false
-  const target = document.querySelector(href)
+  const target = onDocs.value || !href.startsWith('#') ? null : document.querySelector(href)
   if (!target) return
+  e.preventDefault()
   const y = target.getBoundingClientRect().top + window.scrollY - 72
   window.scrollTo({ top: y, behavior: 'smooth' })
   history.replaceState(null, '', href)
+}
+
+const onNavClick = (e: Event, link: NavLink) => {
+  if (link.docs && onDocs.value) {
+    // Already on the docs site: go to its home page without reloading.
+    e.preventDefault()
+    isMenuOpen.value = false
+    navigateTo('/')
+    return
+  }
+  scrollToSection(e, link.href)
 }
 
 // Section positions are measured once (and again on resize), not on every scroll event,
@@ -155,6 +196,7 @@ let sectionTops: { href: string; top: number }[] = []
 let docHeight = 0
 const measure = () => {
   sectionTops = navLinks.value
+    .filter(link => !onDocs.value && link.href.startsWith('#'))
     .map(link => {
       const el = document.querySelector<HTMLElement>(link.href)
       return el ? { href: link.href, top: el.getBoundingClientRect().top + window.scrollY } : null

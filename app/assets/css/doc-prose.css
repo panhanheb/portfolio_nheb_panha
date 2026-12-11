@@ -1,0 +1,269 @@
+/*
+ * A rendered docs page (shared/markdown.ts in docs mode): the docs site and the admin editor's
+ * preview. Global on purpose: it styles v-html content.
+ */
+.doc-prose {
+  --h2-gap: 2.25rem;
+  @apply text-[15.5px] leading-[1.75] text-on-surface-variant;
+}
+.doc-prose > :first-child {
+  margin-top: 0;
+}
+
+/* Headings: sections are separated by a rule; h2 carries the accent bar of the design. */
+.doc-prose h2,
+.doc-prose h3,
+.doc-prose h4 {
+  @apply relative font-semibold tracking-tight text-on-surface;
+  scroll-margin-top: 5.5rem;
+}
+.doc-prose h2 {
+  @apply mb-4 border-t border-line pl-4 text-[1.6rem] font-bold leading-tight;
+  margin-top: var(--h2-gap);
+  padding-top: var(--h2-gap);
+}
+.doc-prose h2::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(var(--h2-gap) + 0.12em);
+  width: 4px;
+  height: 1.05em;
+  border-radius: 4px;
+  background: rgb(var(--accent-rgb));
+}
+.doc-prose > h2:first-child {
+  @apply border-t-0 pt-0;
+}
+.doc-prose > h2:first-child::before {
+  top: 0.12em;
+}
+.doc-prose h3 {
+  @apply mb-3 mt-8 text-lg;
+}
+.doc-prose h4 {
+  @apply mb-2 mt-6 text-base;
+}
+.doc-prose .heading-anchor {
+  @apply absolute -left-5 hidden font-normal text-on-surface-variant/0 no-underline transition-colors lg:inline;
+}
+.doc-prose h2 .heading-anchor {
+  display: none;
+}
+.doc-prose h3:hover .heading-anchor,
+.doc-prose h4:hover .heading-anchor {
+  @apply text-primary;
+}
+
+.doc-prose p {
+  @apply my-4;
+}
+.doc-prose strong {
+  @apply font-semibold text-on-surface;
+}
+.doc-prose a {
+  @apply font-medium text-primary underline decoration-primary/30 underline-offset-[3px] transition-colors hover:decoration-primary;
+}
+.doc-prose .repo-path {
+  @apply font-medium text-on-surface;
+}
+.doc-prose ul,
+.doc-prose ol {
+  @apply my-4 space-y-1.5 pl-6;
+}
+.doc-prose ul {
+  list-style: disc;
+}
+.doc-prose ol {
+  list-style: decimal;
+}
+.doc-prose li > ul,
+.doc-prose li > ol {
+  @apply my-1.5;
+}
+.doc-prose li::marker {
+  color: rgb(var(--accent-rgb) / 0.7);
+}
+.doc-prose li.task {
+  @apply -ml-6 list-none;
+}
+.doc-prose li.task input {
+  @apply mr-1.5 h-4 w-4 translate-y-[2px] rounded border-line accent-primary;
+}
+.doc-prose hr {
+  @apply my-10 border-line;
+}
+.doc-prose :not(pre) > code {
+  @apply rounded-md bg-primary/[0.07] px-1.5 py-0.5 font-mono text-[0.85em] text-on-surface ring-1 ring-primary/10;
+  overflow-wrap: anywhere;
+}
+.doc-prose .table-wrap {
+  @apply my-6 overflow-x-auto rounded-xl border border-line;
+}
+.doc-prose table {
+  @apply w-full border-collapse text-left text-sm;
+}
+.doc-prose th {
+  @apply whitespace-nowrap border-b border-line bg-surface px-4 py-2.5 font-semibold text-on-surface;
+}
+.doc-prose td {
+  @apply border-b border-line px-4 py-2.5 align-top;
+}
+.doc-prose tbody tr:last-child td {
+  @apply border-b-0;
+}
+.doc-prose img {
+  @apply my-6 h-auto max-w-full rounded-xl border border-line;
+}
+
+/* Code: dark in both themes; shell blocks get a terminal frame. */
+.doc-prose .code-block {
+  @apply my-6 overflow-hidden rounded-2xl bg-[#16141f] shadow-lg shadow-black/10 ring-1 ring-black/5 dark:bg-[#0d0c14] dark:ring-white/10;
+}
+.doc-prose .code-head {
+  @apply flex items-center gap-3 border-b border-white/[0.07] py-2 pl-4 pr-2 text-xs text-zinc-400;
+}
+.doc-prose .code-dots {
+  @apply flex gap-1.5;
+}
+.doc-prose .code-dots i {
+  @apply block h-3 w-3 rounded-full;
+}
+.doc-prose .code-dots i:nth-child(1) { background: #ff5f57; }
+.doc-prose .code-dots i:nth-child(2) { background: #febc2e; }
+.doc-prose .code-dots i:nth-child(3) { background: #28c840; }
+.doc-prose .code-lang {
+  @apply flex-1 font-medium;
+}
+.doc-prose .code-copy {
+  @apply flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white;
+}
+.doc-prose .code-copy .material-symbols-outlined {
+  font-size: 18px;
+}
+.doc-prose .code-copy.is-copied {
+  @apply text-emerald-400;
+}
+.doc-prose pre {
+  @apply overflow-x-auto px-5 py-4 font-mono text-[13px] leading-[1.7] text-zinc-100;
+  tab-size: 2;
+}
+.doc-prose .tok-comment { color: #4ade80; }
+.doc-prose .tok-string { color: #fcd34d; }
+.doc-prose .tok-keyword { color: #7dd3fc; }
+.doc-prose .tok-number { color: #fdba74; }
+.doc-prose .tok-type { color: #c4b5fd; }
+.doc-prose .tok-meta { color: #f9a8d4; }
+
+/* :::steps: numbered steps on a line; a code block inside sits beside them on wide screens. */
+.doc-prose .doc-steps {
+  @apply my-6;
+}
+.doc-prose .doc-steps:has(> .code-block) {
+  display: grid;
+  gap: 1.75rem;
+}
+@media (min-width: 1100px) {
+  .doc-prose .doc-steps:has(> .code-block) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+  }
+}
+.doc-prose .doc-steps > ol {
+  @apply m-0 space-y-0 p-0;
+  list-style: none;
+  counter-reset: step;
+}
+.doc-prose .doc-steps > ol > li {
+  @apply relative pb-6 pl-14 text-sm leading-relaxed;
+  counter-increment: step;
+}
+.doc-prose .doc-steps > ol > li:last-child {
+  @apply pb-0;
+}
+.doc-prose .doc-steps > ol > li::before {
+  content: counter(step);
+  @apply absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white;
+  box-shadow: 0 0 0 5px rgb(var(--accent-rgb) / 0.14);
+}
+.dark .doc-prose .doc-steps > ol > li::before {
+  color: rgb(var(--bg-rgb));
+}
+.doc-prose .doc-steps > ol > li:not(:last-child)::after {
+  content: '';
+  @apply absolute bottom-1 left-[17px] top-11 w-0.5 rounded-full bg-primary/25;
+}
+.doc-prose .doc-steps > ol > li > strong:first-child {
+  @apply mb-0.5 block pt-1.5 text-base text-on-surface;
+}
+.doc-prose .doc-steps > .code-block {
+  margin: 0;
+}
+
+/* :::cards */
+.doc-prose .doc-cards {
+  @apply my-6 grid gap-4 sm:grid-cols-2;
+}
+@media (min-width: 1280px) {
+  .doc-prose .doc-cards {
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  }
+}
+.doc-prose .doc-card {
+  --tone: 59 130 246;
+  @apply relative flex flex-col rounded-2xl border p-5 no-underline transition-[transform,box-shadow,border-color] duration-200;
+  border-color: rgb(var(--tone) / 0.18);
+  background: linear-gradient(160deg, rgb(var(--tone) / 0.1), rgb(var(--tone) / 0.03) 70%);
+}
+.doc-prose .doc-card[data-tone='1'] { --tone: 124 58 237; }
+.doc-prose .doc-card[data-tone='2'] { --tone: 22 163 74; }
+.doc-prose .doc-card[data-tone='3'] { --tone: 234 88 12; }
+.doc-prose a.doc-card:hover {
+  @apply -translate-y-0.5 shadow-lg;
+  border-color: rgb(var(--tone) / 0.4);
+  box-shadow: 0 12px 28px -12px rgb(var(--tone) / 0.35);
+}
+.doc-prose .doc-card-head {
+  @apply mb-4 flex items-start justify-between;
+}
+.doc-prose .doc-card-icon {
+  font-size: 34px;
+  color: rgb(var(--tone));
+}
+.doc-prose .doc-card-arrow {
+  font-size: 18px;
+  @apply text-on-surface-variant transition-transform;
+}
+.doc-prose a.doc-card:hover .doc-card-arrow {
+  @apply translate-x-0.5 text-on-surface;
+}
+.doc-prose .doc-card-title {
+  @apply font-semibold text-on-surface;
+}
+.doc-prose .doc-card-text {
+  @apply mt-1 text-sm leading-relaxed text-on-surface-variant;
+}
+
+/* :::tip and friends */
+.doc-prose .doc-callout {
+  --tone: 59 130 246;
+  @apply my-6 rounded-xl border-l-4 px-5 py-4 text-[15px];
+  border-color: rgb(var(--tone));
+  background: rgb(var(--tone) / 0.07);
+}
+.doc-prose .doc-callout[data-kind='tip'] { --tone: 22 163 74; }
+.doc-prose .doc-callout[data-kind='warning'] { --tone: 217 119 6; }
+.doc-prose .doc-callout[data-kind='danger'] { --tone: 225 29 72; }
+.doc-prose .doc-callout > :last-child {
+  margin-bottom: 0;
+}
+.doc-prose .doc-callout p {
+  @apply my-2;
+}
+.doc-prose .doc-callout-title {
+  @apply !mt-0 flex items-center gap-2 font-semibold text-on-surface;
+}
+.doc-prose .doc-callout-title .material-symbols-outlined {
+  font-size: 20px;
+  color: rgb(var(--tone));
+}

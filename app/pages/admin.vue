@@ -375,6 +375,7 @@
           <AdminProjectsPanel v-else-if="tab === 'projects'" @changed="refreshCounts" />
           <AdminBlogPanel v-else-if="tab === 'blog'" @changed="refreshCounts" />
           <AdminSkillsPanel v-else-if="tab === 'skills'" @changed="refreshCounts" />
+          <AdminDocsPanel v-else-if="tab === 'docs'" @changed="refreshCounts" />
           <AdminMessagesPanel v-else-if="tab === 'messages'" @changed="refreshCounts" />
           <AdminChatLogsPanel v-else-if="tab === 'chats'" />
         </main>
@@ -443,7 +444,7 @@ const { isConfigured, session, isAdmin, ready, init, signIn, sendCode, verifyCod
 const year = new Date().getFullYear()
 
 /* ------------------------------- Navigation ------------------------------- */
-type TabKey = 'dashboard' | 'website' | 'experience' | 'research' | 'projects' | 'blog' | 'skills' | 'messages' | 'chats'
+type TabKey = 'dashboard' | 'website' | 'experience' | 'research' | 'projects' | 'blog' | 'skills' | 'docs' | 'messages' | 'chats'
 interface NavItem { key: TabKey; label: string; icon: string; table?: AdminTable }
 
 const navGroups: { title: string; items: NavItem[] }[] = [
@@ -456,7 +457,8 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { key: 'research', label: 'Research', icon: 'science', table: 'research' },
       { key: 'projects', label: 'Projects', icon: 'work', table: 'projects' },
       { key: 'blog', label: 'Blog posts', icon: 'article', table: 'blog_posts' },
-      { key: 'skills', label: 'Agent skills', icon: 'auto_awesome', table: 'skills' }
+      { key: 'skills', label: 'Agent skills', icon: 'auto_awesome', table: 'skills' },
+      { key: 'docs', label: 'Docs', icon: 'menu_book', table: 'doc_topics' }
     ]
   },
   {
@@ -505,6 +507,7 @@ const quickActions: { label: string; hint: string; icon: string; to?: TabKey; hr
   { label: 'Write a blog post', hint: 'Share an article', icon: 'edit_note', to: 'blog' },
   { label: 'Update experience', hint: 'Work history timeline', icon: 'timeline', to: 'experience' },
   { label: 'Publish an agent skill', hint: 'SKILL.md for your skills site', icon: 'auto_awesome', to: 'skills' },
+  { label: 'Write a docs page', hint: 'Guides on your docs site', icon: 'menu_book', to: 'docs' },
   { label: 'Open live website', hint: 'See your changes', icon: 'open_in_new', href: '/' }
 ]
 

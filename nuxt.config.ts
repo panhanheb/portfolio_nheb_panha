@@ -11,7 +11,12 @@ export default defineNuxtConfig({
     preset: 'cloudflare_module',
     // The agent skills (agent/*.md) ship inside the server bundle and are served on
     // skill.<domain> when the database isn't set up: see server/utils/skillRegistry.ts.
-    serverAssets: [{ baseName: 'agent', dir: fileURLToPath(new URL('./agent', import.meta.url)) }],
+    // The bundled developer docs (content/docs) are served on doc.<domain> until the database has
+    // published docs: see server/utils/docs.ts.
+    serverAssets: [
+      { baseName: 'agent', dir: fileURLToPath(new URL('./agent', import.meta.url)) },
+      { baseName: 'docs', dir: fileURLToPath(new URL('./content/docs', import.meta.url)) },
+    ],
   },
   routeRules: {
     // The registry's public JSON can be read by other tools and sites.

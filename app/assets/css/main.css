@@ -78,6 +78,21 @@
     --accent-strong-rgb: 125 172 255;
   }
 
+  /* The docs site (doc.<domain>, layouts/docs.vue): soft lavender surfaces with a violet accent. */
+  html[data-site='docs'] {
+    --surface-rgb: 247 245 255;
+    --border-rgb: 229 225 245;
+    --accent-rgb: 109 63 232;         /* violet, 6.0:1 on white */
+    --accent-strong-rgb: 91 45 210;
+  }
+  html.dark[data-site='docs'] {
+    --bg-rgb: 10 9 16;
+    --surface-rgb: 20 18 31;
+    --border-rgb: 41 38 58;
+    --accent-rgb: 167 139 250;        /* violet-400, 7.4:1 on the background */
+    --accent-strong-rgb: 196 181 253;
+  }
+
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 80px;

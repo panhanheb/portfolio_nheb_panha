@@ -51,22 +51,39 @@ export const SKILLS_PREFIX = 'skill.'
 /** "skill.example.com" (any port) -> true. */
 export const isSkillsHost = (host: string): boolean => stripPort(host.toLowerCase()).startsWith(SKILLS_PREFIX)
 
-/** "km.example.com:3000" or "skill.example.com:3000" -> "example.com:3000" (the default-language host). */
+/**
+ * The developer docs ("Panha Docs") are a third site on doc.example.com (English only), served
+ * the same way: pages/docs/** with "/docs" taken off the paths (app/router.options.ts).
+ */
+export const DOCS_PREFIX = 'doc.'
+
+/** "doc.example.com" (any port) -> true. */
+export const isDocsHost = (host: string): boolean => stripPort(host.toLowerCase()).startsWith(DOCS_PREFIX)
+
+/** "km.example.com:3000", "skill.example.com:3000" or "doc.example.com:3000" -> "example.com:3000" (the default-language host). */
 export const baseHost = (host: string): string => {
   let lower = host.toLowerCase()
   if (isSkillsHost(lower)) lower = lower.slice(SKILLS_PREFIX.length)
+  else if (isDocsHost(lower)) lower = lower.slice(DOCS_PREFIX.length)
   const prefix = PREFIX[localeFromHost(lower)]
   return prefix ? lower.slice(prefix.length) : lower
 }
 
-/** Origin of the agent-skills site ("https://skill.example.com"), from any host of the site. */
-export const skillsOrigin = (current: { host: string; protocol: string }, siteUrl?: string): string => {
+const subdomainOrigin = (prefix: string, current: { host: string; protocol: string }, siteUrl?: string): string => {
   if (siteUrl) {
     const u = new URL(siteUrl)
-    return `${u.protocol}//${SKILLS_PREFIX}${baseHost(u.host)}`
+    return `${u.protocol}//${prefix}${baseHost(u.host)}`
   }
-  return `${current.protocol}//${SKILLS_PREFIX}${baseHost(current.host)}`
+  return `${current.protocol}//${prefix}${baseHost(current.host)}`
 }
+
+/** Origin of the agent-skills site ("https://skill.example.com"), from any host of the site. */
+export const skillsOrigin = (current: { host: string; protocol: string }, siteUrl?: string): string =>
+  subdomainOrigin(SKILLS_PREFIX, current, siteUrl)
+
+/** Origin of the docs site ("https://doc.example.com"), from any host of the site. */
+export const docsOrigin = (current: { host: string; protocol: string }, siteUrl?: string): string =>
+  subdomainOrigin(DOCS_PREFIX, current, siteUrl)
 
 /** Host serving `locale`, given any host of the site. */
 export const hostForLocale = (host: string, locale: Locale): string => (PREFIX[locale] ?? '') + baseHost(host)

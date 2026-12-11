@@ -1,0 +1,145 @@
+{
+  "$comment": "Panha Docs, bundled. Topics in sidebar order, grouped by section; each topic's pages in reading order (the first is its overview). Pages live in <topic>/<page>.md. Shown on doc.<domain> until the database has published docs (/admin -> Docs can import these).",
+  "topics": [
+    {
+      "slug": "introduction",
+      "title": "Introduction",
+      "section": "Getting Started",
+      "icon": "home",
+      "description": "What Panha Docs covers, how it is organized and the conventions every page follows.",
+      "tags": ["Docs", "Guide"],
+      "related": ["setup", "best-practices"],
+      "pages": ["welcome", "conventions"]
+    },
+    {
+      "slug": "setup",
+      "title": "Setup & Tools",
+      "section": "Getting Started",
+      "icon": "download",
+      "description": "Set up a development machine: editor, terminal, Git and the SDKs used across these docs.",
+      "tags": ["Tools", "Windows", "macOS"],
+      "related": ["git", "flutter", "nuxt"],
+      "pages": ["overview", "vs-code"]
+    },
+    {
+      "slug": "project-structure",
+      "title": "Project Structure",
+      "section": "Getting Started",
+      "icon": "stacks",
+      "description": "How projects are laid out: feature-first folders, clear layers and where config lives.",
+      "tags": ["Architecture", "Folders"],
+      "related": ["flutter", "nuxt", "laravel"],
+      "pages": ["overview", "flutter-app", "nuxt-app"]
+    },
+    {
+      "slug": "best-practices",
+      "title": "Best Practices",
+      "section": "Getting Started",
+      "icon": "star",
+      "description": "Habits that keep projects healthy: readable code, reviews, security and performance.",
+      "tags": ["Quality", "Security"],
+      "related": ["git", "project-structure"],
+      "pages": ["overview", "security"]
+    },
+    {
+      "slug": "flutter",
+      "title": "Flutter",
+      "section": "Frameworks",
+      "icon": "devicon:flutter",
+      "description": "Build beautiful, cross-platform applications from a single codebase.",
+      "tags": ["Framework", "Mobile", "Web", "Desktop"],
+      "related": ["dart", "supabase", "sql"],
+      "pages": ["introduction", "installation", "widgets", "state-management", "navigation", "architecture"]
+    },
+    {
+      "slug": "laravel",
+      "title": "Laravel",
+      "section": "Frameworks",
+      "icon": "devicon:laravel",
+      "description": "The PHP framework for web apps and APIs: routing, Eloquent, queues and auth.",
+      "tags": ["Framework", "PHP", "API"],
+      "related": ["sql", "postgresql", "docker"],
+      "pages": ["introduction", "installation", "eloquent", "api"]
+    },
+    {
+      "slug": "nuxt",
+      "title": "Nuxt",
+      "section": "Frameworks",
+      "icon": "logos:nuxt-icon",
+      "description": "The Vue framework for fast websites and full-stack apps, with server routes built in.",
+      "tags": ["Framework", "Vue", "Web"],
+      "related": ["supabase", "docker", "git"],
+      "pages": ["introduction", "installation", "data-fetching", "server-routes"]
+    },
+    {
+      "slug": "dart",
+      "title": "Dart",
+      "section": "Languages",
+      "icon": "logos:dart",
+      "description": "The language for Flutter: sound null safety, async code and modern patterns.",
+      "tags": ["Language", "Flutter"],
+      "related": ["flutter", "cpp"],
+      "pages": ["introduction", "basics", "null-safety", "async"]
+    },
+    {
+      "slug": "cpp",
+      "title": "C++",
+      "section": "Languages",
+      "icon": "logos:c-plusplus",
+      "description": "Fundamentals and examples: toolchains, modern C++ and the standard library.",
+      "tags": ["Language", "Systems"],
+      "related": ["dart", "docker"],
+      "pages": ["introduction", "toolchain", "modern-cpp"]
+    },
+    {
+      "slug": "sql",
+      "title": "SQL",
+      "section": "Database",
+      "icon": "database",
+      "description": "Work with databases: querying, joins and designing tables that stay correct.",
+      "tags": ["Database", "Query"],
+      "related": ["postgresql", "supabase", "laravel"],
+      "pages": ["introduction", "querying", "schema-design"]
+    },
+    {
+      "slug": "postgresql",
+      "title": "PostgreSQL",
+      "section": "Database",
+      "icon": "logos:postgresql",
+      "description": "The open-source database behind Supabase: setup, indexes and JSONB.",
+      "tags": ["Database", "Postgres"],
+      "related": ["sql", "supabase", "docker"],
+      "pages": ["introduction", "installation", "indexes"]
+    },
+    {
+      "slug": "supabase",
+      "title": "Supabase",
+      "section": "Database",
+      "icon": "logos:supabase-icon",
+      "description": "Postgres with auth, storage and realtime: use it safely from Flutter and Nuxt.",
+      "tags": ["Database", "Auth", "Backend"],
+      "related": ["postgresql", "flutter", "nuxt"],
+      "pages": ["introduction", "auth", "row-level-security"]
+    },
+    {
+      "slug": "git",
+      "title": "Git & GitHub",
+      "section": "DevOps & Tools",
+      "icon": "mdi:github",
+      "description": "Version control every day: commits, branches, pull requests and GitHub Actions.",
+      "tags": ["Git", "CI"],
+      "related": ["docker", "best-practices"],
+      "pages": ["introduction", "workflow", "github-actions"]
+    },
+    {
+      "slug": "docker",
+      "title": "Docker",
+      "section": "DevOps & Tools",
+      "icon": "logos:docker-icon",
+      "description": "Package and run apps in containers: Dockerfiles, images and Compose.",
+      "tags": ["Containers", "DevOps"],
+      "related": ["postgresql", "laravel", "git"],
+      "pages": ["introduction", "dockerfile", "compose"]
+    }
+  ]
+}
