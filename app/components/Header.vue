@@ -15,7 +15,61 @@
       <!-- Desktop links. The bar is capped at max-w-page (72rem) at every desktop width, so the
            spacing stays the same on wider screens: there is no extra room to spend on it. -->
       <ul class="hidden items-center gap-0.5 xl:flex">
-        <li v-for="link in navLinks" :key="link.href">
+        <li v-for="link in leadLinks" :key="link.href">
+          <a
+            :href="link.url"
+            class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors"
+            :class="isCurrent(link) ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
+            :aria-current="isCurrent(link) ? 'true' : undefined"
+            @click="(e) => scrollToSection(e, link.href)"
+          >
+            {{ link.name }}
+          </a>
+        </li>
+        <!-- Work: Research, Projects, Skills, Writing -->
+        <li ref="workEl" class="relative" @focusout="(e) => onMenuFocusOut('work', e)">
+          <button
+            ref="workButton"
+            type="button"
+            class="flex items-center gap-0.5 whitespace-nowrap rounded-md py-2 pl-2 pr-1 text-sm font-medium transition-colors"
+            :class="workCurrent || openMenu === 'work' ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
+            :aria-expanded="openMenu === 'work'"
+            aria-controls="work-menu"
+            @click="toggleMenu('work')"
+          >
+            {{ t('nav.work') }}
+            <span class="material-symbols-outlined text-[18px] transition-transform duration-200" :class="{ 'rotate-180': openMenu === 'work' }" aria-hidden="true">expand_more</span>
+          </button>
+          <Transition name="pop">
+            <div
+              v-show="openMenu === 'work'"
+              id="work-menu"
+              class="absolute left-0 top-full mt-2 w-[17.5rem] origin-top-left rounded-2xl border border-line bg-background p-1.5 shadow-xl shadow-black/10 dark:shadow-black/40"
+            >
+              <a
+                v-for="link in workLinks"
+                :key="link.href"
+                :href="link.url"
+                class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface focus-visible:bg-surface"
+                :aria-current="isCurrent(link) ? 'true' : undefined"
+                @click="(e) => onWorkClick(e, link)"
+              >
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                  :class="isCurrent(link) ? 'bg-primary text-white dark:text-zinc-950' : 'bg-primary/10 text-primary'"
+                >
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ link.icon }}</span>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-sm font-semibold text-on-surface">{{ link.name }}</span>
+                  <span class="block truncate text-xs text-on-surface-variant">{{ link.hint }}</span>
+                </span>
+                <span v-if="isCurrent(link)" class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check</span>
+              </a>
+            </div>
+          </Transition>
+        </li>
+        <li v-for="link in tailLinks" :key="link.href">
           <a
             :href="link.url"
             class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors"
@@ -27,24 +81,24 @@
           </a>
         </li>
         <!-- The other sites, each on its own subdomain (doc.example.com, skill.example.com). -->
-        <li ref="resourcesEl" class="relative ml-1" @focusout="onResourcesFocusOut">
+        <li ref="resourcesEl" class="relative ml-1" @focusout="(e) => onMenuFocusOut('resources', e)">
           <button
             ref="resourcesButton"
             type="button"
             class="flex items-center gap-0.5 whitespace-nowrap rounded-md py-2 pl-2 pr-1 text-sm font-medium transition-colors"
             :class="onDocs
               ? 'bg-primary !pl-3 text-white shadow-sm shadow-primary/30 dark:text-zinc-950'
-              : resourcesOpen ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
-            :aria-expanded="resourcesOpen"
+              : openMenu === 'resources' ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
+            :aria-expanded="openMenu === 'resources'"
             aria-controls="resources-menu"
-            @click="resourcesOpen = !resourcesOpen"
+            @click="toggleMenu('resources')"
           >
             {{ onDocs ? t('nav.docs') : t('nav.resources') }}
-            <span class="material-symbols-outlined text-[18px] transition-transform duration-200" :class="{ 'rotate-180': resourcesOpen }" aria-hidden="true">expand_more</span>
+            <span class="material-symbols-outlined text-[18px] transition-transform duration-200" :class="{ 'rotate-180': openMenu === 'resources' }" aria-hidden="true">expand_more</span>
           </button>
           <Transition name="pop">
             <div
-              v-show="resourcesOpen"
+              v-show="openMenu === 'resources'"
               id="resources-menu"
               class="absolute right-0 top-full mt-2 w-[19rem] origin-top-right rounded-2xl border border-line bg-background p-1.5 shadow-xl shadow-black/10 dark:shadow-black/40"
             >
@@ -196,19 +250,26 @@ interface NavLink {
   href: string
   /** Where the link goes from this site. */
   url: string
+  /** In the "Work" menu: a Material Symbols icon and a line under the name. */
+  icon?: string
+  hint?: string
 }
 
-const section = (name: string, href: string): NavLink => ({ name, href, url: `${base}${href}` })
-const navLinks = computed<NavLink[]>(() => [
+const section = (name: string, href: string, icon?: string, hint?: string): NavLink => ({ name, href, url: `${base}${href}`, icon, hint })
+// The bar: the lead links, the "Work" menu, then the tail links (the mobile menu lists them all).
+const leadLinks = computed<NavLink[]>(() => [
   section(t('nav.about'), '#about'),
   section(t('nav.experience'), '#timeline'),
-  section(t('nav.education'), '#education'),
-  section(t('nav.research'), '#research'),
-  section(t('nav.projects'), '#portfolio'),
-  section(t('nav.skills'), '#skills'),
-  section(t('nav.writing'), '#blog'),
-  section(t('nav.contact'), '#contact')
+  section(t('nav.education'), '#education')
 ])
+const workLinks = computed<NavLink[]>(() => [
+  section(t('nav.research'), '#research', 'science', t('research.title')),
+  section(t('nav.projects'), '#portfolio', 'apps', t('projects.title')),
+  section(t('nav.skills'), '#skills', 'construction', siteContent.value.skills.title),
+  section(t('nav.writing'), '#blog', 'edit_note', t('blog.title'))
+])
+const tailLinks = computed<NavLink[]>(() => [section(t('nav.contact'), '#contact')])
+const navLinks = computed<NavLink[]>(() => [...leadLinks.value, ...workLinks.value, ...tailLinks.value])
 
 /** The "Resources" dropdown: the sites on their own subdomains. */
 interface ResourceLink { key: 'docs' | 'skills'; name: string; hint: string; icon: string; url: string; current: boolean }
@@ -223,30 +284,47 @@ const activeHref = ref('')
 const isDark = ref(false)
 
 const isCurrent = (link: NavLink) => !onDocs.value && activeHref.value === link.href
+/** The section on screen is one of the "Work" menu's. */
+const workCurrent = computed(() => workLinks.value.some(isCurrent))
 
-const resourcesOpen = ref(false)
+/* The bar's dropdowns ("Work" and "Resources"): one open at a time. */
+type MenuKey = 'work' | 'resources'
+const openMenu = ref<MenuKey | null>(null)
+const workEl = ref<HTMLElement | null>(null)
+const workButton = ref<HTMLButtonElement | null>(null)
 const resourcesEl = ref<HTMLElement | null>(null)
 const resourcesButton = ref<HTMLButtonElement | null>(null)
+const menus = { work: { el: workEl, button: workButton }, resources: { el: resourcesEl, button: resourcesButton } }
 
-const closeResources = (focusButton = false) => {
-  if (!resourcesOpen.value) return
-  resourcesOpen.value = false
-  if (focusButton) resourcesButton.value?.focus()
+const toggleMenu = (key: MenuKey) => {
+  openMenu.value = openMenu.value === key ? null : key
 }
-// Close when focus (Tab) or a click goes outside the dropdown.
-const onResourcesFocusOut = (e: FocusEvent) => {
-  if (!resourcesEl.value?.contains(e.relatedTarget as Node | null)) closeResources()
+const closeMenu = (focusButton = false) => {
+  const key = openMenu.value
+  if (!key) return
+  openMenu.value = null
+  if (focusButton) menus[key].button.value?.focus()
+}
+// Close when focus (Tab) or a click goes outside the open dropdown.
+const onMenuFocusOut = (key: MenuKey, e: FocusEvent) => {
+  if (openMenu.value === key && !menus[key].el.value?.contains(e.relatedTarget as Node | null)) closeMenu()
 }
 const onPointerDown = (e: PointerEvent) => {
-  if (resourcesOpen.value && !resourcesEl.value?.contains(e.target as Node)) closeResources()
+  const key = openMenu.value
+  if (key && !menus[key].el.value?.contains(e.target as Node)) closeMenu()
 }
 // Escape closes it wherever the focus is (Safari doesn't focus a button when it's clicked).
 const onKeyDown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && resourcesOpen.value) closeResources(true)
+  if (e.key === 'Escape' && openMenu.value) closeMenu(true)
+}
+
+const onWorkClick = (e: Event, link: NavLink) => {
+  openMenu.value = null
+  scrollToSection(e, link.href)
 }
 
 const onResourceClick = (e: Event, r: ResourceLink) => {
-  resourcesOpen.value = false
+  openMenu.value = null
   isMenuOpen.value = false
   if (r.key === 'docs' && onDocs.value) {
     // Already on the docs site: go to its home page without reloading.
