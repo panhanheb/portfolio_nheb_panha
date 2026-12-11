@@ -1,0 +1,96 @@
+/*
+ * The docs site's chrome (layouts/docs.vue, pages/docs/**, components/docs/**), in the
+ * technical-manual style: square corners, hairline borders, mono uppercase labels, corner
+ * brackets on panels, rulers down the edges, and the accent only on what is current.
+ */
+
+/* Pages move between documents; a smooth scroll to the top would be slow there. */
+html[data-site='docs'] {
+  scroll-behavior: auto;
+  scroll-padding-top: 5.5rem;
+}
+html[data-site='docs'] body {
+  background: rgb(var(--bg-rgb));
+}
+
+/* "// contents", "01.2", "4 min read" */
+.docs-label {
+  @apply font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-on-surface-variant;
+}
+.docs-kbd {
+  @apply border border-line bg-surface px-1.5 py-px font-mono text-[10px] font-medium normal-case tracking-normal text-on-surface-variant;
+}
+
+/* Corner brackets on a panel (uses ::before, so the element can't use it for anything else). */
+.bracketed {
+  position: relative;
+}
+.bracketed::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  pointer-events: none;
+  --c: rgb(var(--text-rgb) / 0.55);
+  --l: 9px;
+  --w: 1.5px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w),
+    linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l),
+    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w),
+    linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l);
+  background-repeat: no-repeat;
+}
+/* Brackets that only show on hover or focus (cards and pager cells). */
+.bracketed-hover::before {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.bracketed-hover:hover::before,
+.bracketed-hover:focus-visible::before {
+  opacity: 1;
+}
+
+/* components/docs/Ruler.vue: a tick every 24px, a longer one with a label every 96px. */
+.docs-ruler {
+  width: 2rem;
+  --tick: rgb(var(--muted-rgb) / 0.3);
+  background-image:
+    linear-gradient(to bottom, var(--tick) 0 1px, transparent 1px),
+    linear-gradient(to bottom, var(--tick) 0 1px, transparent 1px);
+  background-size: 6px 24px, 12px 96px;
+  background-repeat: repeat-y;
+  background-position: left top, left top;
+}
+.docs-ruler.is-right {
+  background-position: right top, right top;
+}
+.docs-ruler-label {
+  @apply absolute left-[15px] -translate-y-1/2 font-mono text-[9px] leading-none tracking-normal;
+  color: rgb(var(--muted-rgb) / 0.45);
+}
+.docs-ruler.is-right .docs-ruler-label {
+  left: auto;
+  right: 15px;
+}
+
+/* Page content fading in. */
+.docs-in {
+  animation: docsIn 0.4s ease both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes docsIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .docs-in {
+    animation: none;
+  }
+}

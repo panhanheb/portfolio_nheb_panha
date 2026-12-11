@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildBundledDocs, checkDocTopic, docInternalLinks, parseDocFile } from '#shared/docs'
+import { buildBundledDocs, checkDocTopic, docInternalLinks, docReadingMinutes, parseDocFile } from '#shared/docs'
 import { proseLines, renderMarkdown } from '#shared/markdown'
 import { highlight } from '#shared/highlight'
 
@@ -125,6 +125,25 @@ describe('docs: rendering', () => {
     expect(cards).toContain('<div class="doc-card" data-tone="2">')
     expect(render(':::warning Keep <secrets> out\nText.\n:::')).toContain('Keep &lt;secrets&gt; out')
     expect(render(':::tip\nA :::\n:::\nAfter')).toMatch(/<\/div>\n<p>After<\/p>$/)
+  })
+
+  it('gives shell commands a prompt, but not comments, continuations or output', () => {
+    const html = render('```bash\n# Create\nflutter create my_app \\\n  --org dev.panha\n\ncd my_app\n```')
+    expect(html).toContain('<span class="code-lang">terminal · bash</span>')
+    expect(html).toContain('<span class="code-line"><span class="tok-comment"># Create</span></span>')
+    expect(html).toContain('<span class="code-line is-cmd">flutter create my_app \\</span>\n<span class="code-line">  --org dev.panha</span>')
+    expect(html).toContain('<span class="code-line is-cmd"><span class="tok-keyword">cd</span> my_app</span>')
+    // Blocks that already have "$ " prompts: only those lines are commands, and the "$ " goes.
+    const shown = render('```console\n$ flutter --version\nFlutter 3.38.0\n```')
+    expect(shown).toContain('<span class="code-line is-cmd">flutter --version</span>')
+    expect(shown).toContain('<span class="code-line">Flutter <span class="tok-number">3.38.0</span></span>')
+    expect(render('```dart\nvoid main() {}\n```')).not.toContain('code-line')
+  })
+
+  it('estimates reading time from the body', () => {
+    expect(docReadingMinutes('word '.repeat(10))).toBe(1)
+    expect(docReadingMinutes('word '.repeat(1100))).toBe(5)
+    expect(docReadingMinutes('--- ``` | |')).toBe(1)
   })
 
   it('keeps nested blocks and code fences inside a block together', () => {

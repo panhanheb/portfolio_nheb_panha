@@ -1,69 +1,73 @@
 <template>
-  <div class="space-y-5">
-    <!-- Welcome -->
-    <section class="docs-panel relative overflow-hidden px-6 py-10 sm:px-10 sm:py-12">
-      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_18rem_at_90%_0%,rgb(var(--accent-rgb)/0.14),transparent_70%)]" aria-hidden="true"></div>
-      <div class="@container relative">
-      <div class="grid items-center gap-8 @[50rem]:grid-cols-[minmax(0,1fr)_auto]">
-        <div class="docs-in">
-          <p class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">menu_book</span>Personal Developer Documentation
-          </p>
-          <h1 class="mt-4 text-4xl font-bold tracking-tight text-on-surface sm:text-5xl">Panha Docs</h1>
-          <p class="mt-4 max-w-2xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
-            Practical guides for the tools I build with every day: from setting up a machine to shipping
-            Flutter apps, Nuxt sites and Laravel APIs on PostgreSQL and Supabase.
-          </p>
-          <button
-            type="button"
-            class="mt-7 flex w-full max-w-lg items-center gap-3 rounded-2xl border border-line bg-background px-4 py-3.5 text-left text-on-surface-variant shadow-sm transition-colors hover:border-primary/40"
-            aria-haspopup="dialog"
-            @click="searchOpen = true"
-          >
-            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
-            <span class="flex-1">Search {{ pageCount || '' }} pages…</span>
-            <kbd class="rounded-md border border-primary/15 bg-primary/10 px-1.5 py-0.5 font-sans text-xs font-semibold text-primary">{{ shortcut }}</kbd>
+  <div class="mx-auto w-full max-w-6xl">
+    <!-- Spec sheet -->
+    <section class="docs-in grid gap-10 border-b border-dashed border-line pb-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:items-end">
+      <div>
+        <p class="docs-label">// manual<template v-if="rev"> · rev {{ rev }}</template></p>
+        <h1 class="mt-4 text-5xl font-semibold tracking-tight text-on-surface sm:text-6xl">Panha Docs</h1>
+        <p class="mt-5 max-w-2xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
+          Practical guides for the tools I build with every day: from setting up a machine to shipping
+          Flutter apps, Nuxt sites and Laravel APIs on PostgreSQL and Supabase.
+        </p>
+
+        <!-- Readouts -->
+        <dl class="bracketed mt-8 grid max-w-2xl grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4">
+          <div v-for="r in readouts" :key="r.label" class="bg-background px-4 py-3">
+            <dt class="docs-label">{{ r.label }}</dt>
+            <dd class="mt-1 font-mono text-xl font-semibold tabular-nums text-on-surface">{{ r.value }}</dd>
+          </div>
+        </dl>
+
+        <p class="mt-7 flex flex-wrap gap-x-6 gap-y-2">
+          <NuxtLink v-if="first" :to="`/${first.slug}/${first.pages[0]!.slug}`" class="docs-label text-on-surface underline decoration-primary decoration-[1.5px] underline-offset-[5px] transition-colors hover:text-primary">start with the {{ first.title.toLowerCase() }} →</NuxtLink>
+          <button type="button" class="docs-label transition-colors hover:text-on-surface" @click="searchOpen = true">
+            <span class="text-primary">$</span> find docs <kbd class="docs-kbd ml-1">{{ shortcut }}</kbd>
           </button>
-          <dl v-if="index" class="mt-7 flex flex-wrap gap-x-8 gap-y-3 text-sm">
-            <div><dt class="text-on-surface-variant">Topics</dt><dd class="text-2xl font-bold text-on-surface">{{ topics.length }}</dd></div>
-            <div><dt class="text-on-surface-variant">Pages</dt><dd class="text-2xl font-bold text-on-surface">{{ pageCount }}</dd></div>
-            <div><dt class="text-on-surface-variant">Sections</dt><dd class="text-2xl font-bold text-on-surface">{{ index.sections.length }}</dd></div>
-          </dl>
-        </div>
-        <DocsHeroArt icon="menu_book" class="hidden @[50rem]:block" />
+        </p>
       </div>
-      </div>
+      <DocsQuickstart />
     </section>
 
     <!-- Loading / error -->
-    <div v-if="!index && !failed" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-      <div v-for="n in 6" :key="n" class="docs-panel h-36 animate-pulse"></div>
+    <div v-if="!index && !failed" class="mt-10 grid border-l border-t border-line sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+      <div v-for="n in 6" :key="n" class="h-40 animate-pulse border-b border-r border-line bg-surface/50"></div>
     </div>
-    <div v-else-if="failed" class="docs-panel px-6 py-12 text-center">
+    <div v-else-if="failed" class="bracketed mt-10 border border-line px-6 py-12 text-center">
       <p class="text-on-surface-variant">The docs couldn't be loaded.</p>
-      <button type="button" class="btn-secondary mt-4" @click="loadIndex(true)">Try again</button>
+      <button type="button" class="btn-secondary mt-4 !rounded-none" @click="loadIndex(true)">Try again</button>
     </div>
 
-    <!-- Sections -->
-    <section v-for="(section, si) in index?.sections ?? []" :key="section.name" class="docs-panel docs-in px-6 py-7 sm:px-8" :style="{ '--d': `${si * 60}ms` }" :aria-labelledby="`section-${si}`">
-      <h2 :id="`section-${si}`" class="flex items-center gap-3 text-xl font-bold text-on-surface">
-        <span class="h-6 w-1 rounded-full bg-primary" aria-hidden="true"></span>{{ section.name }}
+    <!-- 01 ── GETTING STARTED, then its topics -->
+    <section
+      v-for="(section, si) in index?.sections ?? []"
+      :key="section.name"
+      class="docs-in mt-12"
+      :style="{ '--d': `${Math.min(si, 5) * 50}ms` }"
+      :aria-labelledby="`section-${si}`"
+    >
+      <h2 :id="`section-${si}`" class="flex items-center gap-3">
+        <span class="docs-label text-on-surface">{{ pad(si + 1) }}</span>
+        <span class="docs-label text-on-surface">{{ section.name }}</span>
+        <span class="flex-1 border-t border-dashed border-line" aria-hidden="true"></span>
+        <span class="docs-label">{{ section.topics.length }} {{ section.topics.length === 1 ? 'topic' : 'topics' }}</span>
       </h2>
-      <ul class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <li v-for="topic in section.topics" :key="topic.slug">
+      <!-- Per-cell borders, so a short last row leaves blank space, not a filled block -->
+      <ul class="mt-4 grid border-l border-t border-line sm:grid-cols-2 xl:grid-cols-3">
+        <li v-for="topic in section.topics" :key="topic.slug" class="border-b border-r border-line bg-background">
           <NuxtLink
             :to="`/${topic.slug}/${topic.pages[0]!.slug}`"
-            class="group flex h-full flex-col rounded-2xl border border-line bg-background p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10"
+            class="bracketed bracketed-hover group flex h-full flex-col p-5 transition-colors hover:bg-surface"
           >
-            <span class="flex items-start justify-between">
-              <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface ring-1 ring-line">
-                <DocsIcon :name="topic.icon" size-class="text-[28px] text-primary" />
-              </span>
-              <span class="material-symbols-outlined text-[20px] text-on-surface-variant transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true">arrow_forward</span>
+            <span class="flex items-center justify-between">
+              <span class="docs-label">{{ topicNumber(topic.slug) }}</span>
+              <span class="docs-label tabular-nums">{{ topic.pages.length }} pp · {{ minutesOf(topic) }} min</span>
             </span>
-            <span class="mt-4 text-lg font-semibold text-on-surface">{{ topic.title }}</span>
-            <span class="mt-1 flex-1 text-sm leading-relaxed text-on-surface-variant">{{ topic.description }}</span>
-            <span class="mt-4 text-xs font-medium text-on-surface-variant">{{ topic.pages.length }} {{ topic.pages.length === 1 ? 'page' : 'pages' }}</span>
+            <span class="mt-5 flex items-center gap-3">
+              <DocsIcon :name="topic.icon" size-class="text-[26px] text-on-surface" />
+              <span class="text-lg font-semibold text-on-surface">{{ topic.title }}</span>
+            </span>
+            <span class="mt-2 flex-1 text-sm leading-relaxed text-on-surface-variant">{{ topic.description }}</span>
+            <span class="docs-label mt-5 transition-colors group-hover:text-primary">open <span class="inline-block transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span></span>
           </NuxtLink>
         </li>
       </ul>
@@ -72,18 +76,35 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import type { DocTopicSummary } from '#shared/docs'
 import { DOCS_SEO } from '#shared/docs'
-import { useDocs } from '~/composables/useDocs'
+import { pad, useDocs } from '~/composables/useDocs'
 
 definePageMeta({ layout: 'docs' })
 
-const { index, failed, loadIndex, topics, pageCount, searchOpen } = useDocs()
+const { index, failed, loadIndex, topics, pageCount, searchOpen, topicNumber } = useDocs()
 useHead({ title: DOCS_SEO.title, meta: [{ name: 'description', content: DOCS_SEO.description }] })
+
+const minutesOf = (t: DocTopicSummary) => t.pages.reduce((n, p) => n + (p.minutes || 0), 0)
+const first = computed(() => topics.value[0] ?? null)
+
+/** The newest page edit (docs from /admin have dates; files don't). */
+const rev = computed(() => {
+  const dates = topics.value.flatMap(t => t.pages.map(p => p.updatedAt)).filter((d): d is string => !!d).sort()
+  return dates.length ? dates[dates.length - 1]!.slice(0, 10) : ''
+})
+
+const readouts = computed(() => [
+  { label: 'sections', value: index.value ? pad(index.value.sections.length) : '--' },
+  { label: 'topics', value: index.value ? pad(topics.value.length) : '--' },
+  { label: 'pages', value: index.value ? pad(pageCount.value) : '--' },
+  { label: 'read', value: index.value ? `${topics.value.reduce((n, t) => n + minutesOf(t), 0)}m` : '--' },
+])
 
 const shortcut = ref('Ctrl K')
 onMounted(() => {
   loadIndex()
-  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) shortcut.value = '⌘ K'
+  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) shortcut.value = '⌘K'
 })
 </script>

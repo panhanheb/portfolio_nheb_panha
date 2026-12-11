@@ -15,7 +15,7 @@ import { highlight, isShellLanguage, languageLabel } from './highlight'
  *
  * Docs mode (the docs site, doc.<domain>) adds, on top of that:
  *   - links between docs pages: [Installation](/flutter/installation)
- *   - highlighted code; shell blocks (bash, powershell...) get a "Terminal" frame
+ *   - highlighted code; shell blocks (bash, powershell...) are terminals with a prompt per command
  *   - blocks between ":::name" and ":::" lines:
  *       :::steps            an ordered list shown as numbered steps (a code block inside sits beside it)
  *       :::cards            "- :icon: [Title](/topic/page) Description" items shown as cards
@@ -133,15 +133,43 @@ const codeBlock = (lang: string, code: string, doc: boolean) => {
       `<pre><code>${escapeHtml(code)}</code></pre></div>`
     )
   }
-  // Docs: the Copy button is handled by pages/docs/[topic]/[page].vue.
+  // Docs: the copy cell is handled by pages/docs/[topic]/[page].vue.
   const shell = isShellLanguage(lang)
+  const label = shell ? `terminal · ${lang.toLowerCase()}` : languageLabel(lang).toLowerCase()
   return (
     `<div class="code-block${shell ? ' is-terminal' : ''}"${lang ? ` data-lang="${escapeHtml(lang.toLowerCase())}"` : ''}>` +
-    `<div class="code-head">${shell ? '<span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}` +
-    `<span class="code-lang">${escapeHtml(shell ? 'Terminal' : languageLabel(lang))}</span>` +
-    `<button type="button" class="code-copy" aria-label="Copy code" title="Copy"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span></button></div>` +
-    `<pre><code>${highlight(code, lang)}</code></pre></div>`
+    `<div class="code-head"><span class="code-lang">${escapeHtml(label)}</span>` +
+    `<button type="button" class="code-copy" aria-label="Copy code">copy</button></div>` +
+    `<pre><code>${shell ? shellLines(code, lang) : highlight(code, lang)}</code></pre></div>`
   )
+}
+
+/**
+ * Shell code, one span per line; command lines get a prompt ("$", or ">" for PowerShell and cmd)
+ * drawn by CSS, so copying never includes it. Comments, blank lines and continuations of a
+ * command don't. When some lines already start with "$ ", only those are commands (the rest is
+ * output) and their "$ " is dropped, so a copied block runs as is.
+ */
+const shellLines = (code: string, lang: string) => {
+  const lines = code.split('\n')
+  const prompted = lines.some(l => /^\$ /.test(l))
+  const comment = /^\s*(#|::|rem\s)/i
+  let continued = false
+  return lines
+    .map((raw) => {
+      let line = raw
+      let command: boolean
+      if (prompted) {
+        command = /^\$ /.test(line)
+        if (command) line = line.slice(2)
+      } else {
+        command = !continued && line.trim() !== '' && !comment.test(line)
+      }
+      continued = /[\\`^]\s*$/.test(line) && !comment.test(line)
+      const html = highlight(line, lang)
+      return command ? `<span class="code-line is-cmd">${html}</span>` : `<span class="code-line">${html}</span>`
+    })
+    .join('\n')
 }
 
 /** :::cards: one card per "- :icon: [Title](link) Description" item. */

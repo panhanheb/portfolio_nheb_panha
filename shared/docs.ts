@@ -44,6 +44,13 @@ export const DOCS_SEO = {
   suffix: 'Panha Docs',
 }
 
+/** Where the bundled pages live on GitHub (the docs pages' "edit" link while they come from content/docs). */
+export const DOCS_SOURCE_URL = 'https://github.com/panhanheb/portfolio_nheb_panha/blob/main/content/docs'
+
+/** Reading time of a page body in minutes (about 220 words a minute; code counts as words). */
+export const docReadingMinutes = (body: string) =>
+  Math.max(1, Math.round(body.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length / 220))
+
 /** Iconify names have a colon ("logos:flutter"); anything else is a Material Symbols name ("home"). */
 export const isIconifyIcon = (icon: string) => icon.includes(':')
 
@@ -54,6 +61,8 @@ export interface DocPageSummary {
   title: string
   summary: string
   updatedAt: string | null
+  /** Reading time in minutes. */
+  minutes: number
 }
 
 export interface DocTopicSummary {
@@ -108,6 +117,8 @@ export interface DocPageDetail {
     html: string
     toc: SkillHeading[]
     updatedAt: string | null
+    /** Reading time in minutes. */
+    minutes: number
     /** The topic's first page: shown with the topic's large header. */
     overview: boolean
   }

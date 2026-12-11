@@ -1,12 +1,12 @@
 <template>
-  <div class="docs-panel px-6 py-16 text-center">
+  <div class="mx-auto max-w-5xl" :class="missing ? 'bracketed border border-line px-6 py-16 text-center' : 'py-16'">
     <template v-if="missing">
-      <span class="material-symbols-outlined text-[44px] text-primary/70" aria-hidden="true">search_off</span>
-      <h1 class="mt-4 text-2xl font-bold tracking-tight text-on-surface">Topic not found</h1>
-      <p class="mt-2 text-on-surface-variant">There is no “{{ route.params.topic }}” in the docs.</p>
-      <NuxtLink to="/" class="btn-primary mt-7">Docs home</NuxtLink>
+      <p class="docs-label">// error 404</p>
+      <h1 class="mt-3 text-3xl font-semibold tracking-tight text-on-surface">Topic not found</h1>
+      <p class="mt-3 text-on-surface-variant">There is no “{{ route.params.topic }}” in the docs.</p>
+      <NuxtLink to="/" class="btn-primary mt-7 !rounded-none">Docs overview</NuxtLink>
     </template>
-    <div v-else class="mx-auto h-4 w-48 animate-pulse rounded bg-surface" aria-busy="true"></div>
+    <div v-else class="mx-auto h-4 w-48 animate-pulse bg-surface" aria-busy="true"></div>
   </div>
 </template>
 

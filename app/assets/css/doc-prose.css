@@ -1,16 +1,28 @@
 /*
  * A rendered docs page (shared/markdown.ts in docs mode): the docs site and the admin editor's
  * preview. Global on purpose: it styles v-html content.
+ *
+ * Technical-manual style: square corners, hairline borders, mono labels, h2s numbered 01, 02...
+ * (pages/docs/[topic]/[page].vue numbers the "On this page" list the same way), and the accent
+ * only where it points at something (links, prompts, the current step).
  */
 .doc-prose {
-  --h2-gap: 2.25rem;
+  counter-reset: h2;
   @apply text-[15.5px] leading-[1.75] text-on-surface-variant;
 }
 .doc-prose > :first-child {
   margin-top: 0;
 }
+/* Running text stays at a readable width; code, tables, steps and cards use the column. */
+.doc-prose > p,
+.doc-prose > ul,
+.doc-prose > ol,
+.doc-prose > h3,
+.doc-prose > h4 {
+  max-width: 52rem;
+}
 
-/* Headings: sections are separated by a rule; h2 carries the accent bar of the design. */
+/* Headings: h2s are numbered and sit on a hairline rule; every heading has a # link on hover. */
 .doc-prose h2,
 .doc-prose h3,
 .doc-prose h4 {
@@ -18,41 +30,31 @@
   scroll-margin-top: 5.5rem;
 }
 .doc-prose h2 {
-  @apply mb-4 border-t border-line pl-4 text-[1.6rem] font-bold leading-tight;
-  margin-top: var(--h2-gap);
-  padding-top: var(--h2-gap);
+  counter-increment: h2;
+  @apply mb-5 mt-12 border-t border-line pt-5 text-[1.5rem] leading-tight;
 }
 .doc-prose h2::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: calc(var(--h2-gap) + 0.12em);
-  width: 4px;
-  height: 1.05em;
-  border-radius: 4px;
-  background: rgb(var(--accent-rgb));
+  content: counter(h2, decimal-leading-zero);
+  @apply mr-3 inline-block font-mono text-[13px] font-medium tracking-normal text-on-surface-variant/70;
 }
 .doc-prose > h2:first-child {
-  @apply border-t-0 pt-0;
-}
-.doc-prose > h2:first-child::before {
-  top: 0.12em;
+  @apply mt-0;
 }
 .doc-prose h3 {
-  @apply mb-3 mt-8 text-lg;
+  @apply mb-3 mt-9 text-lg;
 }
 .doc-prose h4 {
   @apply mb-2 mt-6 text-base;
 }
+/* In the left gutter, on the heading's first line (no top: it keeps its place in the line). */
 .doc-prose .heading-anchor {
-  @apply absolute -left-5 hidden font-normal text-on-surface-variant/0 no-underline transition-colors lg:inline;
+  @apply absolute -left-6 hidden w-5 text-center font-mono text-[0.8em] font-normal text-primary no-underline opacity-0 transition-opacity lg:inline-block;
 }
-.doc-prose h2 .heading-anchor {
-  display: none;
-}
+.doc-prose h2:hover .heading-anchor,
 .doc-prose h3:hover .heading-anchor,
-.doc-prose h4:hover .heading-anchor {
-  @apply text-primary;
+.doc-prose h4:hover .heading-anchor,
+.doc-prose .heading-anchor:focus-visible {
+  @apply opacity-100;
 }
 
 .doc-prose p {
@@ -62,102 +64,136 @@
   @apply font-semibold text-on-surface;
 }
 .doc-prose a {
-  @apply font-medium text-primary underline decoration-primary/30 underline-offset-[3px] transition-colors hover:decoration-primary;
+  @apply font-medium text-on-surface underline decoration-primary decoration-[1.5px] underline-offset-[4px] transition-colors hover:text-primary;
 }
 .doc-prose .repo-path {
   @apply font-medium text-on-surface;
 }
+
+/* Lists: short dashes, and mono 01, 02 counters for ordered lists. */
 .doc-prose ul,
 .doc-prose ol {
-  @apply my-4 space-y-1.5 pl-6;
+  @apply my-4 space-y-1.5 p-0;
+  list-style: none;
 }
-.doc-prose ul {
-  list-style: disc;
+.doc-prose ul > li,
+.doc-prose ol > li {
+  @apply relative pl-7;
+}
+.doc-prose ul > li::before {
+  content: '';
+  @apply absolute left-1.5 top-[0.85em] h-px w-2.5 bg-on-surface-variant/60;
 }
 .doc-prose ol {
-  list-style: decimal;
+  counter-reset: item;
+}
+.doc-prose ol > li {
+  counter-increment: item;
+  @apply pl-9;
+}
+.doc-prose ol > li::before {
+  content: counter(item, decimal-leading-zero);
+  @apply absolute left-0 top-[0.32em] font-mono text-[12px] font-medium leading-[1.75] text-on-surface-variant/80;
 }
 .doc-prose li > ul,
 .doc-prose li > ol {
   @apply my-1.5;
 }
-.doc-prose li::marker {
-  color: rgb(var(--accent-rgb) / 0.7);
-}
 .doc-prose li.task {
-  @apply -ml-6 list-none;
+  @apply pl-0;
+}
+.doc-prose li.task::before {
+  content: none;
 }
 .doc-prose li.task input {
-  @apply mr-1.5 h-4 w-4 translate-y-[2px] rounded border-line accent-primary;
+  @apply mr-2 h-4 w-4 translate-y-[2px] rounded-none border-line accent-primary;
 }
 .doc-prose hr {
-  @apply my-10 border-line;
+  @apply my-10 border-0 border-t border-dashed border-line;
 }
+
+/* Inline code: square hairline chips. */
 .doc-prose :not(pre) > code {
-  @apply rounded-md bg-primary/[0.07] px-1.5 py-0.5 font-mono text-[0.85em] text-on-surface ring-1 ring-primary/10;
+  @apply border border-line bg-surface px-1.5 py-px font-mono text-[0.84em] text-on-surface;
   overflow-wrap: anywhere;
 }
+
+/* Tables: hairline cells, mono uppercase header. */
 .doc-prose .table-wrap {
-  @apply my-6 overflow-x-auto rounded-xl border border-line;
+  @apply my-6 overflow-x-auto border border-line;
 }
 .doc-prose table {
   @apply w-full border-collapse text-left text-sm;
 }
 .doc-prose th {
-  @apply whitespace-nowrap border-b border-line bg-surface px-4 py-2.5 font-semibold text-on-surface;
+  @apply whitespace-nowrap border-b border-r border-line bg-surface px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-on-surface-variant;
 }
 .doc-prose td {
-  @apply border-b border-line px-4 py-2.5 align-top;
+  @apply border-b border-r border-line px-4 py-2.5 align-top;
+}
+.doc-prose th:last-child,
+.doc-prose td:last-child {
+  @apply border-r-0;
 }
 .doc-prose tbody tr:last-child td {
   @apply border-b-0;
 }
 .doc-prose img {
-  @apply my-6 h-auto max-w-full rounded-xl border border-line;
+  @apply my-6 h-auto max-w-full border border-line;
 }
 
-/* Code: dark in both themes; shell blocks get a terminal frame. */
+/* Code: dark in both themes, a label and a copy cell on top. */
 .doc-prose .code-block {
-  @apply my-6 overflow-hidden rounded-2xl bg-[#16141f] shadow-lg shadow-black/10 ring-1 ring-black/5 dark:bg-[#0d0c14] dark:ring-white/10;
+  @apply my-6 border border-zinc-800 bg-[#0e0e11] text-zinc-100 dark:border-zinc-800 dark:bg-[#0a0a0c];
 }
 .doc-prose .code-head {
-  @apply flex items-center gap-3 border-b border-white/[0.07] py-2 pl-4 pr-2 text-xs text-zinc-400;
+  @apply flex items-stretch border-b border-zinc-800 font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-400;
 }
-.doc-prose .code-dots {
-  @apply flex gap-1.5;
-}
-.doc-prose .code-dots i {
-  @apply block h-3 w-3 rounded-full;
-}
-.doc-prose .code-dots i:nth-child(1) { background: #ff5f57; }
-.doc-prose .code-dots i:nth-child(2) { background: #febc2e; }
-.doc-prose .code-dots i:nth-child(3) { background: #28c840; }
 .doc-prose .code-lang {
-  @apply flex-1 font-medium;
+  @apply flex flex-1 items-center gap-2 px-4 py-2;
+}
+.doc-prose .code-lang::before {
+  content: '//';
+  @apply text-zinc-600;
 }
 .doc-prose .code-copy {
-  @apply flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white;
-}
-.doc-prose .code-copy .material-symbols-outlined {
-  font-size: 18px;
+  @apply border-l border-zinc-800 px-4 font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white;
 }
 .doc-prose .code-copy.is-copied {
   @apply text-emerald-400;
 }
 .doc-prose pre {
-  @apply overflow-x-auto px-5 py-4 font-mono text-[13px] leading-[1.7] text-zinc-100;
+  @apply overflow-x-auto px-5 py-4 font-mono text-[13px] leading-[1.7];
   tab-size: 2;
 }
-.doc-prose .tok-comment { color: #4ade80; }
+.doc-prose .code-line {
+  display: inline-block;
+  min-width: 100%;
+}
+.doc-prose .is-terminal .code-line.is-cmd::before {
+  content: '$ ';
+  color: rgb(129 140 248);
+  user-select: none;
+}
+.doc-prose .is-terminal[data-lang='powershell'] .code-line.is-cmd::before,
+.doc-prose .is-terminal[data-lang='ps1'] .code-line.is-cmd::before,
+.doc-prose .is-terminal[data-lang='pwsh'] .code-line.is-cmd::before,
+.doc-prose .is-terminal[data-lang='cmd'] .code-line.is-cmd::before {
+  content: '> ';
+}
+.doc-prose .is-terminal .code-line:not(.is-cmd) {
+  padding-left: 2ch;
+}
+.doc-prose .tok-comment { color: #71717a; }
 .doc-prose .tok-string { color: #fcd34d; }
 .doc-prose .tok-keyword { color: #7dd3fc; }
 .doc-prose .tok-number { color: #fdba74; }
 .doc-prose .tok-type { color: #c4b5fd; }
 .doc-prose .tok-meta { color: #f9a8d4; }
 
-/* :::steps: numbered steps on a line; a code block inside sits beside them on wide screens. */
+/* :::steps: numbered square markers on a dashed line; a code block inside sits beside them. */
 .doc-prose .doc-steps {
-  @apply my-6;
+  @apply my-7;
 }
 .doc-prose .doc-steps:has(> .code-block) {
   display: grid;
@@ -171,7 +207,6 @@
 }
 .doc-prose .doc-steps > ol {
   @apply m-0 space-y-0 p-0;
-  list-style: none;
   counter-reset: step;
 }
 .doc-prose .doc-steps > ol > li {
@@ -182,16 +217,15 @@
   @apply pb-0;
 }
 .doc-prose .doc-steps > ol > li::before {
-  content: counter(step);
-  @apply absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white;
-  box-shadow: 0 0 0 5px rgb(var(--accent-rgb) / 0.14);
+  content: counter(step, decimal-leading-zero);
+  @apply absolute left-0 top-0 flex h-9 w-9 items-center justify-center border border-line bg-background font-mono text-[12px] font-semibold leading-none text-on-surface;
 }
-.dark .doc-prose .doc-steps > ol > li::before {
-  color: rgb(var(--bg-rgb));
+.doc-prose .doc-steps > ol > li:first-child::before {
+  @apply border-primary text-primary;
 }
 .doc-prose .doc-steps > ol > li:not(:last-child)::after {
   content: '';
-  @apply absolute bottom-1 left-[17px] top-11 w-0.5 rounded-full bg-primary/25;
+  @apply absolute bottom-1 left-[17.5px] top-11 border-l border-dashed border-line;
 }
 .doc-prose .doc-steps > ol > li > strong:first-child {
   @apply mb-0.5 block pt-1.5 text-base text-on-surface;
@@ -200,42 +234,54 @@
   margin: 0;
 }
 
-/* :::cards */
+/* :::cards: one hairline grid (per-cell borders, so a short last row stays blank); corner brackets on hover. */
 .doc-prose .doc-cards {
-  @apply my-6 grid gap-4 sm:grid-cols-2;
+  @apply my-7 grid border-l border-t border-line sm:grid-cols-2;
 }
 @media (min-width: 1280px) {
   .doc-prose .doc-cards {
-    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   }
 }
 .doc-prose .doc-card {
-  --tone: 59 130 246;
-  @apply relative flex flex-col rounded-2xl border p-5 no-underline transition-[transform,box-shadow,border-color] duration-200;
-  border-color: rgb(var(--tone) / 0.18);
-  background: linear-gradient(160deg, rgb(var(--tone) / 0.1), rgb(var(--tone) / 0.03) 70%);
+  @apply relative flex flex-col border-b border-r border-line bg-background p-5 no-underline transition-colors;
 }
-.doc-prose .doc-card[data-tone='1'] { --tone: 124 58 237; }
-.doc-prose .doc-card[data-tone='2'] { --tone: 22 163 74; }
-.doc-prose .doc-card[data-tone='3'] { --tone: 234 88 12; }
+.doc-prose a.doc-card {
+  @apply text-on-surface-variant;
+}
 .doc-prose a.doc-card:hover {
-  @apply -translate-y-0.5 shadow-lg;
-  border-color: rgb(var(--tone) / 0.4);
-  box-shadow: 0 12px 28px -12px rgb(var(--tone) / 0.35);
+  @apply bg-surface;
+}
+.doc-prose a.doc-card:hover::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  --c: rgb(var(--text-rgb) / 0.7);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 10px 1.5px,
+    linear-gradient(var(--c), var(--c)) top left / 1.5px 10px,
+    linear-gradient(var(--c), var(--c)) top right / 10px 1.5px,
+    linear-gradient(var(--c), var(--c)) top right / 1.5px 10px,
+    linear-gradient(var(--c), var(--c)) bottom left / 10px 1.5px,
+    linear-gradient(var(--c), var(--c)) bottom left / 1.5px 10px,
+    linear-gradient(var(--c), var(--c)) bottom right / 10px 1.5px,
+    linear-gradient(var(--c), var(--c)) bottom right / 1.5px 10px;
+  background-repeat: no-repeat;
 }
 .doc-prose .doc-card-head {
   @apply mb-4 flex items-start justify-between;
 }
 .doc-prose .doc-card-icon {
-  font-size: 34px;
-  color: rgb(var(--tone));
+  font-size: 26px;
+  @apply text-on-surface;
 }
 .doc-prose .doc-card-arrow {
   font-size: 18px;
   @apply text-on-surface-variant transition-transform;
 }
 .doc-prose a.doc-card:hover .doc-card-arrow {
-  @apply translate-x-0.5 text-on-surface;
+  @apply translate-x-0.5 text-primary;
 }
 .doc-prose .doc-card-title {
   @apply font-semibold text-on-surface;
@@ -244,12 +290,11 @@
   @apply mt-1 text-sm leading-relaxed text-on-surface-variant;
 }
 
-/* :::tip and friends */
+/* :::note and friends: a callout with a colored left edge and a mono label. */
 .doc-prose .doc-callout {
-  --tone: 59 130 246;
-  @apply my-6 rounded-xl border-l-4 px-5 py-4 text-[15px];
-  border-color: rgb(var(--tone));
-  background: rgb(var(--tone) / 0.07);
+  --tone: var(--accent-rgb);
+  @apply my-6 border border-l-2 border-line bg-surface px-5 py-4 text-[15px];
+  border-left-color: rgb(var(--tone));
 }
 .doc-prose .doc-callout[data-kind='tip'] { --tone: 22 163 74; }
 .doc-prose .doc-callout[data-kind='warning'] { --tone: 217 119 6; }
@@ -261,9 +306,9 @@
   @apply my-2;
 }
 .doc-prose .doc-callout-title {
-  @apply !mt-0 flex items-center gap-2 font-semibold text-on-surface;
+  @apply !mt-0 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em];
+  color: rgb(var(--tone));
 }
 .doc-prose .doc-callout-title .material-symbols-outlined {
-  font-size: 20px;
-  color: rgb(var(--tone));
+  font-size: 16px;
 }

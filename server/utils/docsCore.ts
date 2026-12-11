@@ -9,6 +9,7 @@ import type {
   DocsIndex,
   DocsSource,
 } from '#shared/docs'
+import { docReadingMinutes } from '#shared/docs'
 import { renderMarkdown, stripInline } from '#shared/markdown'
 
 /*
@@ -91,7 +92,7 @@ const topicSummary = (t: DocsTopicData): DocTopicSummary => ({
   tags: t.tags,
   related: t.related,
   coverImage: t.coverImage,
-  pages: t.pages.map(p => ({ slug: p.slug, title: p.title, summary: p.summary, updatedAt: p.updatedAt })),
+  pages: t.pages.map(p => ({ slug: p.slug, title: p.title, summary: p.summary, updatedAt: p.updatedAt, minutes: docReadingMinutes(p.body) })),
 })
 
 /** Sections in the order their first topic appears. */
@@ -144,6 +145,7 @@ export const docPageDetail = (data: DocsData, topicSlug: string, pageSlug: strin
       html,
       toc,
       updatedAt: page.updatedAt,
+      minutes: docReadingMinutes(page.body),
       overview: topic.pages[0] === page,
     },
     prev: prev ? link(prev.t, prev.p) : null,

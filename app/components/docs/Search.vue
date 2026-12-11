@@ -7,17 +7,17 @@
           role="dialog"
           aria-modal="true"
           aria-label="Search documentation"
-          class="relative z-10 flex max-h-[76vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-background shadow-2xl"
+          class="bracketed relative z-10 flex max-h-[76vh] w-full max-w-2xl flex-col border border-line bg-background shadow-2xl"
           @keydown="onKey"
         >
           <div class="flex items-center gap-3 border-b border-line px-4">
-            <span class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">search</span>
+            <span class="font-mono text-[15px] text-primary" aria-hidden="true">$ find</span>
             <input
               ref="input"
               v-model="query"
               type="search"
-              class="h-14 min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-0"
-              placeholder="Search documentation…"
+              class="h-14 min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[15px] text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-0"
+              placeholder="docs…"
               autocomplete="off"
               spellcheck="false"
               role="combobox"
@@ -26,14 +26,14 @@
               :aria-activedescendant="items.length ? `docs-result-${active}` : undefined"
               maxlength="100"
             />
-            <kbd class="hidden rounded-md border border-line px-1.5 py-0.5 text-[11px] text-on-surface-variant sm:block">Esc</kbd>
-            <button type="button" class="flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface sm:hidden" aria-label="Close" @click="close">
+            <kbd class="docs-kbd hidden sm:block">esc</kbd>
+            <button type="button" class="flex h-9 w-9 items-center justify-center text-on-surface-variant hover:bg-surface sm:hidden" aria-label="Close" @click="close">
               <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
             </button>
           </div>
 
           <div class="min-h-0 flex-1 overflow-y-auto p-2">
-            <p v-if="!query.trim()" class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Topics</p>
+            <p v-if="!query.trim()" class="docs-label px-3 pb-1.5 pt-2">// topics</p>
             <p v-else-if="!items.length && !searching" class="px-3 py-10 text-center text-sm text-on-surface-variant">
               No pages match “{{ query.trim() }}”.
             </p>
@@ -43,39 +43,39 @@
               <li v-for="(item, i) in items" :id="`docs-result-${i}`" :key="item.key" role="option" :aria-selected="i === active">
                 <NuxtLink
                   :to="item.to"
-                  class="flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors"
-                  :class="i === active ? 'bg-primary/10' : 'hover:bg-surface'"
+                  class="relative flex items-start gap-3 px-3 py-2.5 transition-colors"
+                  :class="i === active ? 'bg-surface before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary' : 'hover:bg-surface/70'"
                   @mousemove="active = i"
                   @click="close"
                 >
-                  <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-background">
+                  <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-line bg-background">
                     <DocsIcon :name="item.icon" size-class="text-[18px]" />
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="flex items-baseline gap-2">
                       <span class="truncate font-medium text-on-surface">{{ item.title }}</span>
-                      <span class="shrink-0 text-xs text-on-surface-variant">{{ item.topicTitle }}</span>
+                      <span class="docs-label shrink-0 !text-[10px]">{{ item.topicTitle }}</span>
                     </span>
                     <span v-if="item.snippet" class="mt-0.5 line-clamp-2 block text-sm text-on-surface-variant">
                       <template v-for="(part, k) in highlightParts(item.snippet)" :key="k">
-                        <mark v-if="part.hit" class="rounded bg-primary/15 px-0.5 text-on-surface">{{ part.text }}</mark>
+                        <mark v-if="part.hit" class="bg-primary/15 px-0.5 text-on-surface">{{ part.text }}</mark>
                         <template v-else>{{ part.text }}</template>
                       </template>
                     </span>
                   </span>
-                  <span v-if="i === active" class="material-symbols-outlined mt-1.5 text-[18px] text-primary" aria-hidden="true">keyboard_return</span>
+                  <span v-if="i === active" class="docs-label mt-1 !text-primary" aria-hidden="true">↵</span>
                 </NuxtLink>
               </li>
             </ul>
             <div v-if="searching && !items.length" class="space-y-2 p-2" aria-busy="true">
-              <div v-for="n in 3" :key="n" class="h-12 animate-pulse rounded-xl bg-surface"></div>
+              <div v-for="n in 3" :key="n" class="h-12 animate-pulse bg-surface"></div>
             </div>
           </div>
 
-          <div class="hidden items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-on-surface-variant sm:flex">
-            <span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> to move</span>
-            <span><kbd class="kbd">Enter</kbd> to open</span>
-            <span class="ml-auto">{{ pageCount }} pages in {{ topics.length }} topics</span>
+          <div class="docs-label hidden items-center gap-4 border-t border-line px-4 py-2.5 sm:flex">
+            <span><kbd class="docs-kbd">↑</kbd> <kbd class="docs-kbd">↓</kbd> move</span>
+            <span><kbd class="docs-kbd">enter</kbd> open</span>
+            <span class="ml-auto tabular-nums">{{ pageCount }} pages · {{ topics.length }} topics</span>
           </div>
         </div>
       </div>
@@ -212,9 +212,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.kbd {
-  @apply rounded border border-line px-1 py-px font-sans text-[10px];
-}
 .docs-search-enter-active,
 .docs-search-leave-active {
   transition: opacity 0.15s ease;

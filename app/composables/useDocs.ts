@@ -38,6 +38,14 @@ export const useDocs = () => {
   const findTopic = (slug: string) => topics.value.find(t => t.slug === slug) ?? null
   const pageCount = computed(() => topics.value.reduce((n, t) => n + t.pages.length, 0))
 
+  /** Manual numbering: sections 01, 02...; topics 02.1, 02.2... in sidebar order. */
+  const numbers = computed(() => {
+    const map = new Map<string, string>()
+    index.value?.sections.forEach((s, si) => s.topics.forEach((t, ti) => map.set(t.slug, `${pad(si + 1)}.${ti + 1}`)))
+    return map
+  })
+  const topicNumber = (slug: string) => numbers.value.get(slug) ?? ''
+
   /** One page; kept for the visit, so going back and forth is instant. */
   const getPage = (topic: string, page: string): Promise<DocPageDetail> => {
     const key = `${topic}/${page}`
@@ -68,5 +76,8 @@ export const useDocs = () => {
     return `${originForLocale('en', window.location, siteUrl || undefined)}/${hash}`
   }
 
-  return { index, failed, searchOpen, loadIndex, topics, findTopic, pageCount, getPage, search, onDocsSite, docsUrl, portfolioUrl }
+  return { index, failed, searchOpen, loadIndex, topics, findTopic, pageCount, topicNumber, getPage, search, onDocsSite, docsUrl, portfolioUrl }
 }
+
+/** 1 -> "01" (section and page numbers). */
+export const pad = (n: number) => String(n).padStart(2, '0')
