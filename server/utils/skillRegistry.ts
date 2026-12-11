@@ -1,17 +1,28 @@
 import { createClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
-import type { SkillCategory, SkillDetail, SkillSummary } from '#shared/skills'
+import type { SkillCategory, SkillChangelogEntry, SkillDetail, SkillFileInfo, SkillSort, SkillSource, SkillSummary } from '#shared/skills'
 import { renderMarkdown } from '#shared/markdown'
+import { skillFileUrl, skillTreeUrl } from '#shared/registry'
 import { SKILL_SLUG_PATTERN, buildSkillFile, parseSkillFile, skillStats, slugify, splitTitle } from '#shared/skillFormat'
+import { compareVersions } from '#shared/semver'
+import { githubSettings, loadRepoSnapshot, onRepoChange } from './github'
+import { readGitHubSkills, type GitHubRegistry } from './githubRegistry'
 
 /*
- * The public side of the skills registry (registry.md): published skills for skill.<domain>,
- * the API, the sitemap and the page titles.
+ * The public side of the skills registry: published skills for skill.<domain>, the API, the
+ * sitemap and the page titles. Three sources, merged by slug (first one wins):
  *
- * Source: the Supabase `skills` tables (supabase_schema.sql, section 10), read with the public
- * anon key, so row level security only ever returns published skills. When Supabase isn't
- * configured, or those tables don't exist yet, the repo's agent/*.md files are served instead
- * (bundled with the server: nitro.serverAssets in nuxt.config.ts).
+ *   1. github    the public skills repository (server/utils/github.ts). Installable with
+ *                `npx panha-skills add` and `npx skills add`.
+ *   2. database  skills written in /admin (Supabase `skills` tables), read with the anon key,
+ *                so row level security only ever returns published ones.
+ *   3. bundled   the repo's agent/*.md files (nitro.serverAssets), only when the database
+ *                isn't set up or can't be reached.
+ *
+ * On top of that, from Supabase (supabase_schema.sql, section 11):
+ *   - skill_curation       /admin's featured / hidden switches for any slug
+ *   - skill_public_stats() install, weekly install and favorite counts
+ * Every source is optional: the site keeps working with whatever is available.
  */
 
 export interface RegistrySkill {
@@ -24,14 +35,20 @@ export interface RegistrySkill {
   file: string
   /** Lowercased body text, for search. */
   text: string
+  license: string | null
+  files: SkillFileInfo[]
+  changelog: { version: string; date: string | null; body: string }[]
 }
 
 export interface Registry {
-  source: 'database' | 'files'
   /** Every published skill: featured first, then A to Z. */
   skills: RegistrySkill[]
   /** Categories with at least one listed skill, with their counts. */
   categories: SkillCategory[]
+  /** The GitHub repository the installable skills come from, when connected. */
+  github: GitHubRegistry | null
+  /** The Supabase skills tables answered (downloads can be counted, curation applies). */
+  databaseReady: boolean
 }
 
 const GENERAL = { name: 'General', slug: 'general' }
@@ -51,6 +68,9 @@ export const isMissingTable = (error: { code?: string; message?: string } | null
   (['PGRST202', 'PGRST205', '42P01', '42883'].includes(error.code ?? '') ||
     /does not exist|could not find the (table|function)/i.test(error.message ?? ''))
 
+const anonClient = (settings: { url: string; anonKey: string }) =>
+  createClient(settings.url, settings.anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+
 interface EntryFields {
   slug: string
   title: string
@@ -67,6 +87,11 @@ interface EntryFields {
   /** Body as stored (may start with its own "# title"). */
   body: string
   file: string
+  source: SkillSource
+  repoUrl: string | null
+  license: string | null
+  files: SkillFileInfo[]
+  changelog: RegistrySkill['changelog']
 }
 
 const toEntry = (f: EntryFields): RegistrySkill => {
@@ -87,13 +112,29 @@ const toEntry = (f: EntryFields): RegistrySkill => {
       updatedAt: f.updatedAt,
       publishedAt: f.publishedAt,
       ...stats,
+      source: f.source,
+      installable: f.source === 'github',
+      repoUrl: f.repoUrl,
+      installs: null,
+      installsWeek: null,
+      favorites: null,
     },
     listed: f.listed,
     body: rest,
     file: f.file,
     text: rest.toLowerCase(),
+    license: f.license,
+    files: f.files,
+    changelog: f.changelog,
   }
 }
+
+const categoryOf = (name: string | null | undefined) => {
+  const slug = name ? slugify(name) : ''
+  return slug ? { name: name!.trim(), slug } : GENERAL
+}
+
+const onlySkillMd = (file: string): SkillFileInfo[] => [{ path: 'SKILL.md', size: new TextEncoder().encode(file).length, url: null, script: false }]
 
 const byFeaturedThenTitle = (a: RegistrySkill, b: RegistrySkill) =>
   Number(b.summary.featured) - Number(a.summary.featured) || a.summary.title.localeCompare(b.summary.title)
@@ -143,103 +184,198 @@ export const readBundledSkills = async (): Promise<BundledSkill[]> => {
   return skills
 }
 
-const fromFiles = async (): Promise<Registry> => {
-  const skills = (await readBundledSkills())
-    .map(b =>
-      toEntry({
-        ...b,
-        category: b.category ? { name: b.category, slug: slugify(b.category) || GENERAL.slug } : GENERAL,
-        coverImage: null,
-        updatedAt: null,
-        publishedAt: null,
-        listed: true,
-      }),
-    )
-    .sort(byFeaturedThenTitle)
-  const categories = new Map<string, SkillCategory>()
-  for (const s of skills) {
-    const c = categories.get(s.summary.categorySlug) ?? { slug: s.summary.categorySlug, name: s.summary.category, description: '', count: 0 }
-    c.count++
-    categories.set(c.slug, c)
-  }
-  return { source: 'files', skills, categories: [...categories.values()].sort((a, b) => a.name.localeCompare(b.name)) }
-}
+const fromBundled = async (): Promise<RegistrySkill[]> =>
+  (await readBundledSkills()).map(b =>
+    toEntry({
+      ...b,
+      category: categoryOf(b.category),
+      coverImage: null,
+      updatedAt: null,
+      publishedAt: null,
+      listed: true,
+      source: 'bundled',
+      repoUrl: null,
+      license: null,
+      files: onlySkillMd(b.file),
+      changelog: [],
+    }),
+  )
+
+/* ---------------------------------- GitHub ----------------------------------- */
+
+const fromGitHub = (gh: GitHubRegistry): RegistrySkill[] =>
+  gh.skills.map(s =>
+    toEntry({
+      slug: s.slug,
+      title: s.title,
+      description: s.description,
+      version: s.version,
+      author: s.author || DEFAULT_AUTHOR,
+      category: categoryOf(s.category),
+      tags: s.tags,
+      featured: s.featured,
+      coverImage: null,
+      // The index's last-commit date, else the newest changelog date.
+      updatedAt: s.updatedAt ?? (s.changelog[0]?.date ? `${s.changelog[0].date}T00:00:00Z` : null),
+      publishedAt: null,
+      listed: true,
+      body: s.body,
+      file: s.file,
+      source: 'github',
+      repoUrl: skillTreeUrl(gh.repo, gh.branch, s.slug),
+      license: s.license,
+      files: s.files.map(f => ({ path: f.path, size: f.size, script: f.script, url: skillFileUrl(gh.repo, gh.branch, s.slug, f.path) })),
+      changelog: s.changelog,
+    }),
+  )
 
 /* --------------------------------- Supabase ---------------------------------- */
 
-const fromDatabase = async (event: H3Event): Promise<Registry> => {
-  const settings = supabaseSettings(event)
-  if (!settings) return fromFiles()
-  const client = createClient(settings.url, settings.anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+interface DatabaseResult {
+  /** null = the database can't be used (not configured, tables missing, or an error). */
+  skills: RegistrySkill[] | null
+  categories: Map<string, { name: string; description: string; sortOrder: number }>
+  curation: Map<string, { featured: boolean | null; hidden: boolean }>
+  stats: Map<string, { installs: number; installsWeek: number; favorites: number }>
+}
 
-  const [skillsRes, categoriesRes] = await Promise.all([
+const fromDatabase = async (event: H3Event): Promise<DatabaseResult> => {
+  const result: DatabaseResult = { skills: null, categories: new Map(), curation: new Map(), stats: new Map() }
+  const settings = supabaseSettings(event)
+  if (!settings) return result
+  const client = anonClient(settings)
+
+  const [skillsRes, categoriesRes, curationRes, statsRes] = await Promise.all([
     client
       .from('skills')
       .select('title, slug, description, content, version, tags, cover_image, is_public, featured, author, updated_at, published_at, category:skill_categories(name, slug)')
       .eq('status', 'published'),
-    client.from('skill_categories').select('name, slug, description, sort_order').order('sort_order').order('name'),
+    client.from('skill_categories').select('name, slug, description, sort_order'),
+    client.from('skill_curation').select('slug, featured, hidden'),
+    client.rpc('skill_public_stats'),
   ])
-  if (isMissingTable(skillsRes.error) || isMissingTable(categoriesRes.error)) return fromFiles()
+
+  // Curation and stats (section 11) are optional extras.
+  if (!curationRes.error) {
+    for (const c of (curationRes.data ?? []) as any[]) result.curation.set(c.slug, { featured: c.featured ?? null, hidden: !!c.hidden })
+  } else if (!isMissingTable(curationRes.error)) console.error('[skills] skill_curation:', curationRes.error.message)
+  if (!statsRes.error) {
+    for (const s of (statsRes.data ?? []) as any[]) {
+      result.stats.set(s.slug, { installs: Number(s.installs) || 0, installsWeek: Number(s.installs_week) || 0, favorites: Number(s.favorites) || 0 })
+    }
+  } else if (!isMissingTable(statsRes.error)) console.error('[skills] skill_public_stats:', statsRes.error.message)
+
+  if (isMissingTable(skillsRes.error) || isMissingTable(categoriesRes.error)) return result
   const error = skillsRes.error ?? categoriesRes.error
   if (error) {
     console.error('[skills] Supabase:', error.message)
-    throw createError({ statusCode: 503, statusMessage: 'Skills are unavailable', message: 'The skills could not be loaded. Try again in a moment.' })
+    return result
   }
 
-  const skills = (skillsRes.data ?? [])
-    .map((row: any) => {
-      const category = row.category?.slug ? { name: row.category.name, slug: row.category.slug } : GENERAL
-      const tags: string[] = Array.isArray(row.tags) ? row.tags.map(String) : []
-      return toEntry({
-        slug: row.slug,
-        title: row.title,
-        description: row.description ?? '',
-        version: row.version ?? '1.0.0',
-        author: row.author || DEFAULT_AUTHOR,
-        category,
-        tags,
-        featured: !!row.featured,
-        coverImage: row.cover_image || null,
-        updatedAt: row.updated_at ?? null,
-        publishedAt: row.published_at ?? null,
-        listed: row.is_public !== false,
-        body: row.content ?? '',
-        file: buildSkillFile({
-          slug: row.slug,
-          title: row.title,
-          description: row.description ?? '',
-          version: row.version ?? '1.0.0',
-          author: row.author || DEFAULT_AUTHOR,
-          category: category === GENERAL ? undefined : category.name,
-          tags,
-          featured: !!row.featured,
-          body: row.content ?? '',
-        }),
-      })
+  for (const c of (categoriesRes.data ?? []) as any[]) {
+    result.categories.set(c.slug, { name: c.name, description: c.description ?? '', sortOrder: c.sort_order ?? 0 })
+  }
+  result.skills = (skillsRes.data ?? []).map((row: any) => {
+    const category = row.category?.slug ? { name: row.category.name, slug: row.category.slug } : GENERAL
+    const tags: string[] = Array.isArray(row.tags) ? row.tags.map(String) : []
+    const file = buildSkillFile({
+      slug: row.slug,
+      title: row.title,
+      description: row.description ?? '',
+      version: row.version ?? '1.0.0',
+      author: row.author || DEFAULT_AUTHOR,
+      category: category === GENERAL ? undefined : category.name,
+      tags,
+      featured: !!row.featured,
+      body: row.content ?? '',
     })
-    .sort(byFeaturedThenTitle)
+    return toEntry({
+      slug: row.slug,
+      title: row.title,
+      description: row.description ?? '',
+      version: row.version ?? '1.0.0',
+      author: row.author || DEFAULT_AUTHOR,
+      category,
+      tags,
+      featured: !!row.featured,
+      coverImage: row.cover_image || null,
+      updatedAt: row.updated_at ?? null,
+      publishedAt: row.published_at ?? null,
+      listed: row.is_public !== false,
+      body: row.content ?? '',
+      file,
+      source: 'database',
+      repoUrl: null,
+      license: null,
+      files: onlySkillMd(file),
+      changelog: [],
+    })
+  })
+  return result
+}
 
-  const counts = new Map<string, number>()
-  for (const s of skills) if (s.listed) counts.set(s.summary.categorySlug, (counts.get(s.summary.categorySlug) ?? 0) + 1)
-  const categories: SkillCategory[] = (categoriesRes.data ?? [])
-    .map((c: any) => ({ slug: c.slug, name: c.name, description: c.description ?? '', count: counts.get(c.slug) ?? 0 }))
-  if (counts.has(GENERAL.slug) && !categories.some(c => c.slug === GENERAL.slug)) {
-    categories.push({ ...GENERAL, description: '', count: counts.get(GENERAL.slug)! })
+/* ---------------------------------- Merge ------------------------------------ */
+
+const build = async (event: H3Event): Promise<Registry> => {
+  const [snapshot, db] = await Promise.all([
+    loadRepoSnapshot(event).catch((e) => {
+      console.error('[skills] GitHub:', e instanceof Error ? e.message : e)
+      return null
+    }),
+    fromDatabase(event),
+  ])
+  const github = snapshot ? readGitHubSkills(snapshot) : null
+
+  const bySlug = new Map<string, RegistrySkill>()
+  const add = (list: RegistrySkill[]) => {
+    for (const s of list) if (!bySlug.has(s.summary.slug)) bySlug.set(s.summary.slug, s)
   }
-  return { source: 'database', skills, categories: categories.filter(c => c.count > 0) }
+  if (github) add(fromGitHub(github))
+  add(db.skills ?? (await fromBundled()))
+
+  const skills = [...bySlug.values()]
+  for (const s of skills) {
+    const c = db.curation.get(s.summary.slug)
+    if (c?.featured !== null && c?.featured !== undefined) s.summary.featured = c.featured
+    if (c?.hidden) s.listed = false
+    const stats = db.stats.get(s.summary.slug)
+    if (db.stats.size || stats) {
+      s.summary.installs = stats?.installs ?? 0
+      s.summary.installsWeek = stats?.installsWeek ?? 0
+      s.summary.favorites = stats?.favorites ?? 0
+    }
+    // A category the admin created in the database supplies the display name.
+    const known = db.categories.get(s.summary.categorySlug)
+    if (known) s.summary.category = known.name
+  }
+  skills.sort(byFeaturedThenTitle)
+
+  const counts = new Map<string, { name: string; count: number }>()
+  for (const s of skills) {
+    if (!s.listed) continue
+    const c = counts.get(s.summary.categorySlug) ?? { name: s.summary.category, count: 0 }
+    c.count++
+    counts.set(s.summary.categorySlug, c)
+  }
+  const categories: SkillCategory[] = [...counts]
+    .map(([slug, c]) => ({ slug, name: c.name, description: db.categories.get(slug)?.description ?? '', count: c.count }))
+    .sort((a, b) =>
+      (db.categories.get(a.slug)?.sortOrder ?? 1e6) - (db.categories.get(b.slug)?.sortOrder ?? 1e6) || a.name.localeCompare(b.name))
+
+  return { skills, categories, github, databaseReady: db.skills !== null }
 }
 
 /* ---------------------------------- Cache ------------------------------------ */
 
-// Each server instance keeps the registry for a short while; admin changes clear it
-// (other instances catch up within CACHE_MS). Always fresh in development.
+// Each server instance keeps the merged registry for a short while; admin changes and new
+// GitHub snapshots clear it (other instances catch up within CACHE_MS). Always fresh in dev.
 const CACHE_MS = import.meta.dev ? 0 : 30_000
 let cached: { at: number; value: Promise<Registry> } | null = null
-const rendered = new Map<string, SkillDetail>()
+const rendered = new Map<string, Omit<SkillDetail, 'related' | 'installs' | 'installsWeek' | 'favorites' | 'featured' | 'listed' | 'category'>>()
 
 export const loadRegistry = (event: H3Event): Promise<Registry> => {
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.value
-  const value = fromDatabase(event)
+  const value = build(event)
   cached = { at: Date.now(), value }
   value.catch(() => { if (cached?.value === value) cached = null })
   return value
@@ -250,20 +386,56 @@ export const invalidateRegistry = () => {
   rendered.clear()
 }
 
+onRepoChange(invalidateRegistry)
+
 /** A published skill (listed or unlisted) by slug. */
 export const findSkill = async (event: H3Event, slug: string) =>
   (await loadRegistry(event)).skills.find(s => s.summary.slug === slug)
 
-/** The skill page's data: summary plus the rendered body and table of contents. */
-export const skillDetail = (skill: RegistrySkill): SkillDetail => {
-  const key = `${skill.summary.slug}|${skill.summary.updatedAt}|${skill.file.length}`
-  let detail = import.meta.dev ? undefined : rendered.get(key)
-  if (!detail) {
+/** Up to `limit` listed skills that share the most with `skill` (category, then tags). */
+export const relatedSkills = (skills: RegistrySkill[], skill: RegistrySkill, limit = 3): SkillSummary[] => {
+  const tags = new Set(skill.summary.tags.map(t => slugify(t)))
+  return skills
+    .filter(s => s.listed && s.summary.slug !== skill.summary.slug)
+    .map(s => ({
+      s,
+      score: (s.summary.categorySlug === skill.summary.categorySlug ? 3 : 0) + s.summary.tags.filter(t => tags.has(slugify(t))).length,
+    }))
+    .sort((a, b) => b.score - a.score || byFeaturedThenTitle(a.s, b.s))
+    .slice(0, limit)
+    .map(r => r.s.summary)
+}
+
+/** The skill page's data: summary, rendered body, table of contents, files, changelog, related. */
+export const skillDetail = (skill: RegistrySkill, registry?: Registry): SkillDetail => {
+  const s = skill.summary
+  const key = `${s.slug}|${s.source}|${s.version}|${s.updatedAt}|${skill.file.length}`
+  let base = import.meta.dev ? undefined : rendered.get(key)
+  if (!base) {
     const { html, toc } = renderMarkdown(skill.body)
-    detail = { ...skill.summary, html, toc, listed: skill.listed }
-    rendered.set(key, detail)
+    const changelog: SkillChangelogEntry[] = skill.changelog.map(c => ({ version: c.version, date: c.date, html: renderMarkdown(c.body).html }))
+    base = {
+      ...s,
+      html,
+      toc,
+      repo: s.source === 'github' ? registry?.github?.repo ?? githubSettings()?.repo ?? null : null,
+      license: skill.license,
+      files: skill.files,
+      changelog,
+    }
+    rendered.set(key, base)
   }
-  return detail
+  return {
+    ...base,
+    // Fields that curation and stats change between renders.
+    featured: s.featured,
+    category: s.category,
+    installs: s.installs,
+    installsWeek: s.installsWeek,
+    favorites: s.favorites,
+    listed: skill.listed,
+    related: registry ? relatedSkills(registry.skills, skill) : [],
+  }
 }
 
 /* ---------------------------------- Search ----------------------------------- */
@@ -274,19 +446,22 @@ export interface SkillQuery {
   category?: string
   /** Tag slug. */
   tag?: string
+  /** Only skills installable with the CLI. */
+  installable?: boolean
 }
 
 /**
  * Filter by category and tag, then match every word of `q` against the title, tags, category,
  * description, slug and body. Results with a query are sorted by how well they match.
  */
-export const searchSkills = (skills: RegistrySkill[], { q = '', category = '', tag = '' }: SkillQuery) => {
+export const searchSkills = (skills: RegistrySkill[], { q = '', category = '', tag = '', installable }: SkillQuery) => {
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)
   const results: { skill: RegistrySkill; score: number }[] = []
   for (const skill of skills) {
     const s = skill.summary
     if (category && s.categorySlug !== category) continue
     if (tag && !s.tags.some(t => slugify(t) === tag)) continue
+    if (installable && !s.installable) continue
     let score = 0
     let all = true
     for (const term of terms) {
@@ -306,6 +481,19 @@ export const searchSkills = (skills: RegistrySkill[], { q = '', category = '', t
   return results.map(r => r.skill)
 }
 
+/** Re-order a result list: featured (default, keeps search relevance), popular, updated or name. */
+export const sortSkills = (skills: RegistrySkill[], sort: SkillSort) => {
+  if (sort === 'featured') return skills
+  const list = [...skills]
+  if (sort === 'name') list.sort((a, b) => a.summary.title.localeCompare(b.summary.title))
+  if (sort === 'popular') list.sort((a, b) => (b.summary.installs ?? 0) - (a.summary.installs ?? 0) || byFeaturedThenTitle(a, b))
+  if (sort === 'updated') {
+    const time = (s: RegistrySkill) => Date.parse(s.summary.updatedAt ?? '') || 0
+    list.sort((a, b) => time(b) - time(a) || compareVersions(b.summary.version, a.summary.version) || byFeaturedThenTitle(a, b))
+  }
+  return list
+}
+
 /** Every tag on listed skills, with counts (most used first). */
 export const listTags = (skills: RegistrySkill[]) => {
   const tags = new Map<string, { slug: string; name: string; count: number }>()
@@ -322,11 +510,28 @@ export const listTags = (skills: RegistrySkill[]) => {
   return [...tags.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 }
 
-/** Count a download of a published skill (no-op when serving the repo files). */
-export const recordDownload = async (event: H3Event, slug: string) => {
+/* ------------------------------- Install counts ------------------------------- */
+
+/**
+ * Count an install of a published skill: `source` "web" for the site's Download button and
+ * install command, "cli" for the panha-skills CLI. Best effort: never fails the request.
+ */
+export const recordInstall = async (event: H3Event, skill: RegistrySkill, source: 'web' | 'cli', agents: string[] = []) => {
   const settings = supabaseSettings(event)
-  if (!settings || (await loadRegistry(event)).source !== 'database') return
-  const client = createClient(settings.url, settings.anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
-  const { error } = await client.rpc('record_skill_download', { p_slug: slug })
-  if (error) console.error('[skills] could not count a download:', error.message)
+  if (!settings) return
+  const client = anonClient(settings)
+  const calls: PromiseLike<{ error: { message: string; code?: string } | null }>[] = [
+    client.rpc('record_skill_install', { p_slug: skill.summary.slug, p_agents: agents, p_source: source }),
+  ]
+  // The admin's per-skill download count for skills written in /admin (section 10).
+  if (source === 'web' && skill.summary.source === 'database') calls.push(client.rpc('record_skill_download', { p_slug: skill.summary.slug }))
+  for (const { error } of await Promise.all(calls)) {
+    if (error && !isMissingTable(error)) console.error('[skills] could not count an install:', error.message)
+  }
+}
+
+/** Count a download from the site (Download button, install command). */
+export const recordDownload = async (event: H3Event, slug: string) => {
+  const skill = await findSkill(event, slug)
+  if (skill) await recordInstall(event, skill, 'web')
 }

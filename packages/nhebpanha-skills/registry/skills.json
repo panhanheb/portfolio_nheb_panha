@@ -1,0 +1,180 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "repository": "panhanheb/nhebpanha-skills",
+  "generatedAt": "2026-12-11T02:51:32.682Z",
+  "skills": [
+    {
+      "name": "cpp-ai-development",
+      "path": "skills/cpp-ai-development",
+      "title": "C++ for AI inference",
+      "description": "Write fast, memory-safe modern C++ (C++20) for AI inference and data pipelines - CMake project setup, ONNX Runtime or llama.cpp integration, tensor pre/post-processing, threading, SIMD-friendly loops, benchmarking and sanitizers. Use when building or optimizing a C++ inference engine, porting a Python model pipeline to C++, or reviewing C++ AI code for correctness and performance.",
+      "version": "1.0.0",
+      "author": "Nheb Panha",
+      "category": "AI & Machine Learning",
+      "tags": [
+        "c++",
+        "onnx runtime",
+        "llama.cpp",
+        "cmake",
+        "performance",
+        "inference"
+      ],
+      "license": "MIT",
+      "updatedAt": null,
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "size": 150,
+          "sha256": "2863484150f148089a1a1b7c24778d4024333df783c650c580a6995a32ae3c42"
+        },
+        {
+          "path": "SKILL.md",
+          "size": 5078,
+          "sha256": "e62fa93ea3053d84fc2a8b5a19b124ffdbf22d538f269e3d08508e1ce4b49fc2"
+        }
+      ]
+    },
+    {
+      "name": "flutter-development",
+      "path": "skills/flutter-development",
+      "title": "Flutter development",
+      "description": "Build production Flutter apps the way Nheb Panha ships them - feature-first folders, BLoC/Cubit state, a repository layer over Supabase or REST, offline caching, typed errors, theming and tests. Use when creating a new Flutter app or feature, adding a screen, wiring an API, choosing state management, or reviewing Flutter/Dart code for structure and performance.",
+      "version": "1.2.0",
+      "author": "Nheb Panha",
+      "category": "Mobile Development",
+      "tags": [
+        "flutter",
+        "dart",
+        "bloc",
+        "supabase",
+        "mobile",
+        "testing"
+      ],
+      "license": "MIT",
+      "featured": true,
+      "updatedAt": null,
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "size": 455,
+          "sha256": "055034d293d03821f25c7db31f5f6280f7da3a0e3d450587c668829ef35fe57f"
+        },
+        {
+          "path": "SKILL.md",
+          "size": 6287,
+          "sha256": "44fb016fbbca905193dde5b1c2d618e5a695d9e5277d34ce73ac6b550ee51ba3"
+        },
+        {
+          "path": "references/architecture.md",
+          "size": 2403,
+          "sha256": "4880afcb85d1538053b10c2447dfae6c22a0c969bce07c22f0d0b98a2c28beb8"
+        },
+        {
+          "path": "references/state-management.md",
+          "size": 1942,
+          "sha256": "2ff1c92bc7674d2075f3974f3e019ae7dbd8feb172460827051ef5a5d0f7aa3d"
+        },
+        {
+          "path": "references/testing.md",
+          "size": 1770,
+          "sha256": "f2616d11b9caf787d8f8b93fe98bb9cd72c97b60c376aa8f1be1b44d5f58785a"
+        }
+      ]
+    },
+    {
+      "name": "image-processing",
+      "path": "skills/image-processing",
+      "title": "Image processing",
+      "description": "Process images for the web and apps safely and reproducibly - resize and crop, convert to WebP/AVIF, strip EXIF/GPS metadata, fix orientation and color profiles, remove backgrounds, generate responsive sizes and sprite sheets, and batch jobs with sharp (Node), Pillow or OpenCV (Python). Use when preparing, optimizing or transforming images, building an upload pipeline, or cutting out subjects for avatars and product photos.",
+      "version": "1.0.0",
+      "author": "Nheb Panha",
+      "category": "Media",
+      "tags": [
+        "images",
+        "sharp",
+        "pillow",
+        "opencv",
+        "webp",
+        "avif",
+        "optimization"
+      ],
+      "license": "MIT",
+      "updatedAt": null,
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "size": 155,
+          "sha256": "be7410d72e4e480152ee496766b22c857b5a85068e91ebdad04db8da051727d5"
+        },
+        {
+          "path": "SKILL.md",
+          "size": 5281,
+          "sha256": "22a2216e3b0998ef3181ca7576b0713efe5b9cb9709639a0679a065d9ad3b067"
+        }
+      ]
+    },
+    {
+      "name": "nuxt-development",
+      "path": "skills/nuxt-development",
+      "title": "Nuxt 4 development",
+      "description": "Build and extend Nuxt 4 applications with Vue 3 Composition API, TypeScript, Tailwind CSS and Nitro server routes - the app/ directory layout, typed composables, validated API endpoints, runtime config for secrets, caching and Cloudflare Workers deployment. Use when creating a Nuxt project, adding pages, components, composables or server API routes, or reviewing Nuxt code.",
+      "version": "1.1.0",
+      "author": "Nheb Panha",
+      "category": "Web Development",
+      "tags": [
+        "nuxt",
+        "vue",
+        "typescript",
+        "tailwind",
+        "nitro",
+        "cloudflare"
+      ],
+      "license": "MIT",
+      "updatedAt": null,
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "size": 300,
+          "sha256": "362bcd156d3713f57a7c9c8d49b4586c6b3cc63b8cbfcf0f197b3c007533a330"
+        },
+        {
+          "path": "SKILL.md",
+          "size": 5035,
+          "sha256": "97509a4cb99545e55ab0583cb7ebe77f1ed531df8981bdbfe2a3114407087a8b"
+        }
+      ]
+    },
+    {
+      "name": "portfolio-development",
+      "path": "skills/portfolio-development",
+      "title": "Portfolio development",
+      "description": "Build or improve a developer portfolio website that gets read - clear positioning, project case studies with outcomes, fast pages, SEO and social previews, multilingual URLs, accessibility, a contact flow and an admin for content, deployed on Cloudflare Workers or similar. Use when creating a personal or freelancer portfolio, rewriting its content, adding sections (projects, experience, blog, skills), or auditing one for SEO, speed and accessibility.",
+      "version": "1.0.0",
+      "author": "Nheb Panha",
+      "category": "Web Development",
+      "tags": [
+        "portfolio",
+        "seo",
+        "accessibility",
+        "i18n",
+        "nuxt",
+        "content"
+      ],
+      "license": "MIT",
+      "updatedAt": null,
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "size": 181,
+          "sha256": "703790cca42a0dc15c69924f941c10d357193a4c6b55e102bb700bc49cdaa8b1"
+        },
+        {
+          "path": "SKILL.md",
+          "size": 4523,
+          "sha256": "e14c183cc9a54df8821ed888fef36786e812546d9ba6370efcad1840af7169a4"
+        }
+      ]
+    }
+  ]
+}

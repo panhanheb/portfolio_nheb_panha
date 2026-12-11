@@ -561,3 +561,148 @@ $$;
 
 REVOKE ALL ON FUNCTION public.skill_download_counts() FROM public;
 GRANT EXECUTE ON FUNCTION public.skill_download_counts() TO authenticated;
+
+
+-- =====================================================================
+-- 11. SKILLS REGISTRY: GITHUB, STATS AND USER DASHBOARDS (see SKILLS_REGISTRY.md)
+-- Skill files live in the public GitHub repository; the database only keeps what
+-- needs to persist:
+--   skill_curation          admin switches (featured / hidden) for any skill slug
+--   skill_installs          anonymous install events (CLI and site downloads)
+--   skill_favorites         a signed-in user's favorite skills
+--   user_installed_skills   what a signed-in user installed (imported from the CLI)
+-- Public counts come from skill_public_stats(), never from the raw tables.
+-- Dashboards need Supabase Auth sign-ups (GitHub provider and/or email). Admin rights
+-- still come only from admin_users, so new accounts can't reach /admin.
+-- =====================================================================
+
+CREATE TABLE IF NOT EXISTS public.skill_curation (
+    slug TEXT PRIMARY KEY CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 64),
+    featured BOOLEAN,                                  -- null = use the SKILL.md / editor value
+    hidden BOOLEAN NOT NULL DEFAULT false,             -- true = unlisted (link and CLI still work)
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+DROP TRIGGER IF EXISTS skill_curation_touch_updated_at ON public.skill_curation;
+CREATE TRIGGER skill_curation_touch_updated_at BEFORE UPDATE ON public.skill_curation
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.skill_installs (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    slug TEXT NOT NULL CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 64),
+    source TEXT NOT NULL CHECK (source IN ('cli', 'web')),
+    agents TEXT[] NOT NULL DEFAULT '{}',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS skill_installs_slug_idx ON public.skill_installs (slug, created_at);
+
+CREATE TABLE IF NOT EXISTS public.skill_favorites (
+    user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users (id) ON DELETE CASCADE,
+    slug TEXT NOT NULL CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 64),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    PRIMARY KEY (user_id, slug)
+);
+CREATE INDEX IF NOT EXISTS skill_favorites_slug_idx ON public.skill_favorites (slug);
+
+CREATE TABLE IF NOT EXISTS public.user_installed_skills (
+    user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users (id) ON DELETE CASCADE,
+    slug TEXT NOT NULL CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 64),
+    agent TEXT NOT NULL CHECK (agent ~ '^[a-z0-9-]{1,32}$'),
+    scope TEXT NOT NULL CHECK (scope IN ('project', 'global')),
+    version TEXT NOT NULL DEFAULT '1.0.0' CHECK (length(version) <= 50),
+    installed_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    PRIMARY KEY (user_id, slug, agent, scope)
+);
+
+DROP TRIGGER IF EXISTS user_installed_skills_touch_updated_at ON public.user_installed_skills;
+CREATE TRIGGER user_installed_skills_touch_updated_at BEFORE UPDATE ON public.user_installed_skills
+FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+ALTER TABLE public.skill_curation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.skill_installs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.skill_favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_installed_skills ENABLE ROW LEVEL SECURITY;
+
+-- Curation: the public site reads it (with the anon key); only admins change it.
+DROP POLICY IF EXISTS "Allow public read access to skill curation" ON public.skill_curation;
+CREATE POLICY "Allow public read access to skill curation" ON public.skill_curation
+FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins manage skill curation" ON public.skill_curation;
+CREATE POLICY "Admins manage skill curation" ON public.skill_curation
+FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+-- Install events: written only through record_skill_install(); admins can read them.
+DROP POLICY IF EXISTS "Admins read skill installs" ON public.skill_installs;
+CREATE POLICY "Admins read skill installs" ON public.skill_installs
+FOR SELECT TO authenticated USING (public.is_admin());
+
+-- Favorites and installed skills: each user sees and changes only their own rows.
+DROP POLICY IF EXISTS "Users read their favorites" ON public.skill_favorites;
+CREATE POLICY "Users read their favorites" ON public.skill_favorites
+FOR SELECT TO authenticated USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Users add favorites" ON public.skill_favorites;
+CREATE POLICY "Users add favorites" ON public.skill_favorites
+FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Users remove favorites" ON public.skill_favorites;
+CREATE POLICY "Users remove favorites" ON public.skill_favorites
+FOR DELETE TO authenticated USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Users manage their installed skills" ON public.user_installed_skills;
+CREATE POLICY "Users manage their installed skills" ON public.user_installed_skills
+FOR ALL TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+-- Count one install. Called by the site's server (anon key) for CLI and download events,
+-- after it checked the skill exists. Inputs are validated again here.
+CREATE OR REPLACE FUNCTION public.record_skill_install(p_slug TEXT, p_agents TEXT[], p_source TEXT)
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF p_slug IS NULL OR p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' OR length(p_slug) > 64 THEN
+        RAISE EXCEPTION 'invalid slug';
+    END IF;
+    IF p_source NOT IN ('cli', 'web') THEN
+        RAISE EXCEPTION 'invalid source';
+    END IF;
+    IF coalesce(array_length(p_agents, 1), 0) > 10
+       OR EXISTS (SELECT 1 FROM unnest(coalesce(p_agents, '{}')) a WHERE a !~ '^[a-z0-9-]{1,32}$') THEN
+        RAISE EXCEPTION 'invalid agents';
+    END IF;
+    INSERT INTO public.skill_installs (slug, source, agents) VALUES (p_slug, p_source, coalesce(p_agents, '{}'));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_skill_install(TEXT, TEXT[], TEXT) FROM public;
+GRANT EXECUTE ON FUNCTION public.record_skill_install(TEXT, TEXT[], TEXT) TO anon, authenticated;
+
+-- Public popularity numbers per slug: totals only, never who or when.
+CREATE OR REPLACE FUNCTION public.skill_public_stats()
+RETURNS TABLE (slug TEXT, installs BIGINT, installs_week BIGINT, favorites BIGINT)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    WITH i AS (
+        SELECT s.slug,
+               count(*) AS installs,
+               count(*) FILTER (WHERE s.created_at > now() - interval '7 days') AS installs_week
+        FROM public.skill_installs s
+        GROUP BY s.slug
+    ),
+    f AS (
+        SELECT fv.slug, count(*) AS favorites FROM public.skill_favorites fv GROUP BY fv.slug
+    )
+    SELECT coalesce(i.slug, f.slug), coalesce(i.installs, 0), coalesce(i.installs_week, 0), coalesce(f.favorites, 0)
+    FROM i FULL OUTER JOIN f ON f.slug = i.slug;
+$$;
+
+REVOKE ALL ON FUNCTION public.skill_public_stats() FROM public;
+GRANT EXECUTE ON FUNCTION public.skill_public_stats() TO anon, authenticated;

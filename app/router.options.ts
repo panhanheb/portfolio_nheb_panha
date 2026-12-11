@@ -1,6 +1,6 @@
 import type { RouterConfig } from '@nuxt/schema'
 import type { RouteRecordRaw } from 'vue-router'
-import { isSkillsHost, skillsOrigin } from '#shared/locale'
+import { isSkillsHost, originForLocale, skillsOrigin } from '#shared/locale'
 
 /** pages/skills/** (the skills site): /skills, /skills/:slug, /skills/categories, /skills/search, /skills/tags/:tag. */
 const isSkillsPage = (r: RouteRecordRaw) => r.path === '/skills' || r.path.startsWith('/skills/')
@@ -21,7 +21,20 @@ export default <RouterConfig>{
       const skillRoutes = routes
         .filter(isSkillsPage)
         .map(r => ({ ...r, path: r.path.slice('/skills'.length) || '/' }) as RouteRecordRaw)
-      return [...skillRoutes, { path: '/:rest(.*)*', redirect: '/' }]
+      return [
+        ...skillRoutes,
+        // Skills are managed in the portfolio's admin (Skills tab).
+        {
+          path: '/admin',
+          component: { render: () => null },
+          beforeEnter: () => {
+            const { siteUrl } = useRuntimeConfig().public
+            window.location.replace(`${originForLocale('en', { host, protocol }, siteUrl || undefined)}/admin#skills`)
+            return new Promise<never>(() => {})
+          }
+        },
+        { path: '/:rest(.*)*', redirect: '/' }
+      ]
     }
 
     // On the portfolio domains, /skills/... moves to the skills subdomain.

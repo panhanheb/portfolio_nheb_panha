@@ -1,0 +1,49 @@
+{
+  "name": "panha-skills",
+  "version": "1.0.0",
+  "description": "Install Agent Skills (SKILL.md) from the Nheb Panha Skills registry into Claude Code, Codex, Cursor, OpenCode, GitHub Copilot and Gemini CLI.",
+  "keywords": [
+    "agent-skills",
+    "skills",
+    "skill.md",
+    "claude-code",
+    "codex",
+    "cursor",
+    "opencode",
+    "ai",
+    "cli"
+  ],
+  "homepage": "https://skill.nhebpanha.cyou/docs",
+  "bugs": "https://github.com/panhanheb/nhebpanha-skills/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/panhanheb/portfolio_nheb_panha.git",
+    "directory": "packages/cli"
+  },
+  "license": "MIT",
+  "author": "Nheb Panha",
+  "type": "module",
+  "bin": {
+    "panha-skills": "bin/panha-skills.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "cd ../.. && npx vitest run packages/cli",
+    "prepublishOnly": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}

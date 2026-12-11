@@ -1,8 +1,9 @@
-import type { SkillCategory, SkillDetail, SkillSummary } from '#shared/skills'
+import type { SkillCategory, SkillDetail, SkillSort, SkillSummary } from '#shared/skills'
 import { isSkillsHost, originForLocale, skillsOrigin } from '#shared/locale'
 
 export interface SkillTag { slug: string; name: string; count: number }
-export interface SkillSearch { q?: string; category?: string; tag?: string }
+export interface SkillSearch { q?: string; category?: string; tag?: string; sort?: SkillSort; installable?: boolean }
+export interface SkillSearchPage { items: SkillSummary[]; total: number }
 
 /**
  * The skills registry's public data (/api/skills). Used by the skills site (skill.example.com)
@@ -49,9 +50,16 @@ export const useAgentSkills = () => {
   }
 
   /** Server-side search: every word of `q` must match; `category` and `tag` are slugs. */
-  const search = (params: SkillSearch) => {
-    const query = Object.fromEntries(Object.entries(params).filter(([, v]) => v))
-    return $fetch<SkillSummary[]>('/api/skills', { query })
+  const toQuery = (params: SkillSearch) =>
+    Object.fromEntries(Object.entries(params).filter(([, v]) => v).map(([k, v]) => [k, v === true ? '1' : v]))
+  const search = (params: SkillSearch) => $fetch<SkillSummary[]>('/api/skills', { query: toQuery(params) })
+
+  /** One page of results; the total comes from the X-Total-Count header. */
+  const searchPage = async (params: SkillSearch, page: number, pageSize = 12): Promise<SkillSearchPage> => {
+    const res = await $fetch.raw<SkillSummary[]>('/api/skills', { query: { ...toQuery(params), page, pageSize } })
+    const items = res._data ?? []
+    const total = Number(res.headers.get('x-total-count'))
+    return { items, total: Number.isFinite(total) ? total : items.length }
   }
 
   const getSkill = (slug: string) => $fetch<SkillDetail>(`/api/skills/${encodeURIComponent(slug)}`)
@@ -76,5 +84,5 @@ export const useAgentSkills = () => {
     return originForLocale('en', window.location, siteUrl || undefined) + '/'
   }
 
-  return { skills, failed, load, categories, tags, loadCategories, search, getSkill, markdownUrl, downloadUrl, skillsUrl, portfolioUrl, onSkillsSite }
+  return { skills, failed, load, categories, tags, loadCategories, search, searchPage, getSkill, markdownUrl, downloadUrl, skillsUrl, portfolioUrl, onSkillsSite }
 }

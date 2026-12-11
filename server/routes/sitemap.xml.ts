@@ -23,6 +23,8 @@ export default defineEventHandler(async event => {
     const urls: { path: string; lastmod?: string | null }[] = [
       { path: '/' },
       ...(registry.categories.length ? [{ path: '/categories' }] : []),
+      { path: '/docs' },
+      { path: '/about' },
       ...listed.map(s => ({ path: `/${s.summary.slug}`, lastmod: s.summary.updatedAt })),
       ...listTags(registry.skills).map(t => ({ path: `/tags/${t.slug}` }))
     ]

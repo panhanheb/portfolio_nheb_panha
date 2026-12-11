@@ -7,7 +7,7 @@ export default defineEventHandler(event => {
   if (isSkillsHost(host)) {
     const protocol = getRequestProtocol(event, { xForwardedProto: true }) + ':'
     const siteUrl = useRuntimeConfig(event).public.siteUrl as string | undefined
-    return `User-Agent: *\nAllow: /\n\nSitemap: ${skillsOrigin({ host, protocol }, siteUrl || undefined)}/sitemap.xml\n`
+    return `User-Agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: ${skillsOrigin({ host, protocol }, siteUrl || undefined)}/sitemap.xml\n`
   }
   const { origin } = getSiteLocale(event)
   return `User-Agent: *\nDisallow: /admin\n\nSitemap: ${origin}/sitemap.xml\n`

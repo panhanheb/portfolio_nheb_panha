@@ -1,0 +1,56 @@
+# Validates every skill on pull requests, and keeps registry/skills.json in step with
+# skills/ on main (the skills site and the panha-skills CLI read that index).
+name: Registry
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: registry-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validate skills and index
+        run: node scripts/build-registry.mjs --check
+
+  rebuild:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Full history: each skill's updatedAt is the date of the last commit to its folder.
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validate skills and rebuild the index
+        run: node scripts/build-registry.mjs
+      - name: Commit the index if it changed
+        run: |
+          if git diff --quiet -- registry/skills.json; then
+            echo "registry/skills.json is up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add registry/skills.json
+          git commit -m "chore(registry): rebuild skills.json [skip ci]"
+          git push

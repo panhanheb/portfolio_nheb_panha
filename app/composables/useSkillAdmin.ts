@@ -1,4 +1,4 @@
-import type { AdminSkill, AdminSkillCategory, AdminSkillVersion, SkillInput, SkillsManageResponse } from '#shared/skills'
+import type { AdminSkill, AdminSkillCategory, AdminSkillVersion, GitHubCommitResult, RegistryStatus, SkillInput, SkillsManageResponse } from '#shared/skills'
 import type { SkillIssue } from '#shared/skillFormat'
 import { useSupabase } from '~/composables/useSupabase'
 
@@ -44,5 +44,15 @@ export const useSkillAdmin = () => {
     deleteCategory: (id: string) => call<{ deleted: string }>(`/api/skills/categories/${id}`, { method: 'DELETE' }),
     importBundled: (slugs?: string[]) =>
       call<{ imported: { slug: string; status: string }[]; skipped: { slug: string; reason: string }[] }>('/api/skills/import', { method: 'POST', body: { slugs } }),
+
+    /* GitHub registry */
+    registryStatus: () => call<RegistryStatus>('/api/registry/status'),
+    refreshRegistry: () => call<{ commit: string | null; fetchedAt: string | null; error: string | null }>('/api/registry/refresh', { method: 'POST' }),
+    /** featured: null = use the skill's own metadata; hidden: keep it off the public lists. */
+    setCuration: (slug: string, curation: { featured: boolean | null; hidden: boolean }) =>
+      call<{ slug: string; featured: boolean | null; hidden: boolean }>(`/api/registry/curation/${encodeURIComponent(slug)}`, { method: 'PUT', body: curation }),
+    /** Commit a database skill's SKILL.md (and CHANGELOG.md) to the GitHub repository. */
+    publishToGitHub: (id: string) => call<GitHubCommitResult>(`/api/skills/${id}/github`, { method: 'POST' }),
+    removeFromGitHub: (slug: string) => call<GitHubCommitResult>(`/api/registry/skills/${encodeURIComponent(slug)}`, { method: 'DELETE' }),
   }
 }

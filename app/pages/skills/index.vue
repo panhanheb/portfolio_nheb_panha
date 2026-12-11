@@ -51,11 +51,15 @@
           </span>
           <span>Works with</span>
           <ul class="flex flex-wrap justify-center gap-2">
-            <li v-for="agent in AGENTS" :key="agent.name" class="chip !rounded-full !bg-background">
+            <li v-for="agent in WORKS_WITH" :key="agent.name" class="chip !rounded-full !bg-background">
               <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ agent.icon }}</span>
               {{ agent.name }}
             </li>
           </ul>
+        </div>
+
+        <div class="hero-in mx-auto mt-8 max-w-md text-left" style="--d: 300ms">
+          <RegistryCommandLine :command="`npx panha-skills add ${featured?.installable ? featured.slug : 'flutter-development'}`" />
         </div>
       </div>
     </section>
@@ -106,11 +110,11 @@
               <span class="ml-2 truncate font-mono text-xs text-zinc-400">.claude/skills/{{ featured.slug }}/SKILL.md</span>
             </div>
             <pre class="flex-1 overflow-hidden whitespace-pre-wrap p-6 font-mono text-[12.5px] leading-relaxed text-zinc-300"><span class="text-zinc-500">---</span>
-<span class="text-indigo-300">name</span>: {{ featured.slug }}
-<span class="text-indigo-300">description</span>: {{ clip(featured.description, 150) }}
-<span class="text-indigo-300">metadata</span>:
-  <span class="text-indigo-300">category</span>: {{ featured.category }}
-  <span class="text-indigo-300">tags</span>: {{ featured.tags.join(', ') }}
+<span class="text-blue-300">name</span>: {{ featured.slug }}
+<span class="text-blue-300">description</span>: {{ clip(featured.description, 150) }}
+<span class="text-blue-300">metadata</span>:
+  <span class="text-blue-300">category</span>: {{ featured.category }}
+  <span class="text-blue-300">tags</span>: {{ featured.tags.join(', ') }}
 <span class="text-zinc-500">---</span>
 
 <span class="text-zinc-100"># {{ featured.title }}</span></pre>
@@ -131,18 +135,24 @@
               <NuxtLink v-else to="/categories" class="font-medium text-primary hover:underline">Browse by category</NuxtLink>
             </p>
           </div>
-          <div v-if="categories.length > 2" role="group" aria-label="Filter by category" class="flex flex-wrap gap-2">
-            <button
-              v-for="c in categories"
-              :key="c"
-              type="button"
-              class="filter-btn"
-              :class="c === category ? 'filter-btn-active' : 'filter-btn-idle'"
-              :aria-pressed="c === category"
-              @click="category = c"
-            >
-              {{ c }}
-            </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <div v-if="categories.length > 2" role="group" aria-label="Filter by category" class="flex flex-wrap gap-2">
+              <button
+                v-for="c in categories"
+                :key="c"
+                type="button"
+                class="filter-btn"
+                :class="c === category ? 'filter-btn-active' : 'filter-btn-idle'"
+                :aria-pressed="c === category"
+                @click="category = c"
+              >
+                {{ c }}
+              </button>
+            </div>
+            <label for="skill-sort" class="sr-only">Sort by</label>
+            <select id="skill-sort" v-model="sort" class="input !w-auto !rounded-full !py-1.5 !pr-9 text-sm">
+              <option v-for="o in SORT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+            </select>
           </div>
         </div>
 
@@ -150,17 +160,25 @@
         <div v-if="!skills" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
           <div v-for="n in 3" :key="n" class="card h-64 animate-pulse bg-surface"></div>
         </div>
-        <div v-else-if="filtered.length" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <!-- Stagger capped at the 6th card, so a long list doesn't keep cards waiting. -->
-          <AgentSkillCard
-            v-for="(skill, i) in filtered"
-            :key="skill.slug"
-            v-reveal="Math.min(i, 5) * 70"
-            v-tilt
-            :skill="skill"
-            :href="`/${skill.slug}`"
-          />
-        </div>
+        <template v-else-if="filtered.length">
+          <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <!-- Stagger capped at the 6th card, so a long list doesn't keep cards waiting. -->
+            <AgentSkillCard
+              v-for="(skill, i) in paged"
+              :key="skill.slug"
+              v-reveal="Math.min(i, 5) * 70"
+              v-tilt
+              :skill="skill"
+              :href="`/${skill.slug}`"
+              show-stats
+            >
+              <template #action>
+                <RegistryFavoriteButton :slug="skill.slug" :label="skill.title" compact />
+              </template>
+            </AgentSkillCard>
+          </div>
+          <RegistryPagination v-model:page="page" class="mt-10" :total="filtered.length" :page-size="PAGE_SIZE" label="Skills pages" />
+        </template>
         <div v-else v-reveal class="card mt-6 flex flex-col items-center px-6 py-14 text-center">
           <span class="material-symbols-outlined text-[32px] text-on-surface-variant" aria-hidden="true">{{ failed ? 'cloud_off' : 'search_off' }}</span>
           <p class="mt-3 font-medium text-on-surface">{{ failed ? 'The skills could not be loaded.' : 'No skills match your search.' }}</p>
@@ -193,34 +211,46 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { SKILLS_SEO } from '#shared/skills'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { AGENTS } from '#shared/agents'
+import { SKILLS_SEO, type SkillSort, type SkillSummary } from '#shared/skills'
 import { slugify } from '#shared/skillFormat'
 import { useAgentSkills } from '~/composables/useAgentSkills'
 
 definePageMeta({ layout: 'skills' })
 useHead({ title: SKILLS_SEO.title, meta: [{ name: 'description', content: SKILLS_SEO.description }] })
 
-const AGENTS = [
-  { name: 'Claude Code', icon: 'terminal' },
-  { name: 'Codex', icon: 'code' },
-  { name: 'Cursor', icon: 'arrow_selector_tool' },
-  { name: 'VS Code', icon: 'code_blocks' }
+const AGENT_ICONS: Record<string, string> = {
+  'claude-code': 'terminal',
+  codex: 'code',
+  cursor: 'arrow_selector_tool',
+  opencode: 'data_object',
+  'github-copilot': 'smart_toy',
+  'gemini-cli': 'auto_awesome',
+}
+const WORKS_WITH = AGENTS.filter(a => a.id !== 'universal').map(a => ({ name: a.name, icon: AGENT_ICONS[a.id] ?? 'code' }))
+
+const SORT_OPTIONS: { value: SkillSort; label: string }[] = [
+  { value: 'featured', label: 'Featured' },
+  { value: 'popular', label: 'Most installed' },
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'name', label: 'Name' },
 ]
+const PAGE_SIZE = 12
 
 // Static text (no user input), so v-html is safe here.
 const STEPS = [
   {
     title: 'Pick a skill',
-    html: 'Search or browse. Each page shows the whole guide, so you can read what your agent will do before you add it.'
+    html: 'Search or browse. Each page shows the whole guide and its files, so you can read what your agent will do before you add it.'
   },
   {
-    title: 'Copy or download SKILL.md',
-    html: 'Use <strong>Copy SKILL.md</strong> or <strong>Download</strong> on the skill page, or install it with the one-line command shown there.'
+    title: 'Install it with one command',
+    html: 'Run <code>npx panha-skills add &lt;name&gt;</code> in your project. It finds your agents (Claude Code, Codex, Cursor, OpenCode, Copilot, Gemini CLI) and puts the skill in each one\'s skills folder.'
   },
   {
-    title: 'Add it to your agent',
-    html: 'Claude Code: save it as <code>.claude/skills/&lt;name&gt;/SKILL.md</code> in your project. Codex, Cursor and VS Code: put the same file in that agent\'s skills folder, or paste it into the chat.'
+    title: 'Let your agent use it',
+    html: 'Start a new agent session. The agent reads the skill when a task matches its description. <code>npx panha-skills update</code> keeps it current.'
   }
 ]
 
@@ -241,18 +271,36 @@ const showFeatured = computed(() => !query.value.trim() && category.value === 'A
 
 const categories = computed(() => ['All', ...new Set((skills.value ?? []).map(s => s.category))])
 
+const sort = ref<SkillSort>('featured')
+const page = ref(1)
+
+const time = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0)
+const COMPARE: Record<SkillSort, (a: SkillSummary, b: SkillSummary) => number> = {
+  // The API's order is already featured first.
+  featured: () => 0,
+  popular: (a, b) => (b.installs ?? -1) - (a.installs ?? -1) || a.title.localeCompare(b.title),
+  updated: (a, b) => time(b.updatedAt) - time(a.updatedAt) || a.title.localeCompare(b.title),
+  name: (a, b) => a.title.localeCompare(b.title),
+}
+
 const filtered = computed(() => {
   const terms = query.value.toLowerCase().split(/\s+/).filter(Boolean)
   return (skills.value ?? []).filter(s => {
     if (category.value !== 'All' && s.category !== category.value) return false
     const text = [s.title, s.slug, s.description, s.category, ...s.tags].join(' ').toLowerCase()
     return terms.every(t => text.includes(t))
-  })
+  }).sort(COMPARE[sort.value])
 })
+
+const paged = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
+
+watch([query, category, sort], () => { page.value = 1 })
+watch(page, () => document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' }))
 
 const reset = () => {
   query.value = ''
   category.value = 'All'
+  sort.value = 'featured'
 }
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)

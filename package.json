@@ -7,7 +7,11 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test": "vitest run",
+    "typecheck": "nuxi typecheck",
+    "cli:build": "npm --prefix packages/cli run build",
+    "skills:check": "node packages/nhebpanha-skills/scripts/build-registry.mjs --check"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -21,6 +25,10 @@
   "devDependencies": {
     "@nuxtjs/tailwindcss": "^6.14.0",
     "@tailwindcss/container-queries": "^0.1.1",
-    "@tailwindcss/forms": "^0.5.11"
+    "@tailwindcss/forms": "^0.5.11",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7",
+    "vue-tsc": "^3.4.1"
   }
 }

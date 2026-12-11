@@ -332,22 +332,29 @@ flowchart TD
     Guide --> End
 ```
 
-### Future CLI Distribution
+### CLI Distribution
 
-The registry can later support a command-line interface:
+Skills published to the GitHub skills repository install with the registry's own CLI, [`panha-skills`](packages/cli/README.md), or with the general `skills` CLI:
 
 ```bash
-# Search available skills
-npx skills find nuxt-development
+# Search, browse and inspect
+npx panha-skills search nuxt
+npx panha-skills list
+npx panha-skills info nuxt-development
 
-# Install a skill
-npx skills add <registry-url>/nuxt-development
+# Install into the agents detected in this project (or --agent claude-code,cursor, --global)
+npx panha-skills add nuxt-development
 
-# List installed skills
-npx skills list
+# Keep installed skills current, or remove them
+npx panha-skills list --installed
+npx panha-skills update
+npx panha-skills remove nuxt-development
+
+# The same skills through the skills CLI
+npx skills add panhanheb/nhebpanha-skills --skill nuxt-development
 ```
 
-*These are proposed future CLI commands, not existing implemented functionality.*
+How the registry reads GitHub, the CLI's safety rules and the setup steps are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md).
 
 ---
 
@@ -552,7 +559,7 @@ nhebpanha-portfolio/
 | 7 | Publish and unpublish skills | High |
 | 8 | Markdown download and copy | High |
 | 9 | Skill version management | Medium |
-| 10 | Public registry and CLI | Future |
+| 10 | Public registry and CLI ([SKILLS_REGISTRY.md](SKILLS_REGISTRY.md)) | Done |
 
 ### Final Architecture
 

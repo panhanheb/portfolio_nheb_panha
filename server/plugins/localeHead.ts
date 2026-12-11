@@ -14,6 +14,16 @@ const skillsPageHead = async (
   const decode = (p: string) => { try { return decodeURIComponent(p) } catch { return p } }
   const parts = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean).map(decode)
   if (!parts.length) return { index: true }
+  if (parts.length === 1 && parts[0] === 'docs') {
+    return { title: 'Docs', description: 'Install Agent Skills with npx panha-skills: CLI reference, where each agent reads skills, the SKILL.md format and the public API.', index: true }
+  }
+  if (parts.length === 1 && parts[0] === 'about') {
+    return { title: 'About', description: 'An open registry of Agent Skills from real projects, for Claude Code, Codex, Cursor, OpenCode, Copilot and Gemini CLI.', index: true }
+  }
+  if (parts[0] === 'dashboard' && parts.length <= 2) {
+    const title = parts[1] === 'installed' ? 'Installed skills' : parts[1] === 'favorites' ? 'Favorites' : 'Dashboard'
+    return { title, index: false }
+  }
   const registry = await loadRegistry(event).catch(() => null)
   if (!registry) return { index: false }
 

@@ -19,6 +19,12 @@
 
     <p v-if="notice" class="mt-4 rounded-lg border px-4 py-2.5 text-sm" :class="noticeClass" role="status">{{ notice.text }}</p>
 
+    <!-- The GitHub repository (the CLI's source) and the site's curation -->
+    <AdminGitHubRegistry ref="githubPanel" class="mt-6" />
+
+    <h3 class="mt-10 font-semibold text-on-surface">Written in the dashboard</h3>
+    <p class="mt-0.5 text-sm text-on-surface-variant">Skills stored in Supabase. Use "Publish to GitHub" to make one installable with the CLI.</p>
+
     <div v-if="loading && !data" class="mt-6 text-sm text-on-surface-variant">Loading…</div>
 
     <!-- The registry tables aren't in Supabase yet -->
@@ -173,6 +179,9 @@
                 <button class="menu-item" role="menuitem" @click="openHistory(s)">
                   <span class="material-symbols-outlined text-[18px]">history</span>History
                 </button>
+                <button v-if="s.status !== 'archived'" class="menu-item" role="menuitem" :disabled="busyId === s.id" @click="publishToGitHub(s)">
+                  <span class="material-symbols-outlined text-[18px]">upload</span>Publish to GitHub
+                </button>
                 <button v-if="s.status !== 'archived'" class="menu-item" role="menuitem" @click="changeStatus(s, 'archive')">
                   <span class="material-symbols-outlined text-[18px]">inventory_2</span>Archive
                 </button>
@@ -252,6 +261,28 @@ const noticeClass = computed(() => notice.value?.ok
 const flash = (ok: boolean, text: string) => {
   notice.value = { ok, text }
   setTimeout(() => { if (notice.value?.text === text) notice.value = null }, 5000)
+}
+
+/* --------------------------------- GitHub --------------------------------- */
+
+const githubPanel = ref<{ load: () => Promise<void>; say: (ok: boolean, text: string, url?: string) => void } | null>(null)
+
+/** Commit the skill's SKILL.md (and a CHANGELOG entry) to the repository the CLI installs from. */
+const publishToGitHub = async (s: AdminSkill) => {
+  menuFor.value = null
+  if (!confirm(`Commit "${s.title}" (v${s.version}) to skills/${s.slug} in the GitHub repository?`)) return
+  busyId.value = s.id
+  try {
+    const r = await api.publishToGitHub(s.id)
+    githubPanel.value?.say(true, `Published "${s.title}" v${s.version} to GitHub. CI adds it to the index; it is installable now.`, r.url)
+    await githubPanel.value?.load()
+    emit('changed')
+  } catch (e: any) {
+    const issue = e instanceof SkillApiError && e.issues.length ? `: ${e.issues[0]!.message}` : ''
+    flash(false, `${e.message}${issue && !e.message.includes(issue.slice(2)) ? issue : ''}`)
+  } finally {
+    busyId.value = null
+  }
 }
 
 /* --------------------------------- Lists --------------------------------- */

@@ -66,6 +66,7 @@ This repository is my portfolio website.
 * 🤖 **AI assistant** chat powered by Google Gemini (with built-in fallback answers)
 * 📬 **Contact form** that saves to Supabase (read it in Admin → Messages)
 * ☁️ Deployed on **Cloudflare Workers** (static assets + server API)
+* 🧩 **Skills Registry** on `skill.` + domain: browse, search and install Agent Skills for Claude Code, Codex, Cursor and more, with the [`panha-skills`](packages/cli/README.md) CLI (`npx panha-skills add nuxt-development`). Skills live in a GitHub repository ([packages/nhebpanha-skills](packages/nhebpanha-skills/README.md)); architecture, setup and deployment are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md)
 * 🔒 All API keys stay on the server, never in the browser
 
 ### 📁 Project Structure
@@ -75,9 +76,16 @@ app/
   components/        # Header, Hero, About, Timeline, Portfolio, Skills, Blog, Contact, Footer, Chat
   composables/       # useSupabase (projects & articles data), useScrollAnimate
   assets/css/        # design tokens and shared styles
+  pages/skills/      # Skills Registry pages (served at the root of skill.<domain>)
 server/api/
   chat.post.ts       # AI chat endpoint (Gemini)
   contact.post.ts    # contact form endpoint (saves to Supabase)
+  skills/ registry/  # Skills Registry API (see SKILLS_REGISTRY.md)
+shared/              # code shared by the site and the CLI (skill format, safe paths, agents)
+packages/
+  cli/               # panha-skills, the npm CLI
+  nhebpanha-skills/  # contents of the GitHub skills repository
+tests/               # vitest suite
 public/              # images, logo, robots.txt
 supabase_schema.sql  # database tables and policies
 wrangler.jsonc       # Cloudflare Workers config
@@ -106,8 +114,18 @@ npm run dev            # http://localhost:3000
 | `NUXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NUXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon) key |
 | `NUXT_SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (server only) |
+| `NUXT_PUBLIC_SITE_URL` | Canonical English origin, e.g. `https://nhebpanha.cyou` (optional in development) |
+| `NUXT_PUBLIC_SKILLS_REPO` | GitHub repository with the installable skills (default `panhanheb/nhebpanha-skills`, `off` to disable) |
+| `NUXT_PUBLIC_SKILLS_BRANCH` | Its branch (default `main`) |
+| `NUXT_GITHUB_TOKEN` | Optional fine-grained token for that repository: read avoids GitHub's anonymous limit, write lets Admin publish skills (server only) |
+| `NUXT_GITHUB_WEBHOOK_SECRET` | Secret of the skills repository's push webhook (server only) |
 
 Never commit `.env`. For the database, run `supabase_schema.sql` in the Supabase SQL editor.
+
+```bash
+npm test               # unit and end-to-end tests (registry, GitHub reader, CLI)
+npm run typecheck
+```
 
 ### ☁️ Deploy (Cloudflare Workers)
 

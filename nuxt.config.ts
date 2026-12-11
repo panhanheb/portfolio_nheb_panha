@@ -10,8 +10,13 @@ export default defineNuxtConfig({
   nitro: {
     preset: 'cloudflare_module',
     // The agent skills (agent/*.md) ship inside the server bundle and are served on
-    // skill.<domain>: see server/utils/agentSkills.ts.
+    // skill.<domain> when the database isn't set up: see server/utils/skillRegistry.ts.
     serverAssets: [{ baseName: 'agent', dir: fileURLToPath(new URL('./agent', import.meta.url)) }],
+  },
+  routeRules: {
+    // The registry's public JSON can be read by other tools and sites.
+    '/api/registry': { cors: true, headers: { 'access-control-allow-methods': 'GET' } },
+    '/api/**': { headers: { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' } },
   },
   runtimeConfig: {
     // Server-only secrets. Never put these under `public`: everything in `public` ships to the browser.
@@ -19,12 +24,21 @@ export default defineNuxtConfig({
     openaiModel: '',
     geminiApiKey: '',
     supabaseServiceRoleKey: '',
+    // Skills registry (SKILLS_REGISTRY.md). Optional GitHub token: read access avoids the anonymous
+    // API limit for update checks; "Contents: read and write" lets /admin publish skills to the repo.
+    githubToken: '',
+    // Secret of the skills repository's push webhook (POST /api/github/webhook).
+    githubWebhookSecret: '',
     public: {
       supabaseUrl: '',
       supabaseAnonKey: '',
       // Canonical English origin, e.g. https://example.com (Khmer is then https://km.example.com).
       // Optional: without it the request's own host is used. Set NUXT_PUBLIC_SITE_URL in production.
       siteUrl: '',
+      // Public GitHub repository with the installable skills ("owner/name"; "off" to disable) and its branch.
+      // Defaults: shared/registry.ts (DEFAULT_SKILLS_REPO, DEFAULT_SKILLS_BRANCH).
+      skillsRepo: '',
+      skillsBranch: '',
     }
   },
   app: {

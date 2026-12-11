@@ -1,0 +1,11 @@
+# Keep LF line endings everywhere, so the SHA-256 hashes in registry/skills.json match the
+# bytes GitHub serves (and the panha-skills CLI installs) on every platform.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.pdf binary

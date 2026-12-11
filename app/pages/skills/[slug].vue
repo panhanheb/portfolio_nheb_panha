@@ -47,6 +47,13 @@
               <div class="hero-in flex flex-wrap items-center gap-2.5" style="--d: 60ms">
                 <NuxtLink :to="`/categories#${skill.categorySlug}`" class="eyebrow hover:underline">{{ skill.category }}</NuxtLink>
                 <span class="rounded-full border border-line bg-background px-2 py-0.5 font-mono text-[11px] text-on-surface-variant">v{{ skill.version }}</span>
+                <span
+                  v-if="skill.installable"
+                  class="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[11px] text-primary"
+                  title="In the GitHub repository: installable with npx panha-skills"
+                >
+                  <span class="material-symbols-outlined text-[13px]" aria-hidden="true">terminal</span>cli
+                </span>
                 <span v-if="!skill.listed" class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
                   <span class="material-symbols-outlined text-[14px]" aria-hidden="true">link</span>Unlisted: only people with the link can see it
                 </span>
@@ -82,37 +89,8 @@
               </dl>
             </div>
 
-            <!-- Use this skill -->
-            <aside class="hero-in card p-5 shadow-sm" style="--d: 200ms" aria-labelledby="use-skill">
-              <h2 id="use-skill" class="text-sm font-semibold text-on-surface">Use this skill</h2>
-              <div class="mt-4 grid gap-2.5">
-                <button type="button" class="btn-primary w-full" @click="copyFile">
-                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ copied === 'file' ? 'check' : 'content_copy' }}</span>
-                  {{ copied === 'file' ? 'Copied' : 'Copy SKILL.md' }}
-                </button>
-                <a :href="downloadHref" download="SKILL.md" class="btn-secondary w-full">
-                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
-                  Download
-                </a>
-              </div>
-
-              <p class="mt-5 text-xs font-medium text-on-surface-variant">Or install it for Claude Code (run in your project)</p>
-              <div class="relative mt-2 rounded-lg bg-zinc-950 ring-1 ring-white/10">
-                <pre class="whitespace-pre-wrap p-3 pr-11 [overflow-wrap:anywhere] font-mono text-[11.5px] leading-relaxed text-zinc-200"><code>{{ installCommand }}</code></pre>
-                <button
-                  type="button"
-                  class="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
-                  :aria-label="copied === 'command' ? 'Copied' : 'Copy command'"
-                  @click="copyText(installCommand, 'command')"
-                >
-                  <span class="material-symbols-outlined text-[17px]" aria-hidden="true">{{ copied === 'command' ? 'check' : 'content_copy' }}</span>
-                </button>
-              </div>
-              <p class="mt-3 text-xs leading-relaxed text-on-surface-variant">
-                Codex, Cursor or VS Code: put the same file in that agent's skills folder, or paste it into the chat.
-              </p>
-              <p class="sr-only" aria-live="polite">{{ copied ? 'Copied to the clipboard' : '' }}</p>
-            </aside>
+            <!-- Install -->
+            <RegistryInstallPanel class="hero-in" style="--d: 200ms" :skill="skill" />
           </div>
         </div>
       </section>
@@ -129,6 +107,41 @@
             decoding="async"
           />
           <article ref="proseEl" class="skill-prose" @click="onProseClick" v-html="skill.html"></article>
+
+          <!-- Files -->
+          <section v-if="skill.files.length > 1" id="files" class="mt-14 scroll-mt-24" aria-labelledby="files-title">
+            <h2 id="files-title" class="text-lg font-semibold tracking-tight text-on-surface">Files</h2>
+            <p class="mt-1 text-sm text-on-surface-variant">
+              Everything <code class="font-mono text-on-surface">npx panha-skills add {{ skill.slug }}</code> puts in the skill's folder.
+            </p>
+            <ul class="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line">
+              <li v-for="f in skill.files" :key="f.path" class="flex items-center gap-3 bg-background px-4 py-2.5 text-sm">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">{{ f.script ? 'terminal' : f.path.endsWith('.md') ? 'description' : 'draft' }}</span>
+                <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="min-w-0 truncate font-mono text-[13px] text-on-surface hover:text-primary">{{ f.path }}</a>
+                <span v-else class="min-w-0 truncate font-mono text-[13px] text-on-surface">{{ f.path }}</span>
+                <span v-if="f.script" class="rounded bg-amber-500/10 px-1.5 py-px text-[11px] font-medium text-amber-700 dark:text-amber-300" title="Installed as a plain file and never run by the CLI. Read it before letting an agent run it.">script: review before running</span>
+                <span class="ml-auto shrink-0 tabular-nums text-xs text-on-surface-variant">{{ formatSize(f.size) }}</span>
+              </li>
+            </ul>
+          </section>
+
+          <!-- Changelog -->
+          <section v-if="skill.changelog.length" id="changelog" class="mt-14 scroll-mt-24" aria-labelledby="changelog-title">
+            <h2 id="changelog-title" class="text-lg font-semibold tracking-tight text-on-surface">Changelog</h2>
+            <ol class="mt-5 border-l border-line">
+              <li v-for="(entry, i) in shownChangelog" :key="entry.version" class="relative pb-7 pl-6 last:pb-0">
+                <span class="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-background" :class="i === 0 ? 'bg-primary' : 'bg-line'" aria-hidden="true"></span>
+                <p class="flex flex-wrap items-baseline gap-x-3">
+                  <span class="font-mono text-sm font-semibold text-on-surface">v{{ entry.version }}</span>
+                  <time v-if="entry.date" :datetime="entry.date" class="text-xs text-on-surface-variant">{{ formatDate(entry.date) }}</time>
+                </p>
+                <div class="skill-prose changelog-body mt-2 text-sm" v-html="entry.html"></div>
+              </li>
+            </ol>
+            <button v-if="skill.changelog.length > 3 && !allChangelog" type="button" class="btn-secondary mt-6" @click="allChangelog = true">
+              Show {{ skill.changelog.length - 3 }} older {{ skill.changelog.length - 3 === 1 ? 'version' : 'versions' }}
+            </button>
+          </section>
         </div>
 
         <aside v-if="toc.length" class="skill-fade hidden lg:block" style="--d: 320ms">
@@ -172,14 +185,18 @@
       <section v-if="others.length" class="section-alt py-16">
         <div class="container-page">
           <div v-reveal class="flex items-end justify-between gap-4">
-            <h2 class="text-xl font-semibold tracking-tight text-on-surface">More skills</h2>
+            <h2 class="text-xl font-semibold tracking-tight text-on-surface">{{ skill.related.length ? 'Related skills' : 'More skills' }}</h2>
             <NuxtLink to="/" class="inline-flex items-center gap-1 text-sm font-medium text-primary">
               All skills
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
             </NuxtLink>
           </div>
           <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <AgentSkillCard v-for="(s, i) in others" :key="s.slug" v-reveal="i * 70" v-tilt :skill="s" :href="`/${s.slug}`" />
+            <AgentSkillCard v-for="(s, i) in others" :key="s.slug" v-reveal="i * 70" v-tilt :skill="s" :href="`/${s.slug}`" show-stats>
+              <template #action>
+                <RegistryFavoriteButton :slug="s.slug" :label="s.title" compact />
+              </template>
+            </AgentSkillCard>
           </div>
         </div>
       </section>
@@ -193,28 +210,29 @@ import { SKILLS_SEO, type SkillDetail } from '#shared/skills'
 import { slugify } from '#shared/skillFormat'
 import '~/assets/css/skill-prose.css'
 import { useAgentSkills } from '~/composables/useAgentSkills'
+import { writeClipboard } from '~/composables/useClipboard'
 
 definePageMeta({ layout: 'skills' })
 
 const route = useRoute()
-const { skills, load, getSkill, markdownUrl, downloadUrl } = useAgentSkills()
+const { skills, load, getSkill } = useAgentSkills()
 
 const slug = computed(() => String(route.params.slug ?? ''))
 const skill = ref<SkillDetail | null>(null)
 const status = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
-const fileText = ref<string | null>(null)
 // Table of contents marker (see placeMarker); declared here because fetchSkill() resets it during setup.
 const tocList = ref<HTMLElement | null>(null)
 const marker = ref({ top: 0, height: 0, visible: false, animate: false })
 
-const fileUrl = computed(() => markdownUrl(slug.value))
-const downloadHref = computed(() => downloadUrl(slug.value))
-const installCommand = computed(() =>
-  `curl --create-dirs -fsSL ${window.location.origin}${downloadHref.value} -o .claude/skills/${slug.value}/SKILL.md`
-)
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const formatSize = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`)
 const toc = computed(() => skill.value?.toc ?? [])
-const others = computed(() => (skills.value ?? []).filter(s => s.slug !== slug.value).slice(0, 3))
+// Related skills (same category or tags) from the API; otherwise the first few others.
+const others = computed(() => skill.value?.related.length
+  ? skill.value.related
+  : (skills.value ?? []).filter(s => s.slug !== slug.value).slice(0, 3))
+const allChangelog = ref(false)
+const shownChangelog = computed(() => (allChangelog.value ? skill.value?.changelog ?? [] : (skill.value?.changelog ?? []).slice(0, 3)))
 
 useHead({
   title: () => (skill.value ? `${skill.value.title} · ${SKILLS_SEO.suffix}` : status.value === 'missing' ? `Skill not found · ${SKILLS_SEO.suffix}` : SKILLS_SEO.suffix),
@@ -226,18 +244,13 @@ const fetchSkill = async () => {
   const id = ++request
   status.value = 'loading'
   skill.value = null
-  fileText.value = null
+  allChangelog.value = false
   marker.value = { top: 0, height: 0, visible: false, animate: false }
   try {
     const data = await getSkill(slug.value)
     if (id !== request) return
     skill.value = data
     status.value = 'ready'
-    // Fetch the file now, so "Copy SKILL.md" can copy straight away (some browsers only allow
-    // clipboard writes right inside the click).
-    $fetch<string>(fileUrl.value, { responseType: 'text' })
-      .then(text => { if (id === request) fileText.value = text })
-      .catch(() => {})
     await nextTick()
     afterRender()
   } catch (e: any) {
@@ -252,43 +265,6 @@ watch(slug, () => {
 })
 fetchSkill()
 load() // for "More skills"
-
-/* ---------------- Copying ---------------- */
-
-const copied = ref<'file' | 'command' | 'code' | null>(null)
-let copiedTimer: ReturnType<typeof setTimeout> | undefined
-const flash = (what: 'file' | 'command' | 'code') => {
-  copied.value = what
-  clearTimeout(copiedTimer)
-  copiedTimer = setTimeout(() => { copied.value = null }, 1800)
-}
-
-const writeClipboard = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // Older browsers / non-secure contexts.
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
-    document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    area.remove()
-    return ok
-  }
-}
-
-const copyText = async (text: string, what: 'command' | 'code') => {
-  if (await writeClipboard(text)) flash(what)
-}
-
-const copyFile = async () => {
-  const text = fileText.value ?? (await $fetch<string>(fileUrl.value, { responseType: 'text' }).catch(() => null))
-  if (text && (await writeClipboard(text))) flash('file')
-}
 
 /* ---------------- Guide body ---------------- */
 
@@ -392,7 +368,6 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onResize)
-  clearTimeout(copiedTimer)
 })
 </script>
 
@@ -404,6 +379,17 @@ onUnmounted(() => {
 }
 @keyframes skillFade {
   from { opacity: 0; }
+}
+
+/* Changelog notes use the guide's typography, a size smaller and without the outer margins. */
+.changelog-body {
+  font-size: 0.875rem;
+}
+.changelog-body > :first-child {
+  margin-top: 0;
+}
+.changelog-body > :last-child {
+  margin-bottom: 0;
 }
 
 /* 1px tall, stretched to the active link with scaleY, so the slide only animates transform. */

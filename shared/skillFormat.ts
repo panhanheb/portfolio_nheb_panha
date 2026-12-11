@@ -32,6 +32,8 @@ const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 export const RESERVED_SKILL_SLUGS = new Set([
   'categories', 'tags', 'search', 'manage', 'import', 'api', 'admin', 'image', 'images', 'assets',
   'fonts', 'favicon', 'sitemap', 'robots', 'feed', 'rss', 'new', 'edit', 'download',
+  // Pages of the skills site (pages/skills/**) and the registry API.
+  'dashboard', 'docs', 'about', 'login', 'auth', 'favorites', 'installed', 'registry', 'stats', 'skills',
 ])
 
 /** The sections registry.md recommends, in order. */
@@ -128,11 +130,15 @@ const parseScalar = (raw: string): string | string[] => {
 
 const isSkippable = (l: Line) => !l.text || l.text.startsWith('#')
 
-const parseList = (lines: Line[], i: number, indent: number): [string[], number] => {
+/** Lines the reader could not make sense of, collected while parsing (shown by the validators). */
+type Problems = string[]
+
+const parseList = (lines: Line[], i: number, indent: number, problems: Problems = []): [string[], number] => {
   const list: string[] = []
   while (i < lines.length) {
     const l = lines[i]!
     if (isSkippable(l)) { i++; continue }
+    if (l.indent > indent) { problems.push(`Unexpected indentation: "${l.text.slice(0, 40)}"`); i++; continue }
     if (l.indent !== indent || !/^-(\s|$)/.test(l.text)) break
     const v = parseScalar(l.text.slice(1))
     list.push(Array.isArray(v) ? v.join(', ') : v)
@@ -141,7 +147,7 @@ const parseList = (lines: Line[], i: number, indent: number): [string[], number]
   return [list, i]
 }
 
-const parseMap = (lines: Line[], i: number, indent: number): [YamlMap, number] => {
+const parseMap = (lines: Line[], i: number, indent: number, problems: Problems = []): [YamlMap, number] => {
   const map: YamlMap = {}
   while (i < lines.length) {
     const l = lines[i]!
@@ -149,8 +155,14 @@ const parseMap = (lines: Line[], i: number, indent: number): [YamlMap, number] =
     if (l.indent < indent) break
     const m = l.indent === indent ? l.text.match(/^("[^"]*"|'[^']*'|[^:]+?)\s*:(?:\s+(.*))?$/) : null
     i++
-    if (!m) continue
+    if (!m) {
+      problems.push(l.indent > indent
+        ? `Unexpected indentation: "${l.text.slice(0, 40)}"`
+        : `Not a "key: value" line: "${l.text.slice(0, 40)}"`)
+      continue
+    }
     const key = unquote(m[1]!)
+    if (Object.prototype.hasOwnProperty.call(map, key)) problems.push(`"${key}" appears twice.`)
     const rest = (m[2] ?? '').trim()
 
     if (/^[|>][+-]?$/.test(rest)) {
@@ -178,7 +190,7 @@ const parseMap = (lines: Line[], i: number, indent: number): [YamlMap, number] =
     while (j < lines.length && isSkippable(lines[j]!)) j++
     const next = lines[j]
     if (next && (next.indent > indent || (next.indent === indent && /^-(\s|$)/.test(next.text)))) {
-      const [value, after] = /^-(\s|$)/.test(next.text) ? parseList(lines, j, next.indent) : parseMap(lines, j, next.indent)
+      const [value, after] = /^-(\s|$)/.test(next.text) ? parseList(lines, j, next.indent, problems) : parseMap(lines, j, next.indent, problems)
       map[key] = value
       i = after
     } else {
@@ -198,6 +210,9 @@ export interface SkillFileMeta {
   category?: string
   tags?: string[]
   featured?: boolean
+  /** Agent Skills optional fields. */
+  license?: string
+  compatibility?: string
 }
 
 export interface ParsedSkillFile {
@@ -207,6 +222,8 @@ export interface ParsedSkillFile {
   /** Everything after the frontmatter (the "# " heading included). */
   body: string
   hasFrontmatter: boolean
+  /** Frontmatter lines that aren't valid YAML for a skill (tabs, stray lines, duplicate keys). */
+  yamlProblems: string[]
 }
 
 /** Read a SKILL.md file (or plain Markdown without frontmatter). */
@@ -214,9 +231,12 @@ export const parseSkillFile = (text: string): ParsedSkillFile => {
   const src = text.replace(/\r\n?/g, '\n')
   const m = src.match(FRONTMATTER)
   let data: YamlMap = {}
+  const yamlProblems: string[] = []
   if (m) {
-    const lines = m[1]!.split('\n').map(raw => ({ raw, indent: raw.match(/^ */)![0].length, text: raw.trim() }))
-    data = parseMap(lines, 0, 0)[0]
+    const rawLines = m[1]!.split('\n')
+    if (rawLines.some(raw => /^ *\t/.test(raw))) yamlProblems.push('Tabs are not allowed for indentation in YAML. Use spaces.')
+    const lines = rawLines.map(raw => ({ raw, indent: raw.match(/^ */)![0].length, text: raw.trim() }))
+    data = parseMap(lines, 0, 0, yamlProblems)[0]
   }
   const body = (m ? src.slice(m[0].length) : src).replace(/^\n+/, '')
   const nested = typeof data.metadata === 'object' && !Array.isArray(data.metadata) ? data.metadata : {}
@@ -232,8 +252,10 @@ export const parseSkillFile = (text: string): ParsedSkillFile => {
     category: str(pick('category')),
     tags: tags === undefined || typeof tags === 'object' && !Array.isArray(tags) ? undefined : cleanTags(tags),
     featured: str(pick('featured'))?.toLowerCase() === 'true' || undefined,
+    license: str(data.license),
+    compatibility: str(data.compatibility),
   }
-  return { meta, title: splitTitle(body).title, body, hasFrontmatter: !!m }
+  return { meta, title: splitTitle(body).title, body, hasFrontmatter: !!m, yamlProblems }
 }
 
 /** A YAML scalar: plain when that is safe, otherwise double-quoted (JSON strings are valid YAML). */
@@ -392,4 +414,71 @@ export const validateSkill = (s: SkillCheckInput): SkillCheck => {
     warnings,
     sections: TEMPLATE_SECTIONS.map(name => ({ name, present: have.has(name.toLowerCase()) })),
   }
+}
+
+/* ------------------------- Whole-file check (GitHub, CLI) ------------------------- */
+
+export interface SkillFileCheck {
+  /** The parsed file (meta, title, body). */
+  parsed: ParsedSkillFile
+  /** The skill can't be listed or installed. */
+  errors: string[]
+  /** Worth fixing, never blocking. */
+  warnings: string[]
+}
+
+/** Agent Skills spec limits (agentskills.io/specification). */
+export const SKILL_COMPATIBILITY_MAX = 500
+/** SKILL.md is read whole by the agent: past this many lines, move detail into references/. */
+export const SKILL_RECOMMENDED_LINES = 500
+/** Refuse SKILL.md files bigger than this. */
+export const SKILL_FILE_MAX_BYTES = 512 * 1024
+
+/**
+ * Check a complete SKILL.md (frontmatter and body) against the Agent Skills format:
+ * `name` matches the folder, `description` says what the skill does, `metadata.version` is a
+ * semantic version, the YAML parses, the body has instructions. Used on every file read from
+ * the GitHub repository and by the CLI before it writes anything to disk.
+ */
+export const checkSkillFile = (text: string, folderName?: string): SkillFileCheck => {
+  const errors: string[] = []
+  const warnings: string[] = []
+  const bytes = new TextEncoder().encode(text).length
+  const parsed = parseSkillFile(text)
+  const { meta } = parsed
+
+  if (bytes > SKILL_FILE_MAX_BYTES) errors.push(`SKILL.md is ${Math.round(bytes / 1024)} KB; the limit is ${SKILL_FILE_MAX_BYTES / 1024} KB.`)
+  if (!parsed.hasFrontmatter) {
+    errors.push('SKILL.md must start with YAML frontmatter between "---" lines (name and description).')
+    return { parsed, errors, warnings }
+  }
+  for (const p of parsed.yamlProblems.slice(0, 5)) errors.push(`Frontmatter: ${p}`)
+
+  const name = meta.name ?? ''
+  if (!name) errors.push('Frontmatter needs a `name`.')
+  else if (name.length > SKILL_SLUG_MAX) errors.push(`\`name\` is longer than ${SKILL_SLUG_MAX} characters.`)
+  else if (!SKILL_SLUG_PATTERN.test(name)) errors.push('`name` may only use lowercase letters, digits and single hyphens (no leading or trailing hyphen).')
+  else if (RESERVED_SKILL_SLUGS.has(name)) errors.push(`\`name\` "${name}" is reserved by the skills site.`)
+  if (name && folderName !== undefined && name !== folderName) errors.push(`\`name\` ("${name}") must match its folder name ("${folderName}").`)
+
+  const description = meta.description ?? ''
+  if (!description) errors.push('Frontmatter needs a `description`: what the skill does and when to use it.')
+  else if (description.length > SKILL_DESCRIPTION_MAX) errors.push(`\`description\` is longer than ${SKILL_DESCRIPTION_MAX} characters.`)
+  else if (description.length < 50) warnings.push('The description is short. Agents pick skills by it, so say what it does and when to use it.')
+
+  if (meta.compatibility && meta.compatibility.length > SKILL_COMPATIBILITY_MAX) errors.push(`\`compatibility\` is longer than ${SKILL_COMPATIBILITY_MAX} characters.`)
+  if (meta.version === undefined) warnings.push('No `metadata.version`; the registry shows it as 1.0.0.')
+  else if (!SEMVER.test(meta.version)) errors.push(`\`metadata.version\` "${meta.version}" is not a version like 1.0.0.`)
+  if (meta.tags && meta.tags.length > 20) warnings.push('More than 20 tags; only the first 20 are used.')
+
+  const body = parsed.body
+  if (!body.trim()) errors.push('SKILL.md has no instructions below the frontmatter.')
+  else {
+    const lines = body.split('\n').length
+    if (lines > SKILL_RECOMMENDED_LINES) warnings.push(`SKILL.md body is ${lines} lines; keep it under ${SKILL_RECOMMENDED_LINES} and move detail into references/.`)
+    const fences = body.split('\n').filter(l => /^\s*```/.test(l)).length
+    if (fences % 2) warnings.push('A ``` code block is never closed.')
+    if (!proseLines(body).some(({ line }) => /^##\s+\S/.test(line))) warnings.push('Split the instructions into sections with "## " headings.')
+  }
+  return { parsed, errors, warnings }
 }

@@ -1,0 +1,322 @@
+# Nheb Panha Skills Registry
+
+The skills registry is part of this Nuxt app. It is served on `skill.<domain>` (https://skill.nhebpanha.cyou), next to the portfolio on `<domain>` and `km.<domain>`. This file covers how it works, how to set it up, how to test it, and how to release the CLI.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Skills repository | GitHub `panhanheb/nhebpanha-skills` (starting content in `packages/nhebpanha-skills/`) | The source of truth: `skills/<name>/SKILL.md` + references, a generated `registry/skills.json`, and CI that validates every push |
+| Website | `app/pages/skills/**` | Marketplace, skill pages, categories, search, docs, about, developer dashboard |
+| API | `server/api/skills/**`, `server/api/registry/**` | Public read API, admin curation and publishing, GitHub webhook, install counts |
+| CLI | `packages/cli/` (npm: `panha-skills`) | `npx panha-skills search / list / info / add / update / remove / agents / dashboard` |
+| Shared code | `shared/*.ts` | Validators and formats used by the site, the API and the CLI alike |
+| Database | Supabase (`supabase_schema.sql`, sections 10 and 11) | Dashboard-authored skills, categories, curation, favorites, installed lists, install counts |
+
+GitHub stores the skill files. The database stores only what GitHub can't: who favorited what, install counts, curation switches, and skills written in /admin before they are published to GitHub.
+
+---
+
+## 1. Architecture
+
+```mermaid
+flowchart LR
+  subgraph GitHub["GitHub: panhanheb/nhebpanha-skills"]
+    Repo["skills/&lt;name&gt;/SKILL.md<br/>references/, CHANGELOG.md"]
+    Index["registry/skills.json<br/>(built by CI)"]
+    CI["Actions: validate on PR,<br/>rebuild index on push"]
+  end
+
+  subgraph Worker["Cloudflare Worker (Nuxt / Nitro)"]
+    Snap["Repo snapshot<br/>(codeload tarball, in memory)"]
+    Reg["Merged registry<br/>GitHub > Supabase > bundled"]
+    API["/api/skills, /api/registry"]
+    Hook["/api/github/webhook"]
+    Tele["/api/telemetry/install"]
+  end
+
+  subgraph Supabase
+    DB[("skills, categories,<br/>skill_curation, skill_installs,<br/>skill_favorites, user_installed_skills")]
+  end
+
+  Site["skill.nhebpanha.cyou<br/>(Vue SPA)"]
+  CLI["npx panha-skills"]
+  Agents[".claude/skills, .agents/skills,<br/>.cursor/skills, ..."]
+
+  Repo --> CI --> Index
+  Repo -- "push" --> Hook --> Snap
+  Repo -- "tar.gz" --> Snap --> Reg
+  DB --> Reg --> API --> Site
+  Site -- "favorites, installed (RLS)" --> DB
+  CLI -- "raw index + tar.gz" --> GitHub
+  CLI -- "anonymous count" --> Tele --> DB
+  CLI --> Agents
+```
+
+### Reading GitHub without hitting rate limits
+
+The Worker never lists files through the REST API. It downloads the whole repository as one archive from `codeload.github.com/<repo>/tar.gz/<branch>`. That endpoint has no API quota, and the commit id is in the archive header. The archive is unpacked in memory (`shared/tar.ts`), and only `skills/**` and `registry/skills.json` are kept. The snapshot is served stale-while-revalidate:
+
+- **With `NUXT_GITHUB_TOKEN`:** one conditional request (ETag) every 60 s checks whether the branch moved. A `304` response costs nothing.
+- **Without a token:** the archive is downloaded again at most every 5 minutes.
+- **With the webhook:** a push refreshes it at once.
+- **On failure:** the last good snapshot keeps being served, and /admin shows the error.
+
+Every `skills/*/SKILL.md` becomes a skill, whether or not `registry/skills.json` lists it yet. New skills appear before CI has rebuilt the index. Each file is checked by `server/utils/githubRegistry.ts`:
+
+- valid UTF-8
+- a valid frontmatter whose `name` matches the folder
+- safe relative paths
+- allowed file types
+- size limits
+
+Invalid skills are left out and listed in /admin.
+
+### Merging sources
+
+`server/utils/skillRegistry.ts` builds the registry with a 30 s cache. The cache is cleared when the snapshot changes.
+
+1. **GitHub skills** come first. They are `installable`: the CLI can install them.
+2. **Supabase skills** (written in /admin) are added for slugs GitHub doesn't have. If the database isn't set up, the bundled `agent/*.md` files are used instead.
+3. **`skill_curation`** applies the admin's *featured* override and *hidden* switch.
+4. **Stats** come from `skill_public_stats()`: installs, installs in the last 7 days, and favorites.
+
+### The CLI
+
+The CLI reads `raw.githubusercontent.com/<repo>/<ref>/registry/skills.json` for search, list and info. It downloads the same tarball for installs. Neither uses the GitHub API, and no token is needed. Each install:
+
+1. Every path in the archive is checked (`shared/skillPath.ts`). Links, `..`, absolute paths, hidden files and unknown file types are dropped.
+2. `SKILL.md` is validated (`shared/skillFormat.ts`, the same code as the site and CI).
+3. For each chosen agent, the skill folder is written to a temporary sibling folder with mode `0644`, then swapped in with one rename. Nothing downloaded is ever executed.
+4. An existing folder is replaced only when the lockfile shows it is an unchanged earlier install. Otherwise the CLI asks first, or needs `--force`. Symbolic links are never written through or deleted.
+5. The lockfile records the version, commit, the folder per agent and a SHA-256 of every file. `update` and `remove` use it to detect local edits.
+
+Agent folders come from one table, `shared/agents.ts`, used by the CLI, the website's install panel and the docs page. Supporting a new agent means adding one entry:
+
+| Agent | `--agent` | Project | Global |
+| --- | --- | --- | --- |
+| Claude Code | `claude-code` | `.claude/skills` | `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`) |
+| OpenAI Codex | `codex` | `.agents/skills` | `~/.agents/skills` |
+| Cursor | `cursor` | `.cursor/skills` | `~/.cursor/skills` |
+| OpenCode | `opencode` | `.opencode/skills` | `~/.config/opencode/skills` (or `$XDG_CONFIG_HOME/opencode/skills`) |
+| GitHub Copilot | `github-copilot` | `.github/skills` | `~/.copilot/skills` (or `$COPILOT_HOME/skills`) |
+| Gemini CLI | `gemini-cli` | `.gemini/skills` | `~/.gemini/skills` |
+| Other agents | `universal` | `.agents/skills` | `~/.agents/skills` |
+
+---
+
+## 2. Folder structure
+
+```text
+shared/
+  agents.ts            agent adapters (folders, detection)
+  registry.ts          repo/ref validation, skills.json format, URLs, install commands, changelogs
+  skillFormat.ts       SKILL.md parser + checkSkillFile() (Agent Skills spec rules)
+  skillPath.ts         safe relative paths, allowed file types, size limits
+  tar.ts               bounded tar reader (Worker and CLI)
+  semver.ts            version comparison
+  installedLink.ts     codec for the `panha-skills dashboard` import link
+  skills.ts            API types (SkillSummary, SkillDetail, RegistryStatus, ...)
+server/
+  utils/github.ts          snapshot download/cache, Git Data API commits, webhook signature check
+  utils/githubRegistry.ts  snapshot -> validated skills + issues for /admin
+  utils/skillRegistry.ts   merge GitHub + Supabase + curation + stats; search, sort, related
+  utils/rateLimit.ts       per-IP sliding window (+ optional Cloudflare rate-limit binding)
+  middleware/rateLimit.ts  limits per route group
+  api/skills/              public list/detail/download (+ admin CRUD from section 10)
+  api/skills/[slug]/github.post.ts   admin: publish a Supabase skill to GitHub
+  api/registry/            public registry JSON; admin status, refresh, curation, delete-from-GitHub
+  api/github/webhook.post.ts         push webhook (HMAC-verified)
+  api/telemetry/install.post.ts      anonymous CLI install counts
+app/
+  pages/skills/            index, [slug], categories, search, tags/[tag], docs, about,
+                           dashboard/{index,installed,favorites}
+  components/registry/     InstallPanel, CommandLine, FavoriteButton, Pagination, SignIn, UserMenu, DashboardNav
+  components/admin/GitHubRegistry.vue   /admin → Skills: repository status and curation
+  composables/             useAgentSkills, useSkillsAuth, useSkillFavorites, useInstalledSkills, useClipboard
+packages/
+  cli/                     the panha-skills npm package (see packages/cli/README.md)
+  nhebpanha-skills/        starting content of the GitHub skills repository (also the test fixture)
+tests/                     unit tests (shared validators, GitHub reader, skills repo check)
+```
+
+---
+
+## 3. Database
+
+Run `supabase_schema.sql` in the Supabase SQL editor. The whole file is idempotent and safe to re-run. Section 10 creates the dashboard skills tables; section 11 adds the registry tables:
+
+| Table / function | Purpose | Access (RLS) |
+| --- | --- | --- |
+| `skill_curation (slug, featured, hidden)` | Admin overrides for any skill, including GitHub ones | Public read; admins write |
+| `skill_installs (slug, source, agents, created_at)` | One row per CLI install or site download | Admins read; written only by `record_skill_install()` |
+| `skill_favorites (user_id, slug)` | A signed-in user's favorites | Own rows only |
+| `user_installed_skills (user_id, slug, agent, scope, version)` | A user's imported installed list | Own rows only |
+| `record_skill_install(slug, agents[], source)` | Validated insert (SECURITY DEFINER), callable with the anon key | anon, authenticated |
+| `skill_public_stats()` | Installs (all time and 7 days) and favorites per slug | anon, authenticated |
+
+Admin rights come only from `public.admin_users` through `is_admin()`. Every admin policy checks it, so opening sign-ups for the developer dashboard gives new users nothing beyond their own favorites and installed rows.
+
+---
+
+## 4. Setup
+
+### 4.1 Create the skills repository
+
+`packages/nhebpanha-skills/` is the starting content: 5 skills, the index builder, CI, schema and README. Create the GitHub repository from it once:
+
+```bash
+cp -r packages/nhebpanha-skills ../nhebpanha-skills
+cd ../nhebpanha-skills
+git init -b main
+npm run check                     # validates all skills, checks the index is current
+git add . && git commit -m "Initial skills"
+gh repo create panhanheb/nhebpanha-skills --public --source . --push
+```
+
+From then on, edit skills in that repository. The copy here stays as the test fixture.
+
+The workflow commits the rebuilt index itself; its job asks for `contents: write`. If you protect `main`, allow GitHub Actions to push to it, or change the workflow to open a pull request instead.
+
+### 4.2 Environment variables
+
+Set these in `.env` locally and under **Worker → Settings → Variables and Secrets** in Cloudflare. Mark the token and webhook secret as *Secret*.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `NUXT_PUBLIC_SKILLS_REPO` | no | `owner/name` of the skills repository (default `panhanheb/nhebpanha-skills`; `off` disables GitHub) |
+| `NUXT_PUBLIC_SKILLS_BRANCH` | no | Branch to serve (default `main`) |
+| `NUXT_GITHUB_TOKEN` | recommended | Fine-grained token for **only** the skills repository. *Contents: Read* gives cheap update checks; *Contents: Read and write* enables /admin's "Publish to GitHub" and "Remove from GitHub". Server-only, never sent to the browser |
+| `NUXT_GITHUB_WEBHOOK_SECRET` | recommended | Secret shared with the repository's push webhook. Without it the webhook route answers 404 |
+| `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Already used by the portfolio |
+
+### 4.3 Webhook (instant updates)
+
+In the skills repository, go to **Settings → Webhooks → Add webhook** and fill in:
+
+- **Payload URL:** `https://skill.nhebpanha.cyou/api/github/webhook`
+- **Content type:** `application/json`
+- **Secret:** the value of `NUXT_GITHUB_WEBHOOK_SECRET`
+- **Events:** *Just the push event*
+
+GitHub sends a `ping` first, and the route answers `pong`. The signature is verified with HMAC-SHA256 before the body is read as JSON. Pushes to other branches or repositories are ignored.
+
+### 4.4 Developer accounts (dashboard sync)
+
+Favorites and the installed list work without an account, stored in the browser. To sync them across devices:
+
+1. **Supabase → Authentication → Providers → GitHub:** enable it. Create a GitHub OAuth app whose callback URL is `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. **Authentication → URL Configuration → Redirect URLs:** add `https://skill.nhebpanha.cyou/**` (and `http://skill.localhost:3000/**` for local work).
+3. **Authentication → Providers → Email:** allow new users to sign up, so the email code creates accounts. The portfolio's /admin still uses `shouldCreateUser: false`, and admin rights still come only from `admin_users`.
+
+If sign-ups stay closed, the site says so, and everything keeps working in the browser.
+
+### 4.5 Optional: Cloudflare rate-limit binding
+
+The API limits requests per IP in memory per Worker isolate, which is enough for one region. For a global limit, add a [Workers Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) named `RATE_LIMITER` in `wrangler.jsonc`. `server/utils/rateLimit.ts` uses it when present:
+
+```jsonc
+"ratelimits": [
+  { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } }
+]
+```
+
+---
+
+## 5. Managing skills (/admin → Skills)
+
+The **GitHub registry** card shows:
+
+- the repository, the commit being served, and when it was read
+- whether the token and webhook are configured, and the GitHub API quota left
+- every problem found in the repository (invalid frontmatter, unsafe files, a stale index)
+
+For each skill you can:
+
+- set **Featured** (auto / yes / no)
+- switch **Listed** off, to hide the skill from lists, search and the sitemap while keeping its page reachable
+- **Remove from GitHub**, which deletes the folder in one commit; people who installed the skill keep their copy
+
+The **Written in the dashboard** list is the Supabase editor from section 10: drafts, versions, categories. **Publish to GitHub** commits a skill's `SKILL.md` and a new `CHANGELOG.md` entry, taken from the version's change notes, to `skills/<slug>/` in one commit. The commit fails cleanly if the branch moved meanwhile. The skill becomes installable at once, and CI adds it to the index.
+
+Releasing a new version of a GitHub skill:
+
+1. Raise `metadata.version`.
+2. Add a `## [x.y.z] - YYYY-MM-DD` section to `CHANGELOG.md`.
+3. Push.
+
+The site shows the new version within a minute, and `npx panha-skills update` picks it up.
+
+---
+
+## 6. Security
+
+| Requirement | How |
+| --- | --- |
+| Validate GitHub content | `checkSkillFile()` on every SKILL.md (site, CI, CLI); strict UTF-8; `unsafeSkillPath()` on every file; per-file, per-skill and archive size caps; bounded tar and gzip readers |
+| Never execute downloaded instructions | The CLI only writes files (mode 0644) and never spawns processes. Scripts are flagged in the CLI output and on the skill page. The site renders Markdown with raw HTML escaped |
+| Prevent directory traversal | Path rules reject `..`, absolute and drive paths, backslashes, hidden and device names. Every write is checked to stay inside the skill folder, and the skill folder inside the agent folder. Lockfile paths are never trusted for deletes: folders are recomputed from the agent table |
+| Avoid overwriting without permission | Lockfile hashes detect local edits. A confirmation prompt or `--force` is required. `--yes` alone never overwrites edited or foreign folders |
+| Validate YAML frontmatter | The parser reports duplicate keys, tabs, bad indentation and non key-value lines as errors |
+| No arbitrary shell | The server has no shell access. The CLI never runs a shell. The skills repo's index builder calls `git` with `execFileSync` (no shell) |
+| Protect admin endpoints | `requireSkillAdmin()` checks the Supabase session and `is_admin()`. RLS enforces the same in the database |
+| Rate limiting | `server/middleware/rateLimit.ts`, per IP: 20/min for chat and contact; 30/min for telemetry and admin GitHub actions; 60/min for skill writes and the webhook; 300/min for everything else. Over the limit: `429` with `Retry-After` |
+| Never expose secrets | The GitHub token and webhook secret live in server-only `runtimeConfig`, never under `public`, and are never logged. GitHub authentication failures come back as a plain `502` |
+| Webhook authenticity | `crypto.subtle.verify` (constant-time HMAC-SHA256) over the raw body, with a 5 MB cap |
+| Telemetry privacy | Only skill names, agent ids and the CLI version are sent. Sending is off in CI, with `DO_NOT_TRACK`, `PANHA_SKILLS_TELEMETRY=0`, `--no-telemetry`, and for custom repositories. Only installable registry skills are counted |
+
+---
+
+## 7. Testing
+
+```bash
+npm test                 # vitest: shared validators, tar reader, GitHub reader, skills-repo check, CLI end to end
+npm run typecheck        # nuxi typecheck (vue-tsc)
+npm run skills:check     # validate packages/nhebpanha-skills and its index
+npm --prefix packages/cli run typecheck
+npm run build            # production build (Cloudflare preset)
+```
+
+The CLI's end-to-end tests (`packages/cli/test/cli.test.ts`) build real `.tar.gz` archives from `packages/nhebpanha-skills/` and mock `fetch`, so they need no network. They cover:
+
+- install for several agents, re-install, local edits, foreign folders and `--force`
+- symbolic-link destinations
+- malicious archives (`..`, `.env`, `.exe`, links)
+- updates, remove, and tampered lockfiles
+- the offline index cache, telemetry rules, and the dashboard link
+
+Manual checks before a release:
+
+1. `node packages/cli/bin/panha-skills.js add flutter-development --agent claude-code` in an empty folder. Then edit the installed `SKILL.md`, run `add` again, and confirm the CLI asks before replacing it.
+2. Open `/admin`, then the Skills tab, then the GitHub registry card. The commit, token and webhook should show as set.
+3. Push a change to a skill. The webhook delivery shows `200` in GitHub, and the site shows the change.
+
+---
+
+## 8. Deployment
+
+Nothing changes from the portfolio's deployment: Cloudflare builds and deploys on every push to `main`.
+
+1. Run section 11 of `supabase_schema.sql`.
+2. Add the variables from section 4.2 to the Worker.
+3. Make sure `skill.nhebpanha.cyou` is in the `routes` of `wrangler.jsonc` (it is).
+4. After deploying, open `https://skill.nhebpanha.cyou/api/registry` and check that `repository.commit` is set.
+
+---
+
+## 9. Publishing the CLI to npm
+
+The package is `packages/cli`. Its build bundles `src/` and the shared validators into one dependency-free `dist/index.js`.
+
+```bash
+cd packages/cli
+npm install
+npm test                       # runs the root vitest suite for the CLI
+npm version patch              # or minor / major; updates package.json
+npm pack --dry-run             # check the tarball: bin/, dist/, README.md, LICENSE only
+npm login
+npm publish --access public    # prepublishOnly runs typecheck + build
+```
+
+- Check the name is free first: `npm view panha-skills` should return `404`.
+- Test the packed CLI before publishing: `npm pack`, then `npx ./panha-skills-<version>.tgz --help` in another folder.
+- For signed provenance, publish from a GitHub Actions workflow with `id-token: write` and `npm publish --provenance --access public`.
+- After publishing, `npx panha-skills@latest --version` should print the new version. The website's install commands use `npx panha-skills`, so they pick up the latest version automatically.
