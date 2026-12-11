@@ -37,6 +37,16 @@
       <button type="button" class="btn-secondary mt-4 !rounded-none" @click="loadIndex(true)">Try again</button>
     </div>
 
+    <!-- Nothing published yet -->
+    <div v-else-if="index && !index.sections.length" class="bracketed docs-in mt-10 border border-line px-6 py-14 text-center">
+      <p class="docs-label">// 00 pages · nothing published yet</p>
+      <p class="mt-3 text-xl font-semibold tracking-tight text-on-surface">The manual is being written</p>
+      <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-on-surface-variant">
+        Topics and pages appear here as soon as they're published in
+        <NuxtLink to="/admin" class="font-medium text-on-surface underline decoration-primary decoration-[1.5px] underline-offset-4 transition-colors hover:text-primary">Admin → Docs</NuxtLink>.
+      </p>
+    </div>
+
     <!-- 01 ── GETTING STARTED, then its topics -->
     <section
       v-for="(section, si) in index?.sections ?? []"
@@ -89,7 +99,7 @@ useHead({ title: DOCS_SEO.title, meta: [{ name: 'description', content: DOCS_SEO
 const minutesOf = (t: DocTopicSummary) => t.pages.reduce((n, p) => n + (p.minutes || 0), 0)
 const first = computed(() => topics.value[0] ?? null)
 
-/** The newest page edit (docs from /admin have dates; files don't). */
+/** The newest page edit. */
 const rev = computed(() => {
   const dates = topics.value.flatMap(t => t.pages.map(p => p.updatedAt)).filter((d): d is string => !!d).sort()
   return dates.length ? dates[dates.length - 1]!.slice(0, 10) : ''

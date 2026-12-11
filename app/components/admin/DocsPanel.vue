@@ -9,9 +9,6 @@
         </p>
       </div>
       <div v-if="!missingTables" class="flex flex-wrap gap-2">
-        <button class="btn-secondary" :disabled="importing || loading" @click="importDialog = true">
-          <span class="material-symbols-outlined text-[18px]">download</span>Import bundled docs
-        </button>
         <button class="btn-primary" :disabled="loading" @click="openTopic()">
           <span class="material-symbols-outlined text-[18px]">add</span>New topic
         </button>
@@ -21,17 +18,16 @@
     <p v-if="notice" class="mt-4 rounded-lg border px-4 py-2.5 text-sm" :class="noticeClass" role="status">{{ notice.text }}</p>
 
     <!-- What the site shows right now -->
-    <div v-if="liveSource" class="card mt-6 flex flex-wrap items-center gap-3 px-5 py-4 text-sm">
-      <span class="flex h-9 w-9 items-center justify-center rounded-lg" :class="liveSource === 'database' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-sky-500/10 text-sky-600 dark:text-sky-400'">
-        <span class="material-symbols-outlined text-[20px]">{{ liveSource === 'database' ? 'database' : 'folder_open' }}</span>
+    <div v-if="livePages !== null && !missingTables && !loading && topics.length" class="card mt-6 flex flex-wrap items-center gap-3 px-5 py-4 text-sm">
+      <span class="flex h-9 w-9 items-center justify-center rounded-lg" :class="livePages ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'">
+        <span class="material-symbols-outlined text-[20px]">{{ livePages ? 'public' : 'visibility_off' }}</span>
       </span>
       <p class="min-w-0 flex-1 text-on-surface-variant">
-        <template v-if="liveSource === 'database'">
-          The docs site shows the <strong class="text-on-surface">published topics and pages below</strong>. Changes appear within 30 seconds.
+        <template v-if="livePages">
+          The docs site shows <strong class="text-on-surface">{{ livePages }} published {{ livePages === 1 ? 'page' : 'pages' }}</strong>. Changes appear within 30 seconds.
         </template>
         <template v-else>
-          The docs site shows the <strong class="text-on-surface">bundled files in content/docs</strong>
-          ({{ bundledPages }} pages). It switches to the database as soon as a page here is published in a published topic.
+          <strong class="text-on-surface">Nothing is live yet.</strong> The docs site stays empty until a page is published in a published topic.
         </template>
       </p>
     </div>
@@ -47,8 +43,8 @@
         <div class="min-w-0 flex-1 text-sm text-on-surface-variant">
           <p class="text-base font-semibold text-on-surface">One step before you can add docs here</p>
           <p class="mt-1">
-            Your Supabase project doesn't have the docs tables yet. Create them once, and then you can write, import and publish docs from this page.
-            Until then the docs site keeps serving the files in <code class="font-mono">content/docs</code>.
+            Your Supabase project doesn't have the docs tables yet. Create them once, and then you can write and publish docs from this page.
+            Until then the docs site is empty.
           </p>
 
           <ol class="mt-5 space-y-4">
@@ -82,7 +78,7 @@
               <span class="step-no">3</span>
               <div class="min-w-0 flex-1">
                 <p class="font-medium text-on-surface">Come back and check</p>
-                <p class="mt-0.5">Then import the bundled docs or add your own.</p>
+                <p class="mt-0.5">Then start your first topic.</p>
                 <button class="btn-primary mt-2" :disabled="loading" @click="recheck">
                   <span class="material-symbols-outlined text-[18px]">refresh</span>Check again
                 </button>
@@ -95,12 +91,12 @@
 
     <div v-else-if="!topics.length" class="card mt-6 px-6 py-12 text-center text-sm text-on-surface-variant">
       <span class="material-symbols-outlined text-3xl opacity-50">menu_book</span>
-      <p class="mt-2 text-base font-semibold text-on-surface">No docs in the database yet</p>
-      <p class="mt-1">Import the bundled docs{{ bundledPages ? ` (${bundledPages} pages)` : '' }} to edit them here, or start your own topic.</p>
+      <p class="mt-2 text-base font-semibold text-on-surface">No docs yet</p>
+      <p class="mx-auto mt-1 max-w-md">
+        Start with a topic, such as Flutter: it gets its own entry in the docs sidebar. Then add its pages;
+        the first one is the topic's overview. Publish both to put them on {{ docsHost }}.
+      </p>
       <div class="mt-5 flex flex-wrap justify-center gap-2">
-        <button class="btn-secondary" :disabled="importing" @click="importDialog = true">
-          <span class="material-symbols-outlined text-[18px]">download</span>Import bundled docs
-        </button>
         <button class="btn-primary" @click="openTopic()">
           <span class="material-symbols-outlined text-[18px]">add</span>New topic
         </button>
@@ -268,7 +264,7 @@
           </div>
         </fieldset>
         <div class="sm:col-span-2">
-          <span class="label">Cover image <span class="font-normal text-on-surface-variant">(optional: replaces the laptop illustration on the overview)</span></span>
+          <span class="label">Cover image <span class="font-normal text-on-surface-variant">(optional: shown under the title of the topic's overview)</span></span>
           <AdminImageUpload v-model="topicCover" folder="docs" />
         </div>
         <label>
@@ -289,28 +285,6 @@
           <button type="submit" class="btn-primary" :disabled="savingTopic || topicIssues.length > 0">{{ savingTopic ? 'Saving…' : 'Save topic' }}</button>
         </div>
       </form>
-    </AdminModal>
-
-    <!-- Import -->
-    <AdminModal :open="importDialog" title="Import bundled docs" @close="importDialog = false">
-      <div class="space-y-4 text-sm text-on-surface-variant">
-        <p>
-          Copies the topics and pages in <code class="font-mono">content/docs</code> ({{ bundledPages || 'the bundled' }} pages) into the database,
-          so you can edit them here. Nothing is overwritten: a topic or page that already exists (same slug) is skipped.
-        </p>
-        <label class="flex items-start gap-3 rounded-lg border border-line p-3">
-          <input v-model="importPublished" type="checkbox" class="mt-0.5 rounded border-line text-primary focus:ring-primary" />
-          <span>
-            <span class="block font-medium text-on-surface">Publish what's imported</span>
-            The site switches to the database right away and looks the same. Leave this off to import drafts and publish them yourself;
-            the bundled files stay live until then.
-          </span>
-        </label>
-        <div class="flex justify-end gap-2 border-t border-line pt-4">
-          <button type="button" class="btn-secondary" @click="importDialog = false">Cancel</button>
-          <button type="button" class="btn-primary" :disabled="importing" @click="runImport">{{ importing ? 'Importing…' : 'Import' }}</button>
-        </div>
-      </div>
     </AdminModal>
 
     <AdminDocPageEditor
@@ -341,7 +315,7 @@ import {
 } from '~/composables/useDocsAdmin'
 
 const emit = defineEmits<{ changed: [] }>()
-const { listTopics, listPages, saveTopic, setStatus, reorder, removeRow, importBundled } = useDocsAdmin()
+const { listTopics, listPages, saveTopic, setStatus, reorder, removeRow } = useDocsAdmin()
 const { docsUrl } = useDocs()
 
 const topics = ref<DocTopicRow[]>([])
@@ -350,8 +324,8 @@ const loading = ref(true)
 const busy = ref(false)
 const missingTables = ref(false)
 const open = reactive(new Set<string>())
-const liveSource = ref<DocsIndex['source'] | null>(null)
-const bundledPages = ref(0)
+/** Pages the docs site shows right now (null: unknown). */
+const livePages = ref<number | null>(null)
 
 const docsHome = computed(() => docsUrl('/'))
 const docsHost = computed(() => {
@@ -395,14 +369,10 @@ const pagesOf = (topicId: string) => pages.value.filter(p => p.topic_id === topi
 
 const loadSource = async () => {
   try {
-    const [index, bundled] = await Promise.all([
-      $fetch<DocsIndex>('/api/docs', { query: { t: Date.now() } }),
-      $fetch<{ topics: { pages: unknown[] }[] }>('/api/docs/bundled'),
-    ])
-    liveSource.value = index.source
-    bundledPages.value = bundled.topics.reduce((n, t) => n + t.pages.length, 0)
+    const index = await $fetch<DocsIndex>('/api/docs', { query: { t: Date.now() } })
+    livePages.value = index.sections.reduce((n, s) => n + s.topics.reduce((m, t) => m + t.pages.length, 0), 0)
   } catch {
-    liveSource.value = null
+    livePages.value = null
   }
 }
 
@@ -446,7 +416,7 @@ const recheck = async () => {
   notice.value = null
   await load()
   if (missingTables.value) flash(false, 'The docs tables are still missing. Run the SQL, wait a few seconds, then check again.')
-  else if (!notice.value) flash(true, 'Docs tables found. Import the bundled docs or start a new topic.')
+  else if (!notice.value) flash(true, 'Docs tables found. Start your first topic with "New topic".')
 }
 
 const toggle = (id: string) => (open.has(id) ? open.delete(id) : open.add(id))
@@ -644,30 +614,6 @@ const onPageSaved = (row: DocPageRow) => {
 }
 const closePage = () => {
   pageEdit.value = null
-}
-
-/* --------------------------------- Import --------------------------------- */
-const importDialog = ref(false)
-const importPublished = ref(true)
-const importing = ref(false)
-
-const runImport = async () => {
-  importing.value = true
-  try {
-    const r = await importBundled(importPublished.value ? 'published' : 'draft')
-    importDialog.value = false
-    await load()
-    const parts = [`Imported ${r.topicsAdded} ${r.topicsAdded === 1 ? 'topic' : 'topics'} and ${r.pagesAdded} ${r.pagesAdded === 1 ? 'page' : 'pages'}.`]
-    if (r.skipped.length) parts.push(`${r.skipped.length} already existed and were left as they are.`)
-    if (r.issues.length) parts.push(`${r.issues.length} bundled ${r.issues.length === 1 ? 'file has' : 'files have'} problems: ${r.issues.slice(0, 3).join('; ')}${r.issues.length > 3 ? '…' : ''}`)
-    flash(true, parts.join(' '), 10000)
-    emit('changed')
-  } catch (e: any) {
-    flash(false, `Import stopped: ${docsErrorMessage(e)} What was imported before the error is kept; run it again to add the rest.`, 10000)
-    await load()
-  } finally {
-    importing.value = false
-  }
 }
 
 onMounted(load)

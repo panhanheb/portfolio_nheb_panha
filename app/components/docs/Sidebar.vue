@@ -1,7 +1,8 @@
 <template>
   <nav class="flex flex-col" aria-label="Documentation">
-    <!-- $ find docs… (opens the search palette) -->
+    <!-- $ find docs… (opens the search palette; the mobile bar has its own) -->
     <button
+      v-if="search"
       type="button"
       class="group flex w-full items-center gap-2 border border-line bg-background px-3 py-2.5 text-left font-mono text-[13px] text-on-surface-variant transition-colors hover:border-on-surface-variant/40 hover:text-on-surface"
       aria-haspopup="dialog"
@@ -13,7 +14,7 @@
     </button>
 
     <!-- Contents -->
-    <div class="bracketed mt-4 flex min-h-0 flex-1 flex-col border border-line bg-background">
+    <div class="bracketed flex min-h-0 flex-1 flex-col border border-line bg-background" :class="search ? 'mt-4' : ''">
       <div class="flex items-center justify-between border-b border-line px-3 py-2">
         <span class="docs-label">// contents</span>
         <span v-if="index" class="docs-label tabular-nums">{{ topics.length }} · {{ pageCount }}</span>
@@ -27,6 +28,7 @@
           The docs couldn't be loaded.
           <button type="button" class="font-medium text-primary underline underline-offset-4" @click="loadIndex(true)">Try again</button>
         </p>
+        <p v-else-if="!index?.sections.length" class="px-3 py-2 font-mono text-[12px] text-on-surface-variant">// no pages published yet</p>
 
         <div v-for="(section, si) in index?.sections ?? []" :key="section.name" :class="si ? 'mt-3' : ''">
           <!-- 01 ── GETTING STARTED -->
@@ -84,9 +86,8 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-between border-t border-line px-3 py-2">
+      <div class="flex items-center border-t border-line px-3 py-2">
         <a :href="portfolioHref" class="docs-label transition-colors hover:text-on-surface">← portfolio</a>
-        <span v-if="index" class="docs-label" :title="index.source === 'bundled' ? 'Served from content/docs until docs are published in /admin' : 'Published in /admin'">src · {{ index.source === 'bundled' ? 'files' : 'db' }}</span>
       </div>
     </div>
   </nav>
@@ -96,6 +97,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { pad, useDocs } from '~/composables/useDocs'
 
+withDefaults(defineProps<{ search?: boolean }>(), { search: true })
 defineEmits<{ navigate: [] }>()
 
 const { index, failed, loadIndex, searchOpen, portfolioUrl, topics, pageCount, topicNumber } = useDocs()

@@ -1,81 +1,36 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildBundledDocs, checkDocTopic, docInternalLinks, docReadingMinutes, parseDocFile } from '#shared/docs'
-import { proseLines, renderMarkdown } from '#shared/markdown'
+import { checkDocTopic, docReadingMinutes, parseDocFile } from '#shared/docs'
+import { renderMarkdown } from '#shared/markdown'
 import { highlight } from '#shared/highlight'
+import { docPageDetail, docsIndex, searchDocs, type DocsData } from '../server/utils/docsCore'
 
-const ROOT = join(__dirname, '..', 'content', 'docs')
-const manifest = JSON.parse(readFileSync(join(ROOT, 'docs.json'), 'utf8'))
-const read = (topic: string, page: string) => {
-  const file = join(ROOT, topic, `${page}.md`)
-  return existsSync(file) ? readFileSync(file, 'utf8') : null
-}
-const bundled = buildBundledDocs(manifest, read)
-const pages = bundled.topics.flatMap(t => t.pages.map((p, i) => ({ topic: t, page: p, overview: i === 0 })))
-
-/** The ":::name" blocks of a body, outside code fences: names in order and whether they all close. */
-const directives = (body: string) => {
-  const names: string[] = []
-  let depth = 0
-  for (const { line } of proseLines(body)) {
-    const open = line.match(/^\s*:::\s*([a-z]+)/)
-    if (open) { names.push(open[1]!); depth++ }
-    else if (/^\s*:::\s*$/.test(line)) depth--
-  }
-  return { names, balanced: depth === 0 }
-}
-
-describe('bundled docs (content/docs)', () => {
-  it('reads every topic and page listed in docs.json', () => {
-    expect(bundled.issues).toEqual([])
-    expect(bundled.topics.length).toBeGreaterThan(0)
-    for (const t of bundled.topics) expect(t.pages.length, t.slug).toBeGreaterThan(0)
+describe('docs: what the site shows', () => {
+  const topic = (slug: string, pages: string[]) => ({
+    slug,
+    title: slug.toUpperCase(),
+    description: '',
+    section: 'Frameworks',
+    icon: 'description',
+    tags: [],
+    related: [],
+    coverImage: null,
+    pages: pages.map(p => ({ slug: p, title: p, summary: '', body: `## ${p}\n\nText about ${p}.\n`, updatedAt: null })),
   })
 
-  it('has a title, a summary and sections on every page', () => {
-    for (const { topic, page } of pages) {
-      const where = `${topic.slug}/${page.slug}.md`
-      expect(page.title, where).not.toBe('')
-      expect(page.summary.length, `${where}: summary`).toBeGreaterThan(20)
-      expect(page.summary.length, `${where}: summary`).toBeLessThanOrEqual(300)
-      expect(proseLines(page.body).some(({ line }) => /^#\s/.test(line)), `${where}: no "# " heading in the body`).toBe(false)
-      expect(proseLines(page.body).filter(({ line }) => /^##\s/.test(line)).length, `${where}: "## " sections`).toBeGreaterThanOrEqual(2)
-    }
+  it('is empty until a page is published (no docs ship with the code)', () => {
+    const none: DocsData = { topics: [] }
+    expect(docsIndex(none)).toEqual({ sections: [] })
+    expect(docPageDetail(none, 'flutter', 'installation')).toBeNull()
+    expect(searchDocs(none, 'flutter')).toEqual([])
   })
 
-  it('links only to pages that exist', () => {
-    const known = new Set(bundled.topics.flatMap(t => [`/${t.slug}`, ...t.pages.map(p => `/${t.slug}/${p.slug}`)]))
-    for (const { topic, page } of pages) {
-      for (const link of docInternalLinks(page.body)) expect(known.has(link), `${topic.slug}/${page.slug}.md links to ${link}`).toBe(true)
-    }
-  })
-
-  it('uses only known, closed ::: blocks, valid cards and named code languages', () => {
-    for (const { topic, page, overview } of pages) {
-      const where = `${topic.slug}/${page.slug}.md`
-      const { names, balanced } = directives(page.body)
-      expect(balanced, `${where}: every ::: block is closed`).toBe(true)
-      for (const name of names) expect(['steps', 'cards', 'note', 'info', 'tip', 'warning', 'danger'], `${where}: :::${name}`).toContain(name)
-      if (overview && topic.pages.length > 1) expect(names, `${where}: the overview links to the topic's pages with :::cards`).toContain('cards')
-
-      const { html } = renderMarkdown(page.body, { mode: 'doc' })
-      expect(html, `${where}: no ":::" left in the output`).not.toMatch(/(^|>)\s*:::/m)
-      // Every list item inside :::cards became a card.
-      for (const block of page.body.matchAll(/^:::cards\n([\s\S]*?)^:::$/gm)) {
-        const items = block[1]!.split('\n').filter(l => /^\s*[-*+]\s/.test(l)).length
-        const cards = renderMarkdown(`:::cards\n${block[1]}:::`, { mode: 'doc' }).html.match(/class="doc-card"/g)?.length ?? 0
-        expect(cards, `${where}: cards`).toBe(items)
-      }
-      for (const m of page.body.matchAll(/^\s*```(.*)$/gm)) {
-        // Opening fences name a language; closing fences are bare.
-        if (m[1]!.trim()) expect(m[1]!.trim(), where).toMatch(/^[\w+#.-]+$/)
-      }
-      const fences = page.body.match(/^\s*```/gm)?.length ?? 0
-      expect(fences % 2, `${where}: code fences are closed`).toBe(0)
-      const opening = [...page.body.matchAll(/^\s*```(.*)$/gm)].filter((_, k) => k % 2 === 0)
-      for (const o of opening) expect(o[1]!.trim(), `${where}: every code block names its language`).not.toBe('')
-    }
+  it('leaves out topics without published pages', () => {
+    const data: DocsData = { topics: [topic('empty', []), topic('flutter', ['overview', 'installation'])] }
+    expect(docsIndex(data).sections.flatMap(s => s.topics.map(t => t.slug))).toEqual(['flutter'])
+    expect(docPageDetail(data, 'empty', 'overview')).toBeNull()
+    expect(docPageDetail(data, 'flutter', 'installation')?.prev?.page).toBe('overview')
   })
 })
 
@@ -92,16 +47,6 @@ describe('docs: model', () => {
     expect(checkDocTopic({ ...ok, icon: '<svg>' }).join()).toMatch(/Icon/)
     expect(checkDocTopic({ ...ok, related: ['flutter'] }).join()).toMatch(/itself/)
     expect(checkDocTopic({ ...ok, coverImage: 'javascript:alert(1)' }).join()).toMatch(/https/)
-  })
-
-  it('reports missing pages and unknown related topics instead of failing', () => {
-    const result = buildBundledDocs(
-      { topics: [{ slug: 'a', title: 'A', section: 'S', related: ['nope'], pages: ['one', 'two'] }] },
-      (_t, p) => (p === 'one' ? '---\ntitle: One\n---\n\nHi.\n' : null),
-    )
-    expect(result.topics[0]!.pages.map(p => p.slug)).toEqual(['one'])
-    expect(result.topics[0]!.related).toEqual([])
-    expect(result.issues.join(' ')).toMatch(/two\.md is missing.*related topics not found: nope/)
   })
 })
 

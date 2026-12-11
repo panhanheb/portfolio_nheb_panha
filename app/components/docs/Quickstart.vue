@@ -2,14 +2,14 @@
   <!-- Always dark: a stack switch over the command that starts a project, with a copy cell -->
   <div v-if="stacks.length" class="dark bracketed border border-zinc-800 bg-[#0e0e11] text-zinc-100">
     <div class="flex items-stretch border-b border-zinc-800">
-      <span class="flex items-center px-4 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400">// quickstart</span>
-      <div class="ml-auto flex" role="tablist" aria-label="Stack">
+      <span class="hidden items-center px-4 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 sm:flex">// quickstart</span>
+      <div class="flex flex-1 sm:ml-auto sm:flex-none" role="tablist" aria-label="Stack">
         <button
           v-for="s in stacks"
           :key="s.topic"
           type="button"
           role="tab"
-          class="border-l border-zinc-800 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors"
+          class="flex-1 border-l border-zinc-800 px-3.5 py-2 font-mono first:border-l-0 sm:flex-none sm:first:border-l text-[11px] uppercase tracking-[0.1em] transition-colors"
           :class="s.topic === active ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400 hover:bg-white/[0.06] hover:text-white'"
           :aria-selected="s.topic === active"
           @click="active = s.topic"
@@ -37,7 +37,7 @@ import { computed, ref } from 'vue'
 import { useDocs } from '~/composables/useDocs'
 import { writeClipboard } from '~/composables/useClipboard'
 
-/** The same commands as each topic's installation page. */
+/** A stack's command to start a project; shown once its topic has an "installation" page. */
 const STACKS = [
   { topic: 'flutter', name: 'Flutter', command: 'flutter create my_app' },
   { topic: 'laravel', name: 'Laravel', command: 'laravel new my-app' },

@@ -342,7 +342,7 @@ const onPaste = (e: ClipboardEvent) => {
   }
 }
 
-/** Read a page file (frontmatter + Markdown, as in content/docs) into the form. */
+/** Read a page file (frontmatter + Markdown, see DOCS.md) into the form. */
 const onFilePicked = async (e: Event) => {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]

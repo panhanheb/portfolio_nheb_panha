@@ -4,10 +4,8 @@ import type { SkillHeading } from './skills'
  * Panha Docs (doc.<domain>): developer documentation in topics ("Flutter") made of pages
  * ("Introduction", "Installation"). Topics are grouped into sidebar sections ("Frameworks").
  *
- * Two sources (server/utils/docs.ts):
- *   - database  doc_topics / doc_pages, written in /admin -> Docs (supabase_schema.sql, section 13)
- *   - bundled   content/docs in this repository: docs.json (topics and page order) and
- *               <topic>/<page>.md, shown until the database has published docs
+ * Written in /admin -> Docs and stored in doc_topics / doc_pages (supabase_schema.sql, section 13);
+ * server/utils/docs.ts serves the published ones. How to write them: DOCS.md.
  *
  * Shared by the server, the docs site and the admin editor, so all three check the same rules.
  */
@@ -28,13 +26,10 @@ export const DOC_LIMITS = {
   tag: 30,
   related: 6,
   bodyChars: 200_000,
-  topics: 200,
-  pages: 100,
 } as const
 
 export const DOC_STATUSES = ['draft', 'published'] as const
 export type DocStatus = (typeof DOC_STATUSES)[number]
-export type DocsSource = 'database' | 'bundled'
 
 export const DOCS_SEO = {
   title: 'Panha Docs: personal developer documentation',
@@ -43,9 +38,6 @@ export const DOCS_SEO = {
   /** Appended to each page's title. */
   suffix: 'Panha Docs',
 }
-
-/** Where the bundled pages live on GitHub (the docs pages' "edit" link while they come from content/docs). */
-export const DOCS_SOURCE_URL = 'https://github.com/panhanheb/portfolio_nheb_panha/blob/main/content/docs'
 
 /** Reading time of a page body in minutes (about 220 words a minute; code counts as words). */
 export const docReadingMinutes = (body: string) =>
@@ -86,7 +78,7 @@ export interface DocSection {
 
 /** GET /api/docs: everything the sidebar, the home page and the search need. */
 export interface DocsIndex {
-  source: DocsSource
+  /** Empty until a page is published in a published topic. */
   sections: DocSection[]
 }
 
@@ -219,21 +211,12 @@ export const cleanDocList = (value: unknown): string[] => {
 /** "/flutter/installation" and "/flutter/installation#run-the-app": links between docs pages. */
 export const DOC_INTERNAL_LINK = /^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?\/?(?:#[\w-]*)?$/
 
-/** The internal links of a page ("/flutter/installation"), without their #anchors. */
-export const docInternalLinks = (body: string): string[] => {
-  const links = new Set<string>()
-  for (const m of body.matchAll(/\]\((\/[^)\s]*)\)/g)) {
-    const url = m[1]!
-    if (DOC_INTERNAL_LINK.test(url)) links.add(url.replace(/#.*$/, '').replace(/\/$/, ''))
-  }
-  return [...links]
-}
-
-/* ------------------------------ Bundled docs ------------------------------- */
+/* -------------------------------- Page files -------------------------------- */
 
 /**
- * A page file of content/docs: optional frontmatter ("title:", "summary:") between --- lines,
- * then Markdown. A leading "# Title" is used as the title when the frontmatter has none.
+ * A page written as a .md file (the admin editor's "Import .md"): optional frontmatter
+ * ("title:", "summary:") between --- lines, then Markdown. A leading "# Title" is used as the
+ * title when the frontmatter has none.
  */
 export const parseDocFile = (text: string): { title: string; summary: string; body: string } => {
   let rest = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
@@ -253,84 +236,4 @@ export const parseDocFile = (text: string): { title: string; summary: string; bo
     rest = rest.slice(h1[0].length)
   }
   return { title, summary: meta.summary ?? meta.description ?? '', body: rest.replace(/^\n+/, '').replace(/\s+$/, '') + '\n' }
-}
-
-export interface BundledDocPage extends DocPageInput {}
-export interface BundledDocTopic extends DocTopicInput {
-  pages: BundledDocPage[]
-}
-
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-
-/**
- * Read content/docs: docs.json lists the topics in order, each with its pages in order;
- * `read(topic, page)` returns content/docs/<topic>/<page>.md (or null). Invalid topics and pages
- * are left out and reported in `issues`, so one broken file never takes the site down.
- */
-export const buildBundledDocs = (
-  manifest: unknown,
-  read: (topic: string, page: string) => string | null
-): { topics: BundledDocTopic[]; issues: string[] } => {
-  const issues: string[] = []
-  const list = (manifest as { topics?: unknown } | null)?.topics
-  if (!Array.isArray(list)) return { topics: [], issues: ['docs.json has no "topics" list.'] }
-
-  const topics: BundledDocTopic[] = []
-  const seen = new Set<string>()
-  for (const raw of list.slice(0, DOC_LIMITS.topics)) {
-    const t = (raw ?? {}) as Record<string, unknown>
-    const topic: BundledDocTopic = {
-      slug: str(t.slug),
-      title: str(t.title),
-      description: str(t.description),
-      section: str(t.section) || 'General',
-      icon: str(t.icon) || 'description',
-      tags: cleanDocList(t.tags),
-      related: cleanDocList(t.related),
-      coverImage: str(t.coverImage) || null,
-      pages: [],
-    }
-    const problems = checkDocTopic(topic)
-    if (seen.has(topic.slug)) problems.push('Another topic already uses this slug.')
-    if (problems.length) {
-      issues.push(`topic "${topic.slug || '?'}": ${problems.join(' ')}`)
-      continue
-    }
-    seen.add(topic.slug)
-
-    const pageSlugs = Array.isArray(t.pages) ? t.pages.slice(0, DOC_LIMITS.pages) : []
-    const seenPages = new Set<string>()
-    for (const p of pageSlugs) {
-      const slug = str(p)
-      if (!DOC_SLUG_PATTERN.test(slug) || seenPages.has(slug)) {
-        issues.push(`${topic.slug}: page "${slug}" is not a valid, unique slug.`)
-        continue
-      }
-      const text = read(topic.slug, slug)
-      if (text === null) {
-        issues.push(`${topic.slug}/${slug}.md is missing.`)
-        continue
-      }
-      const { title, summary, body } = parseDocFile(text)
-      const page = { slug, title, summary, body }
-      const pageProblems = checkDocPage(page)
-      if (pageProblems.length) {
-        issues.push(`${topic.slug}/${slug}.md: ${pageProblems.join(' ')}`)
-        continue
-      }
-      seenPages.add(slug)
-      topic.pages.push(page)
-    }
-    if (!topic.pages.length) issues.push(`topic "${topic.slug}" has no pages, so it isn't shown.`)
-    topics.push(topic)
-  }
-
-  // Related topics must exist.
-  const slugs = new Set(topics.map(t => t.slug))
-  for (const t of topics) {
-    const missing = t.related.filter(r => !slugs.has(r))
-    if (missing.length) issues.push(`topic "${t.slug}": related topics not found: ${missing.join(', ')}.`)
-    t.related = t.related.filter(r => slugs.has(r))
-  }
-  return { topics, issues }
 }

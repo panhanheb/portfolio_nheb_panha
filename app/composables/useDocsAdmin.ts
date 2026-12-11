@@ -1,5 +1,5 @@
 import { useSupabase } from '~/composables/useSupabase'
-import type { BundledDocTopic, DocStatus } from '#shared/docs'
+import type { DocStatus } from '#shared/docs'
 
 /** A row of public.doc_topics (supabase_schema.sql, section 13). */
 export interface DocTopicRow {
@@ -31,13 +31,6 @@ export interface DocPageRow {
 
 export type DocTopicFields = Omit<DocTopicRow, 'id' | 'updated_at'>
 export type DocPageFields = Omit<DocPageRow, 'id' | 'updated_at'> & { body: string }
-
-export interface DocsImportResult {
-  topicsAdded: number
-  pagesAdded: number
-  skipped: string[]
-  issues: string[]
-}
 
 const TOPIC_COLUMNS = 'id, slug, title, description, section, icon, tags, related, cover_image, status, sort, updated_at'
 const PAGE_COLUMNS = 'id, topic_id, slug, title, summary, status, sort, updated_at'
@@ -124,54 +117,5 @@ export const useDocsAdmin = () => {
     if (error) throw error
   }
 
-  /**
-   * Copy the repo's content/docs into the database. Never overwrites: a topic that exists
-   * (same slug) keeps its fields and only gets the pages it doesn't have yet.
-   */
-  const importBundled = async (status: DocStatus): Promise<DocsImportResult> => {
-    const bundled = await $fetch<{ topics: BundledDocTopic[]; issues: string[] }>('/api/docs/bundled')
-    const result: DocsImportResult = { topicsAdded: 0, pagesAdded: 0, skipped: [], issues: bundled.issues }
-    const topics = await listTopics()
-    const pages = await listPages()
-    const bySlug = new Map(topics.map(t => [t.slug, t]))
-    let sort = topics.reduce((max, t) => Math.max(max, t.sort), 0)
-
-    for (const t of bundled.topics) {
-      let row = bySlug.get(t.slug)
-      if (row) {
-        result.skipped.push(`${t.slug} (topic exists)`)
-      } else {
-        sort += 10
-        row = await saveTopic({
-          slug: t.slug,
-          title: t.title,
-          description: t.description,
-          section: t.section,
-          icon: t.icon,
-          tags: t.tags,
-          related: t.related,
-          cover_image: t.coverImage,
-          status,
-          sort,
-        })
-        bySlug.set(t.slug, row)
-        result.topicsAdded++
-      }
-      const have = pages.filter(p => p.topic_id === row!.id)
-      const haveSlugs = new Set(have.map(p => p.slug))
-      let pageSort = have.reduce((max, p) => Math.max(max, p.sort), 0)
-      for (const p of t.pages) {
-        if (haveSlugs.has(p.slug)) {
-          result.skipped.push(`${t.slug}/${p.slug} (page exists)`)
-          continue
-        }
-        pageSort += 10
-        await savePage({ topic_id: row.id, slug: p.slug, title: p.title, summary: p.summary, body: p.body, status, sort: pageSort })
-        result.pagesAdded++
-      }
-    }
-    return result
-  }
-
-  return { listTopics, listPages, getPageBody, saveTopic, savePage, setStatus, reorder, removeRow, importBundled }
+  return { listTopics, listPages, getPageBody, saveTopic, savePage, setStatus, reorder, removeRow }
 }

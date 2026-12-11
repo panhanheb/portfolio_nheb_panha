@@ -45,7 +45,6 @@
           <p class="docs-label flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">
             <span>{{ detail.page.minutes }} min read</span>
             <span v-if="rev">rev <time :datetime="detail.page.updatedAt!">{{ rev }}</time></span>
-            <a v-if="editUrl" :href="editUrl" target="_blank" rel="noopener" class="transition-colors hover:text-on-surface">edit ↗</a>
           </p>
         </div>
 
@@ -129,7 +128,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { DocLink, DocPageDetail } from '#shared/docs'
-import { DOCS_SEO, DOCS_SOURCE_URL } from '#shared/docs'
+import { DOCS_SEO } from '#shared/docs'
 import { pad, useDocs } from '~/composables/useDocs'
 import { writeClipboard } from '~/composables/useClipboard'
 
@@ -137,7 +136,7 @@ definePageMeta({ layout: 'docs' })
 
 const route = useRoute()
 const router = useRouter()
-const { getPage, searchOpen, index, findTopic, topicNumber } = useDocs()
+const { getPage, searchOpen, findTopic, topicNumber } = useDocs()
 
 const topicSlug = computed(() => String(route.params.topic ?? ''))
 const pageSlug = computed(() => String(route.params.page ?? ''))
@@ -160,10 +159,6 @@ const label = computed(() => {
 })
 const lead = computed(() => (detail.value?.page.overview ? detail.value.topic.description || detail.value.page.summary : detail.value?.page.summary) ?? '')
 const rev = computed(() => detail.value?.page.updatedAt?.slice(0, 10) ?? '')
-/** While pages come from content/docs, "edit" opens the file on GitHub. */
-const editUrl = computed(() =>
-  detail.value && index.value?.source === 'bundled' ? `${DOCS_SOURCE_URL}/${detail.value.topic.slug}/${detail.value.page.slug}.md` : '',
-)
 
 useHead({
   title: () => {

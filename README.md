@@ -67,7 +67,7 @@ This repository is my portfolio website.
 * 📬 **Contact form** that saves to Supabase (read it in Admin → Messages)
 * ☁️ Deployed on **Cloudflare Workers** (static assets + server API)
 * 🧩 **Skills Registry** on `skill.` + domain: browse, search and install Agent Skills for Claude Code, Codex, Cursor and more, with the [`panha-skills`](packages/cli/README.md) CLI (`npx panha-skills add nuxt-development`). Skills live in a GitHub repository ([packages/nhebpanha-skills](packages/nhebpanha-skills/README.md)); architecture, setup and deployment are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md)
-* 📚 **Panha Docs** on `doc.` + domain: my developer documentation (Flutter, Laravel, Nuxt, Dart, C++, SQL, PostgreSQL, Supabase, Git, Docker) with search, a table of contents and related pages. Pages ship in [content/docs](content/docs/README.md) and can be edited in **Admin → Docs** once the docs tables exist (section 13 of `supabase_schema.sql`)
+* 📚 **Panha Docs** on `doc.` + domain: my developer documentation (Flutter, Laravel, Nuxt, Dart, C++, SQL, PostgreSQL, Supabase, Git, Docker) with search, a table of contents and related pages. Topics and pages are written and published in **Admin → Docs** once the docs tables exist (section 13 of `supabase_schema.sql`); how to write them is in [DOCS.md](DOCS.md)
 * 🔒 All API keys stay on the server, never in the browser
 
 ### 📁 Project Structure
@@ -78,8 +78,7 @@ app/
   composables/       # useSupabase (projects & articles data), useScrollAnimate
   assets/css/        # design tokens and shared styles
   pages/skills/      # Skills Registry pages (served at the root of skill.<domain>)
-  pages/docs/        # docs site pages (served at the root of doc.<domain>)
-content/docs/        # bundled docs pages (Markdown) and docs.json, see its README
+  pages/docs/        # docs site pages (served at the root of doc.<domain>; content from Admin → Docs)
 server/api/
   chat.post.ts       # AI chat endpoint (Gemini)
   contact.post.ts    # contact form endpoint (saves to Supabase)

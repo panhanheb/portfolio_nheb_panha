@@ -731,13 +731,12 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- =====================================================================
--- 13. DOCS (doc.<domain>, /admin -> Docs; see content/docs/README.md)
+-- 13. DOCS (doc.<domain>, /admin -> Docs; see DOCS.md)
 -- A topic (Flutter, Laravel, ...) sits in a sidebar section and holds
 -- ordered pages; its first page is the overview. Anyone can read
 -- published topics and the published pages of published topics; only
--- admins can write. Until a page is published here, the docs site serves
--- the repo's content/docs. After running this, open /admin -> Docs and
--- use "Import bundled docs" to copy them in.
+-- admins can write. The docs site shows only what is published here:
+-- after running this, open /admin -> Docs and add a topic.
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS public.doc_topics (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -761,7 +760,7 @@ CREATE TABLE IF NOT EXISTS public.doc_pages (
     slug TEXT NOT NULL CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 60),
     title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
     summary TEXT NOT NULL DEFAULT '' CHECK (length(summary) <= 300),
-    body TEXT NOT NULL DEFAULT '' CHECK (length(body) <= 200000),  -- Markdown (see content/docs/README.md)
+    body TEXT NOT NULL DEFAULT '' CHECK (length(body) <= 200000),  -- Markdown (see DOCS.md)
     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
     sort INTEGER NOT NULL DEFAULT 0,             -- order inside the topic; the first page is the overview
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,

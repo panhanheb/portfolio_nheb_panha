@@ -36,7 +36,7 @@
           </button>
         </div>
         <div v-if="contentsOpen" id="docs-contents" class="mt-3">
-          <DocsSidebar @navigate="contentsOpen = false" />
+          <DocsSidebar :search="false" @navigate="contentsOpen = false" />
         </div>
       </div>
 

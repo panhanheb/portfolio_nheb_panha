@@ -7,13 +7,12 @@ import type {
   DocSection,
   DocTopicSummary,
   DocsIndex,
-  DocsSource,
 } from '#shared/docs'
 import { docReadingMinutes } from '#shared/docs'
 import { renderMarkdown, stripInline } from '#shared/markdown'
 
 /*
- * The docs site's data, whatever its source (server/utils/docs.ts loads it): the sidebar index,
+ * The docs site's data (server/utils/docs.ts loads the published docs): the sidebar index,
  * one page with its neighbours, and search. Pure functions with explicit imports, so the tests
  * can use them without Nitro.
  */
@@ -40,7 +39,6 @@ export interface DocsTopicData {
 }
 
 export interface DocsData {
-  source: DocsSource
   /** In sidebar order. Topics without pages are left out of everything public. */
   topics: DocsTopicData[]
 }
@@ -103,7 +101,7 @@ export const docsIndex = (data: DocsData): DocsIndex => {
     if (!section) sections.push((section = { name: t.section, topics: [] }))
     section.topics.push(topicSummary(t))
   }
-  return { source: data.source, sections }
+  return { sections }
 }
 
 /* ---------------------------------- A page ---------------------------------- */
