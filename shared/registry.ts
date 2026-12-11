@@ -12,7 +12,7 @@
  */
 
 /** owner/name of the public skills repository (override with NUXT_PUBLIC_SKILLS_REPO / --repo). */
-export const DEFAULT_SKILLS_REPO = 'panhanheb/nhebpanha-skills'
+export const DEFAULT_SKILLS_REPO = 'panhanheb/myskill'
 export const DEFAULT_SKILLS_BRANCH = 'main'
 
 /** The skills site, used by the CLI for links and anonymous install counts. */

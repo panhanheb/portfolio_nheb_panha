@@ -351,7 +351,7 @@ npx panha-skills update
 npx panha-skills remove nuxt-development
 
 # The same skills through the skills CLI
-npx skills add panhanheb/nhebpanha-skills --skill nuxt-development
+npx skills add panhanheb/myskill --skill nuxt-development
 ```
 
 How the registry reads GitHub, the CLI's safety rules and the setup steps are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md).

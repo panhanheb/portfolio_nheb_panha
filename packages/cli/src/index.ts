@@ -102,7 +102,7 @@ const printError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
   log.error(`Unexpected error: ${message}`)
   if (process.env.PANHA_SKILLS_DEBUG && error instanceof Error && error.stack) console.error(c.dim(error.stack))
-  else console.error(c.dim('  Run again with PANHA_SKILLS_DEBUG=1 for details, and report it at https://github.com/panhanheb/nhebpanha-skills/issues'))
+  else console.error(c.dim('  Run again with PANHA_SKILLS_DEBUG=1 for details, and report it at https://github.com/panhanheb/myskill/issues'))
   return 1
 }
 

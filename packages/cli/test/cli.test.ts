@@ -12,7 +12,7 @@ import { resolveSource } from '../src/services/github'
 import { removeSkillFolder, writeSkillFolder } from '../src/services/installer'
 
 const SKILLS_REPO = fileURLToPath(new URL('../../nhebpanha-skills', import.meta.url))
-const REPO = 'panhanheb/nhebpanha-skills'
+const REPO = 'panhanheb/myskill'
 const COMMIT = 'c'.repeat(40)
 const enc = new TextEncoder()
 /** flutter-development's current version and the next one, read from its SKILL.md (releases don't break the tests). */
@@ -33,7 +33,7 @@ let requests: { url: string; body?: string }[] = []
 
 const realRepo = (): FakeRepo => ({
   index: readFileSync(join(SKILLS_REPO, 'registry', 'skills.json'), 'utf8'),
-  archive: makeTarGz(folderEntries(SKILLS_REPO, 'nhebpanha-skills-main'), COMMIT),
+  archive: makeTarGz(folderEntries(SKILLS_REPO, 'myskill-main'), COMMIT),
 })
 
 const fakeFetch = async (input: string | URL, init?: RequestInit) => {
@@ -254,7 +254,7 @@ describe('panha-skills (end to end, GitHub mocked)', () => {
     expect(output).toMatch(/up to date/)
 
     // Publish the next minor version.
-    const entries = folderEntries(SKILLS_REPO, 'nhebpanha-skills-main').map(e =>
+    const entries = folderEntries(SKILLS_REPO, 'myskill-main').map(e =>
       e.path.endsWith('skills/flutter-development/SKILL.md')
         ? { ...e, data: new TextDecoder().decode(e.data as Uint8Array).replace(`version: "${FLUTTER}"`, `version: "${FLUTTER_NEXT}"`) }
         : e)

@@ -44,7 +44,7 @@ npx panha-skills remove flutter-development
 | `-y, --yes` | Don't ask; use detected agents and defaults. Still never overwrites edited skills |
 | `-f, --force` | Replace or delete skill folders even when they have local changes |
 | `-s, --skill <name>` | A skill to add (same as naming it) |
-| `--repo <owner/name>` | Another skills repository with the same layout (default `panhanheb/nhebpanha-skills`) |
+| `--repo <owner/name>` | Another skills repository with the same layout (default `panhanheb/myskill`) |
 | `--ref <branch\|tag>` | Branch, tag or commit (default `main`) |
 | `--installed` | With `list`: show installed skills |
 | `--json` | Machine-readable output |

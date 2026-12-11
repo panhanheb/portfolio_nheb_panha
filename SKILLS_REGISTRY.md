@@ -4,7 +4,7 @@ The skills registry is part of this Nuxt app. It is served on `skill.<domain>` (
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Skills repository | GitHub `panhanheb/nhebpanha-skills` (starting content in `packages/nhebpanha-skills/`) | The source of truth: `skills/<name>/SKILL.md` + references, a generated `registry/skills.json`, and CI that validates every push |
+| Skills repository | GitHub [`panhanheb/myskill`](https://github.com/panhanheb/myskill) (a copy of its skills in `packages/nhebpanha-skills/` is the test fixture) | The source of truth: `skills/<name>/SKILL.md` + references, a generated `registry/skills.json`, and CI that validates every push |
 | Website | `app/pages/skills/**` | Marketplace, skill pages, categories, search, docs, about, developer dashboard |
 | API | `server/api/skills/**`, `server/api/registry/**` | Public read API, admin curation and publishing, GitHub webhook, install counts |
 | CLI | `packages/cli/` (npm: `panha-skills`) | `npx panha-skills search / list / info / add / update / remove / agents / dashboard` |
@@ -19,7 +19,7 @@ GitHub stores the skill files. The database stores only what GitHub can't: who f
 
 ```mermaid
 flowchart LR
-  subgraph GitHub["GitHub: panhanheb/nhebpanha-skills"]
+  subgraph GitHub["GitHub: panhanheb/myskill"]
     Repo["skills/&lt;name&gt;/SKILL.md<br/>references/, CHANGELOG.md"]
     Index["registry/skills.json<br/>(built by CI)"]
     CI["Actions: validate on PR,<br/>rebuild index on push"]
@@ -161,20 +161,11 @@ Admin rights come only from `public.admin_users` through `is_admin()`. Every adm
 
 ## 4. Setup
 
-### 4.1 Create the skills repository
+### 4.1 The skills repository
 
-`packages/nhebpanha-skills/` is the starting content: 5 skills, the index builder, CI, schema and README. Create the GitHub repository from it once:
+The registry reads the public repository [`panhanheb/myskill`](https://github.com/panhanheb/myskill), branch `main`: `skills/<name>/SKILL.md` plus references, and the index `registry/skills.json`. Edit skills there. To serve another repository, set `NUXT_PUBLIC_SKILLS_REPO` (4.2); it must be public and have the same layout, or the server logs `[skills] GitHub (<repo>@<branch>): GitHub has no public repository …` and the site shows only dashboard-authored skills.
 
-```bash
-cp -r packages/nhebpanha-skills ../nhebpanha-skills
-cd ../nhebpanha-skills
-git init -b main
-npm run check                     # validates all skills, checks the index is current
-git add . && git commit -m "Initial skills"
-gh repo create panhanheb/nhebpanha-skills --public --source . --push
-```
-
-From then on, edit skills in that repository. The copy here stays as the test fixture.
+`packages/nhebpanha-skills/` is an older copy of those skills with an index builder, CI, schema and README. The tests use it as their fixture; the site never serves it.
 
 The workflow commits the rebuilt index itself; its job asks for `contents: write`. If you protect `main`, allow GitHub Actions to push to it, or change the workflow to open a pull request instead.
 
@@ -184,7 +175,7 @@ Set these in `.env` locally and under **Worker → Settings → Variables and Se
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `NUXT_PUBLIC_SKILLS_REPO` | no | `owner/name` of the skills repository (default `panhanheb/nhebpanha-skills`; `off` disables GitHub) |
+| `NUXT_PUBLIC_SKILLS_REPO` | no | `owner/name` of the skills repository (default `panhanheb/myskill`; `off` disables GitHub) |
 | `NUXT_PUBLIC_SKILLS_BRANCH` | no | Branch to serve (default `main`) |
 | `NUXT_GITHUB_TOKEN` | recommended | Fine-grained token for **only** the skills repository. *Contents: Read* gives cheap update checks; *Contents: Read and write* enables /admin's "Publish to GitHub" and "Remove from GitHub". Server-only, never sent to the browser |
 | `NUXT_GITHUB_WEBHOOK_SECRET` | recommended | Secret shared with the repository's push webhook. Without it the webhook route answers 404 |
