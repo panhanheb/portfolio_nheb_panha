@@ -7,17 +7,18 @@
   >
     <nav class="container-page flex h-16 items-center justify-between" aria-label="Main">
       <!-- Logo -->
-      <a href="#hero" class="flex items-center gap-2.5" @click="(e) => scrollToSection(e, '#hero')">
+      <a href="#hero" class="flex shrink-0 items-center gap-2.5" @click="(e) => scrollToSection(e, '#hero')">
         <img src="/logo_test.png" alt="" class="h-8 w-8 rounded-lg bg-zinc-900 object-contain p-1 ring-1 ring-line" />
-        <span class="text-[15px] font-semibold tracking-tight text-on-surface">{{ siteContent.profile.name }}</span>
+        <span class="whitespace-nowrap text-[15px] font-semibold tracking-tight text-on-surface">{{ siteContent.profile.name }}</span>
       </a>
 
-      <!-- Desktop links -->
-      <ul class="hidden items-center gap-0.5 xl:flex 2xl:gap-1">
+      <!-- Desktop links. The bar is capped at max-w-page (72rem) at every desktop width, so the
+           spacing stays the same on wider screens: there is no extra room to spend on it. -->
+      <ul class="hidden items-center gap-0.5 xl:flex">
         <li v-for="link in navLinks" :key="link.href">
           <a
             :href="link.href"
-            class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors 2xl:px-3"
+            class="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium transition-colors"
             :class="activeHref === link.href ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
             :aria-current="activeHref === link.href ? 'true' : undefined"
             @click="(e) => scrollToSection(e, link.href)"
@@ -29,7 +30,7 @@
         <li>
           <a
             :href="agentSkillsHref"
-            class="flex items-center gap-0.5 whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface 2xl:px-3"
+            class="flex items-center gap-0.5 whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
           >
             {{ t('nav.agentSkills') }}
             <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_outward</span>
@@ -38,7 +39,7 @@
       </ul>
 
       <!-- Actions -->
-      <div class="flex items-center gap-2">
+      <div class="flex shrink-0 items-center gap-2">
         <!-- Language: EN / ខ្មែរ -->
         <a
           :href="otherLocaleUrl"
@@ -61,7 +62,7 @@
           <span class="material-symbols-outlined text-[20px]">{{ isDark ? 'light_mode' : 'dark_mode' }}</span>
         </button>
 
-        <a href="#contact" class="btn-primary hidden !px-4 !py-2 sm:inline-flex" @click="(e) => scrollToSection(e, '#contact')">
+        <a href="#contact" class="btn-primary hidden whitespace-nowrap !px-4 !py-2 sm:inline-flex" @click="(e) => scrollToSection(e, '#contact')">
           {{ t('nav.contactMe') }}
         </a>
 
