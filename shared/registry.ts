@@ -120,15 +120,26 @@ export const archiveUrl = (repo: string, ref: string) => `https://codeload.githu
 export interface InstallCommands {
   /** This registry's CLI: `npx panha-skills add <slug>`. Null when the skill isn't in the GitHub repository. */
   panha: string | null
-  /** The open `skills` CLI (skills.sh): `npx skills add owner/repo --skill <slug>`. */
+  /** The open `skills` CLI (skills.sh): `npx skills add owner/repo --skill <slug> -a claude-code`. */
   skills: string | null
   /** No CLI: download SKILL.md with curl into Claude Code's project folder. */
   curl: string
 }
 
+/** The agent install commands name when the reader hasn't picked one. */
+export const DEFAULT_INSTALL_AGENT = 'claude-code'
+
+/**
+ * The `skills` command always names the agent: without -a, `npx skills add` reuses the agents
+ * picked last time (any project), so a skill can land only in .agents/skills, which Claude
+ * Code never reads. Agent ids are the same in both CLIs (shared/agents.ts).
+ */
+export const skillsCliCommand = (repo: string, slug: string, opts: { agent?: string; global?: boolean } = {}) =>
+  `npx skills add ${repo} --skill ${slug} -a ${opts.agent || DEFAULT_INSTALL_AGENT}${opts.global ? ' -g' : ''}`
+
 export const installCommands = (opts: { slug: string; repo: string; installable: boolean; downloadUrl: string }): InstallCommands => ({
   panha: opts.installable ? `npx ${CLI_PACKAGE} add ${opts.slug}` : null,
-  skills: opts.installable ? `npx skills add ${opts.repo} --skill ${opts.slug}` : null,
+  skills: opts.installable ? skillsCliCommand(opts.repo, opts.slug) : null,
   curl: `curl --create-dirs -fsSL ${opts.downloadUrl} -o .claude/skills/${opts.slug}/SKILL.md`,
 })
 

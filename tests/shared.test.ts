@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { AGENTS, agentDirSegments, findAgent } from '#shared/agents'
 import { decodeInstalledLink, encodeInstalledLink } from '#shared/installedLink'
-import { addChangelogEntry, installCommands, isValidRef, isValidRepo, parseChangelog, parseRegistryIndex } from '#shared/registry'
+import { addChangelogEntry, installCommands, isValidRef, isValidRepo, parseChangelog, parseRegistryIndex, skillsCliCommand } from '#shared/registry'
 import { compareVersions, isNewer, isSemver } from '#shared/semver'
 import { checkSkillFile } from '#shared/skillFormat'
 import { isScriptFile, unsafeSkillPath } from '#shared/skillPath'
@@ -170,8 +170,13 @@ describe('registry helpers', () => {
   it('builds install commands', () => {
     const cmds = installCommands({ slug: 'x', repo: 'o/r', installable: true, downloadUrl: 'https://s/api/skills/x/download' })
     expect(cmds.panha).toBe('npx panha-skills add x')
-    expect(cmds.skills).toBe('npx skills add o/r --skill x')
+    // Names the agent: without -a, `npx skills` reuses the last agents picked, which may leave Claude Code out.
+    expect(cmds.skills).toBe('npx skills add o/r --skill x -a claude-code')
     expect(installCommands({ slug: 'x', repo: 'o/r', installable: false, downloadUrl: 'u' }).panha).toBeNull()
+  })
+  it('builds the skills CLI command for any agent, with our agent ids', () => {
+    expect(skillsCliCommand('o/r', 'x', { agent: 'cursor', global: true })).toBe('npx skills add o/r --skill x -a cursor -g')
+    expect(skillsCliCommand('o/r', 'x', { agent: '' })).toBe('npx skills add o/r --skill x -a claude-code')
   })
 })
 

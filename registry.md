@@ -350,8 +350,9 @@ npx panha-skills list --installed
 npx panha-skills update
 npx panha-skills remove nuxt-development
 
-# The same skills through the skills CLI
-npx skills add panhanheb/myskill --skill nuxt-development
+# The same skills through the skills CLI: always name the agent (-a), or it reuses
+# the agents picked last time and Claude Code may not get the skill
+npx skills add panhanheb/myskill --skill nuxt-development -a claude-code
 ```
 
 How the registry reads GitHub, the CLI's safety rules and the setup steps are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md).

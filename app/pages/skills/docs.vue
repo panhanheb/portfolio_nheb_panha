@@ -35,9 +35,11 @@
           </ol>
           <p>
             The open <code>skills</code> CLI works too, because the registry follows the
-            <a href="https://agentskills.io" target="_blank" rel="noopener">Agent Skills</a> layout:
+            <a href="https://agentskills.io" target="_blank" rel="noopener">Agent Skills</a> layout. Name your agent with
+            <code>-a</code> (<code>-g</code> for every project): without it, <code>skills</code> reuses the agents you picked
+            last time, which can leave Claude Code out.
           </p>
-          <RegistryCommandLine :command="`npx skills add ${repo} --skill flutter-development`" />
+          <RegistryCommandLine :command="skillsCliCommand(repo, 'flutter-development')" />
         </section>
 
         <!-- CLI -->
@@ -115,6 +117,31 @@
             <code>universal</code> writes to <code>.agents/skills</code>, the shared folder several agents read. The CLI
             detects an agent from its config folder (for example <code>~/.claude</code>) or an existing skills folder in the
             project; <code>npx panha-skills agents</code> shows what it found.
+          </p>
+        </section>
+
+        <!-- Troubleshooting -->
+        <section id="not-showing" aria-labelledby="h-not-showing">
+          <h2 id="h-not-showing">The agent doesn't see the skill</h2>
+          <ul>
+            <li>
+              <strong>Start a new session.</strong> Agents read their skills folders when a session starts. In Claude Code,
+              <code>/skills</code> lists the skills it loaded.
+            </li>
+            <li>
+              <strong>Check the folder.</strong> Each agent reads only its own folders (table above). Claude Code reads
+              <code>.claude/skills</code> in the project and <code>~/.claude/skills</code>, never <code>.agents/skills</code>.
+              <code>npx panha-skills list --installed</code> shows where each skill is and which agents read it.
+            </li>
+            <li>
+              <strong>Name the agent with the <code>skills</code> CLI.</strong> Without <code>-a</code>,
+              <code>npx skills add</code> installs for the agents you picked last time, in any project. If Claude Code wasn't
+              one of them, the skill only lands in <code>.agents/skills</code>. Install it again for Claude Code:
+            </li>
+          </ul>
+          <RegistryCommandLine :command="skillsCliCommand(repo, 'nuxt-development', { global: true })" />
+          <p>
+            A project install (no <code>-g</code>) is only seen in that project: start the agent from the project's root folder.
           </p>
         </section>
 
@@ -198,7 +225,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { AGENTS, AGENT_IDS } from '#shared/agents'
-import { DEFAULT_SKILLS_REPO, repoUrl } from '#shared/registry'
+import { DEFAULT_SKILLS_REPO, repoUrl, skillsCliCommand } from '#shared/registry'
 import { SKILLS_SEO } from '#shared/skills'
 
 definePageMeta({ layout: 'skills' })
@@ -216,6 +243,7 @@ const SECTIONS = [
   { id: 'quick-start', label: 'Quick start' },
   { id: 'cli', label: 'CLI reference' },
   { id: 'agents', label: 'Agents' },
+  { id: 'not-showing', label: 'Not showing up?' },
   { id: 'skill-format', label: 'SKILL.md format' },
   { id: 'publishing', label: 'Publishing' },
   { id: 'api', label: 'Public API' },

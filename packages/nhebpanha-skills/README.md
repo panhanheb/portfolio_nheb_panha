@@ -20,10 +20,10 @@ npx panha-skills update                          # update installed skills
 npx panha-skills remove flutter-development
 ```
 
-The open `skills` CLI works too:
+The open `skills` CLI works too. Name your agent with `-a` (add `-g` for every project): without it, `skills` installs for the agents you picked last time, and Claude Code only reads `.claude/skills`:
 
 ```bash
-npx skills add panhanheb/nhebpanha-skills --skill flutter-development
+npx skills add panhanheb/myskill --skill flutter-development -a claude-code
 ```
 
 Or copy a folder from `skills/` into your agent's skills folder yourself.

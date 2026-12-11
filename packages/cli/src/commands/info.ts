@@ -1,4 +1,4 @@
-import { parseChangelog, skillTreeUrl, type ChangelogEntry } from '#shared/registry'
+import { parseChangelog, skillsCliCommand, skillTreeUrl, type ChangelogEntry } from '#shared/registry'
 import { isNewer } from '#shared/semver'
 import { fetchRawText } from '../services/github'
 import { findIndexSkill, loadIndex, suggestNames } from '../services/registry'
@@ -84,7 +84,7 @@ export const infoCommand = async (ctx: CommandContext): Promise<number> => {
   log.plain()
   log.plain(c.cyan('Install'))
   log.plain(`  npx panha-skills add ${source.official ? slug : `${source.repo} --skill ${slug}`}`)
-  log.plain(`  npx skills add ${source.repo} --skill ${slug}`)
+  log.plain(`  ${skillsCliCommand(source.repo, slug)}   ${c.dim('(-a: your agent; without it, skills reuses the agents you picked last time)')}`)
 
   if (changelog.length) {
     log.plain()

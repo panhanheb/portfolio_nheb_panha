@@ -49,9 +49,21 @@
 
       <!-- skills CLI (skills.sh) -->
       <template v-else-if="tab === 'skills'">
-        <RegistryCommandLine :command="commands.skills!" />
+        <RegistryCommandLine :command="skillsCommand" />
+        <div class="mt-3 grid grid-cols-[1fr_auto] items-center gap-2">
+          <label class="sr-only" for="skills-agent">Agent</label>
+          <select id="skills-agent" v-model="skillsAgent" class="input !py-1.5 !text-xs">
+            <option v-for="a in AGENTS" :key="a.id" :value="a.id">{{ a.name }}</option>
+          </select>
+          <label class="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-on-surface-variant">
+            <input v-model="skillsGlobal" type="checkbox" class="h-3.5 w-3.5 rounded border-line text-primary focus:ring-primary/30" />
+            All projects
+          </label>
+        </div>
         <p class="mt-3 text-xs leading-relaxed text-on-surface-variant">
-          The open <code class="font-mono">skills</code> CLI from skills.sh reads the same GitHub repository.
+          The open <code class="font-mono">skills</code> CLI from skills.sh reads the same GitHub repository. Keep
+          <code class="font-mono">-a</code>: without it, it reuses the agents you picked last time, and Claude Code only reads
+          <code class="font-mono">.claude/skills</code>.
         </p>
       </template>
 
@@ -117,14 +129,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { AGENTS, agentDirLabel } from '#shared/agents'
-import { DEFAULT_SKILLS_REPO, installCommands } from '#shared/registry'
+import { DEFAULT_INSTALL_AGENT, DEFAULT_SKILLS_REPO, installCommands, skillsCliCommand } from '#shared/registry'
 import type { SkillDetail } from '#shared/skills'
 import { useAgentSkills } from '~/composables/useAgentSkills'
 import { useClipboard } from '~/composables/useClipboard'
 
 /**
  * "Install" box of a skill page: the panha-skills command (with agent and scope options),
- * the skills.sh command, or a manual curl per agent; plus Copy / Download, GitHub and stats.
+ * the skills.sh command (always with -a <agent>), or a manual curl per agent; plus
+ * Copy / Download, GitHub and stats.
  */
 const props = defineProps<{ skill: SkillDetail }>()
 const { markdownUrl, downloadUrl } = useAgentSkills()
@@ -159,7 +172,12 @@ const global = ref(false)
 const panhaCommand = computed(() =>
   [commands.value.panha, agent.value && `--agent ${agent.value}`, global.value && '--global'].filter(Boolean).join(' '))
 
-const manualAgent = ref('claude-code')
+const skillsAgent = ref(DEFAULT_INSTALL_AGENT)
+const skillsGlobal = ref(false)
+const skillsCommand = computed(() =>
+  skillsCliCommand(props.skill.repo ?? DEFAULT_SKILLS_REPO, props.skill.slug, { agent: skillsAgent.value, global: skillsGlobal.value }))
+
+const manualAgent = ref(DEFAULT_INSTALL_AGENT)
 const manualGlobal = ref(false)
 const manualPath = computed(() => {
   const a = AGENTS.find(x => x.id === manualAgent.value) ?? AGENTS[0]!
