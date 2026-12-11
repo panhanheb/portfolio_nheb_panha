@@ -706,3 +706,25 @@ $$;
 
 REVOKE ALL ON FUNCTION public.skill_public_stats() FROM public;
 GRANT EXECUTE ON FUNCTION public.skill_public_stats() TO anon, authenticated;
+
+
+-- =====================================================================
+-- 12. SKILL FILES (see SKILLS_REGISTRY.md)
+-- Extra files of a skill written in /admin (references/*.md and other text
+-- files next to SKILL.md), stored as a JSON array of { path, content }.
+-- They are kept in each version's snapshot, shown on the skill's page, and
+-- committed next to SKILL.md by "Publish to GitHub". Paths, types and sizes
+-- are checked by the server (shared/skillFiles.ts) before they are saved.
+-- The existing policies apply: anyone can read the files of a published
+-- skill; only admins can write them. Needs sections 10 and 11.
+-- =====================================================================
+ALTER TABLE public.skills ADD COLUMN IF NOT EXISTS files JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.skill_versions ADD COLUMN IF NOT EXISTS files JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+ALTER TABLE public.skills DROP CONSTRAINT IF EXISTS skills_files_is_array;
+ALTER TABLE public.skills ADD CONSTRAINT skills_files_is_array CHECK (jsonb_typeof(files) = 'array');
+ALTER TABLE public.skill_versions DROP CONSTRAINT IF EXISTS skill_versions_files_is_array;
+ALTER TABLE public.skill_versions ADD CONSTRAINT skill_versions_files_is_array CHECK (jsonb_typeof(files) = 'array');
+
+-- Let PostgREST see the new columns right away.
+NOTIFY pgrst, 'reload schema';

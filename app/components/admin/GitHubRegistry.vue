@@ -125,6 +125,16 @@
                 </button>
               </td>
               <td class="whitespace-nowrap px-3 py-2.5 text-right">
+                <button
+                  v-if="s.source === 'github' && canEdit"
+                  type="button"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface"
+                  :aria-label="`Edit ${s.title} and its files in the dashboard`"
+                  :title="`Edit ${s.title} and its files in the dashboard`"
+                  @click="emit('edit', s)"
+                >
+                  <span class="material-symbols-outlined text-[18px]">edit</span>
+                </button>
                 <a v-if="s.repoUrl" :href="s.repoUrl" target="_blank" rel="noopener" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-on-surface-variant hover:bg-surface hover:text-on-surface" :aria-label="`${s.title} on GitHub`">
                   <span class="material-symbols-outlined text-[18px]">open_in_new</span>
                 </a>
@@ -144,7 +154,8 @@
         </table>
       </div>
       <p class="mt-3 text-xs text-on-surface-variant">
-        Featured and Listed apply to the website only. To change a skill's files, edit it in the repository (or publish a database skill below with "Publish to GitHub").
+        Featured and Listed apply to the website only. To change a GitHub skill's text or its reference files,
+        use <span class="material-symbols-outlined align-middle text-[14px]">edit</span> to copy it into the dashboard, then "Publish to GitHub" from its menu below.
       </p>
     </template>
   </section>
@@ -159,7 +170,11 @@ import { useSkillAdmin } from '~/composables/useSkillAdmin'
  * /admin → Skills: the GitHub repository the registry reads (commit, configuration, problems
  * found in it), and the website's curation of each skill (featured, listed).
  */
-const emit = defineEmits<{ changed: [] }>()
+defineProps<{
+  /** The dashboard's skills tables are ready, so a GitHub skill can be copied there to edit. */
+  canEdit?: boolean
+}>()
+const emit = defineEmits<{ changed: []; edit: [skill: RegistryStatusSkill] }>()
 const api = useSkillAdmin()
 
 const status = ref<RegistryStatus | null>(null)

@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import type { AdminSkill, AdminSkillCategory, AdminSkillVersion, SkillInput, SkillStatus } from '#shared/skills'
 import { SKILL_SLUG_PATTERN, buildSkillFile, cleanTags, slugify, validateSkill, type SkillIssue } from '#shared/skillFormat'
+import { checkSkillFiles, readSkillFiles } from '#shared/skillFiles'
 
 /*
  * Admin side of the skills registry: every write goes through these helpers, called by the
@@ -54,6 +55,19 @@ export const failWith = (error: { code?: string; message: string }, duplicate = 
   throw createError({ statusCode: 500, statusMessage: 'Database error', message: error.message })
 }
 
+/** skills.files / skill_versions.files don't exist yet (section 12 of supabase_schema.sql not run). */
+export const isMissingFilesColumn = (error: { code?: string; message?: string } | null | undefined) =>
+  !!error && (error.code === 'PGRST204' || error.code === '42703') && /\bfiles\b/.test(error.message ?? '')
+
+const filesMissing = (): never => {
+  throw createError({
+    statusCode: 503,
+    statusMessage: 'Skill files not set up',
+    message: 'Storing files with a skill needs section 12 of supabase_schema.sql. Run it in the Supabase SQL editor, then save again.',
+    data: { code: 'files_missing' },
+  })
+}
+
 const invalid = (issues: SkillIssue[]): never => {
   throw createError({ statusCode: 422, statusMessage: 'Invalid skill', message: issues[0]!.message, data: { code: 'invalid', issues } })
 }
@@ -74,6 +88,7 @@ export const toAdminSkill = (row: any, downloads = 0): AdminSkill => ({
   description: row.description ?? '',
   categoryId: row.category_id ?? null,
   content: row.content ?? '',
+  files: readSkillFiles(row.files),
   version: row.version ?? '1.0.0',
   tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
   coverImage: row.cover_image || null,
@@ -100,6 +115,7 @@ export const toAdminVersion = (row: any): AdminSkillVersion => ({
   id: row.id,
   version: row.version,
   content: row.content,
+  files: readSkillFiles(row.files),
   changeNotes: row.change_notes ?? '',
   createdAt: row.created_at,
 })
@@ -117,6 +133,7 @@ export const readSkillInput = async (event: H3Event): Promise<SkillInput> => {
     description: text(b.description, 5000).trim(),
     categoryId: UUID.test(categoryId) ? categoryId : null,
     content: text(b.content, 500_000).replace(/\r\n?/g, '\n'),
+    files: readSkillFiles(b.files),
     version: text(b.version, 50).trim() || '1.0.0',
     tags: cleanTags(Array.isArray(b.tags) ? b.tags.map(String) : text(b.tags, 2000)),
     coverImage: /^https?:\/\//i.test(cover) ? cover : null,
@@ -166,7 +183,14 @@ const snapshot = async (client: SupabaseClient, row: any, category: string, chan
   // Saving the same version again replaces its copy and dates it now; its notes stay unless new ones are given.
   const snap: Record<string, unknown> = { skill_id: row.id, version: row.version, content: file, created_at: new Date().toISOString() }
   if (changeNotes.trim()) snap.change_notes = changeNotes.trim()
-  const { error } = await client.from('skill_versions').upsert(snap, { onConflict: 'skill_id,version' })
+  // The skill's extra files go into the snapshot too, once section 12 has added the column.
+  if ('files' in row) snap.files = readSkillFiles(row.files)
+  let { error } = await client.from('skill_versions').upsert(snap, { onConflict: 'skill_id,version' })
+  if (isMissingFilesColumn(error) && !readSkillFiles(row.files).length) {
+    delete snap.files
+    ;({ error } = await client.from('skill_versions').upsert(snap, { onConflict: 'skill_id,version' }))
+  }
+  if (isMissingFilesColumn(error)) filesMissing()
   if (error) failWith(error)
 }
 
@@ -178,7 +202,7 @@ export const saveSkill = async (ctx: AdminContext, input: SkillInput, id?: strin
   const { client } = ctx
   let existing: any = null
   if (id) {
-    const { data, error } = await client.from('skills').select('status, published_at').eq('id', id).maybeSingle()
+    const { data, error } = await client.from('skills').select('*').eq('id', id).maybeSingle()
     if (error) failWith(error)
     if (!data) throw createError({ statusCode: 404, statusMessage: 'Not found', message: 'That skill no longer exists.' })
     existing = data
@@ -187,7 +211,8 @@ export const saveSkill = async (ctx: AdminContext, input: SkillInput, id?: strin
   const category = await categoryName(client, input.categoryId)
   const willBePublished = input.publish || existing?.status === 'published'
   const check = validateSkill({ ...input, category })
-  const blockers = [...check.errors, ...(willBePublished ? check.publishErrors : [])]
+  const fileErrors: SkillIssue[] = checkSkillFiles(input.files).map(i => ({ field: 'files', message: i.message }))
+  const blockers = [...check.errors, ...fileErrors, ...(willBePublished ? check.publishErrors : [])]
   if (blockers.length) invalid(blockers)
 
   const row: Record<string, unknown> = {
@@ -207,10 +232,13 @@ export const saveSkill = async (ctx: AdminContext, input: SkillInput, id?: strin
     row.status = 'published'
     row.published_at = existing?.published_at ?? new Date().toISOString()
   }
+  // Before section 12 runs there is no files column: leave it out unless there are files to store.
+  if (input.files.length || (existing && 'files' in existing)) row.files = input.files
 
   let saved: any
   if (id) {
     const { data, error } = await client.from('skills').update(row).eq('id', id).select('*').single()
+    if (isMissingFilesColumn(error)) filesMissing()
     if (error) failWith(error)
     saved = data
   } else {
@@ -220,6 +248,7 @@ export const saveSkill = async (ctx: AdminContext, input: SkillInput, id?: strin
       .insert({ ...row, status: row.status ?? 'draft', author_id: user?.user?.id ?? null })
       .select('*')
       .single()
+    if (isMissingFilesColumn(error)) filesMissing()
     if (error) failWith(error)
     saved = data
   }

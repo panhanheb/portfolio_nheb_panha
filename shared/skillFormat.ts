@@ -280,11 +280,17 @@ export interface SkillFileFields {
   category?: string
   tags?: string[]
   featured?: boolean
+  /** Agent Skills top-level fields, kept when a GitHub skill is published again from /admin. */
+  license?: string
+  compatibility?: string
   body: string
 }
 
 /** Write the SKILL.md file for a skill: frontmatter from the fields, then the body under a "# title". */
 export const buildSkillFile = (f: SkillFileFields): string => {
+  const oneLine = (v?: string) => v?.replace(/\s*\n\s*/g, ' ').trim()
+  const license = oneLine(f.license)
+  const compatibility = oneLine(f.compatibility)?.slice(0, SKILL_COMPATIBILITY_MAX)
   const metadata: [string, string][] = [['version', f.version]]
   if (f.author) metadata.push(['author', f.author])
   if (f.category) metadata.push(['category', f.category])
@@ -297,6 +303,8 @@ export const buildSkillFile = (f: SkillFileFields): string => {
     '---',
     `name: ${f.slug}`,
     `description: ${yamlString(f.description.replace(/\s*\n\s*/g, ' ').trim())}`,
+    ...(license ? [`license: ${yamlString(license)}`] : []),
+    ...(compatibility ? [`compatibility: ${yamlString(compatibility)}`] : []),
     'metadata:',
     ...metadata.map(([k, v]) => `  ${k}: ${k === 'featured' ? v : yamlString(v)}`),
     '---',
@@ -327,7 +335,8 @@ export const skillStats = (body: string) => {
 
 /* -------------------------------- Validation -------------------------------- */
 
-export type SkillField = 'title' | 'slug' | 'description' | 'version' | 'category' | 'tags' | 'content'
+/** 'files': the skill's extra files (shared/skillFiles.ts). */
+export type SkillField = 'title' | 'slug' | 'description' | 'version' | 'category' | 'tags' | 'content' | 'files'
 export interface SkillIssue { field: SkillField; message: string }
 
 export interface SkillCheckInput {

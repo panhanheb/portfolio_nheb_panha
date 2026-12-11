@@ -153,6 +153,8 @@ Run `supabase_schema.sql` in the Supabase SQL editor. The whole file is idempote
 | `record_skill_install(slug, agents[], source)` | Validated insert (SECURITY DEFINER), callable with the anon key | anon, authenticated |
 | `skill_public_stats()` | Installs (all time and 7 days) and favorites per slug | anon, authenticated |
 
+Section 12 adds a `files` column (JSON array of `{ path, content }`) to `skills` and `skill_versions`: the reference documents and other text files of a skill written in the dashboard, and the copy kept with each version. The existing policies cover it: anyone can read the files of a published skill, and only admins can write them. Until section 12 runs, skills without files save as before; adding a file asks you to run it.
+
 Admin rights come only from `public.admin_users` through `is_admin()`. Every admin policy checks it, so opening sign-ups for the developer dashboard gives new users nothing beyond their own favorites and installed rows.
 
 ---
@@ -233,9 +235,39 @@ For each skill you can:
 
 - set **Featured** (auto / yes / no)
 - switch **Listed** off, to hide the skill from lists, search and the sitemap while keeping its page reachable
+- **Edit** (pencil), which copies the skill and its text files into the dashboard as a draft, so you can change it there (see below)
 - **Remove from GitHub**, which deletes the folder in one commit; people who installed the skill keep their copy
 
-The **Written in the dashboard** list is the Supabase editor from section 10: drafts, versions, categories. **Publish to GitHub** commits a skill's `SKILL.md` and a new `CHANGELOG.md` entry, taken from the version's change notes, to `skills/<slug>/` in one commit. The commit fails cleanly if the branch moved meanwhile. The skill becomes installable at once, and CI adds it to the index.
+The **Written in the dashboard** list is the Supabase editor from section 10: drafts, versions, categories. **Publish to GitHub** commits the skill's `SKILL.md`, its files and a new `CHANGELOG.md` entry, taken from the version's change notes, to `skills/<slug>/` in one commit. The commit fails cleanly if the branch moved meanwhile. The skill becomes installable at once, and CI adds it to the index.
+
+### Reference files
+
+A skill can carry more than `SKILL.md`. Keep `SKILL.md` short and put the details in reference documents that agents read only when the task needs them; `SKILL.md` must say when to read each one:
+
+```
+skills/flutter-development/
+  SKILL.md                      "Read references/navigation.md when adding routes or deep links."
+  CHANGELOG.md
+  references/navigation.md
+  references/networking.md
+```
+
+In the editor, the **Files** tab holds them:
+
+- **New file** or **Upload** (or drop files on the tab). Uploads go to `references/<name>`; an existing file is only replaced after asking.
+- Each file is checked as you type, with the same rules as the server and the CLI: safe relative paths, text types only, no `SKILL.md` or `CHANGELOG.md` (those come from the form and the version notes), at most 50 files of 256 KB each and 2 MB in all.
+- A file that `SKILL.md` never mentions gets a warning, because agents would never read it. **Mention in SKILL.md** adds it to a `## References` section.
+- Every version in **History** keeps its files, and **Restore** brings them back.
+
+Images and PDFs can't be stored in the dashboard. Add them in the repository; publishing never deletes them.
+
+To edit a skill that lives on GitHub, such as `flutter-development`:
+
+1. Click **Edit** on its row in the GitHub registry card. The skill and its text files are copied into the dashboard as a draft, and the site keeps serving the GitHub version. If the dashboard already has an older copy, you are asked before it is replaced; History keeps the old one.
+2. Change it, raise the version, write what changed, and save.
+3. Choose **Publish to GitHub** from its menu. You first see what the commit will do: new, changed, deleted and unchanged files. Nothing is committed until you confirm. Unchanged files aren't rewritten. Text files that the skill no longer has are deleted, and images and PDFs are always kept. `license` and `compatibility` in the repository's `SKILL.md` are kept.
+
+A skill whose text files the dashboard can't hold (not UTF-8, or over the limits) isn't copied; edit that one in the repository.
 
 Releasing a new version of a GitHub skill:
 
@@ -254,7 +286,8 @@ The site shows the new version within a minute, and `npx panha-skills update` pi
 | Validate GitHub content | `checkSkillFile()` on every SKILL.md (site, CI, CLI); strict UTF-8; `unsafeSkillPath()` on every file; per-file, per-skill and archive size caps; bounded tar and gzip readers |
 | Never execute downloaded instructions | The CLI only writes files (mode 0644) and never spawns processes. Scripts are flagged in the CLI output and on the skill page. The site renders Markdown with raw HTML escaped |
 | Prevent directory traversal | Path rules reject `..`, absolute and drive paths, backslashes, hidden and device names. Every write is checked to stay inside the skill folder, and the skill folder inside the agent folder. Lockfile paths are never trusted for deletes: folders are recomputed from the agent table |
-| Avoid overwriting without permission | Lockfile hashes detect local edits. A confirmation prompt or `--force` is required. `--yes` alone never overwrites edited or foreign folders |
+| Avoid overwriting without permission | Lockfile hashes detect local edits. A confirmation prompt or `--force` is required. `--yes` alone never overwrites edited or foreign folders. In /admin, "Publish to GitHub" shows the files it will add, change and delete before committing, and never deletes binary files; replacing a dashboard copy with the GitHub version asks first |
+| Files written in /admin | The same path rules as the CLI (`shared/skillFiles.ts`, checked in the editor and again on the server). Text types only, size and count limits. Served from `/api/skills/<slug>/files/...` as `text/plain` with `nosniff` and a sandboxing CSP, so a stored `.html` or `.svg` can't run |
 | Validate YAML frontmatter | The parser reports duplicate keys, tabs, bad indentation and non key-value lines as errors |
 | No arbitrary shell | The server has no shell access. The CLI never runs a shell. The skills repo's index builder calls `git` with `execFileSync` (no shell) |
 | Protect admin endpoints | `requireSkillAdmin()` checks the Supabase session and `is_admin()`. RLS enforces the same in the database |
@@ -268,7 +301,7 @@ The site shows the new version within a minute, and `npx panha-skills update` pi
 ## 7. Testing
 
 ```bash
-npm test                 # vitest: shared validators, tar reader, GitHub reader, skills-repo check, CLI end to end
+npm test                 # vitest: shared validators, skill files and publish plan, tar reader, GitHub reader, skills-repo check, CLI end to end
 npm run typecheck        # nuxi typecheck (vue-tsc)
 npm run skills:check     # validate packages/nhebpanha-skills and its index
 npm --prefix packages/cli run typecheck
@@ -287,6 +320,7 @@ Manual checks before a release:
 
 1. `node packages/cli/bin/panha-skills.js add flutter-development --agent claude-code` in an empty folder. Then edit the installed `SKILL.md`, run `add` again, and confirm the CLI asks before replacing it.
 2. Open `/admin`, then the Skills tab, then the GitHub registry card. The commit, token and webhook should show as set.
+3. Click **Edit** on a GitHub skill, add a file in the **Files** tab, mention it in SKILL.md, raise the version and save. **Publish to GitHub** should list exactly that file as new, SKILL.md and CHANGELOG.md as changed, and nothing deleted.
 3. Push a change to a skill. The webhook delivery shows `200` in GitHub, and the site shows the change.
 
 ---
@@ -295,7 +329,7 @@ Manual checks before a release:
 
 Nothing changes from the portfolio's deployment: Cloudflare builds and deploys on every push to `main`.
 
-1. Run section 11 of `supabase_schema.sql`.
+1. Run sections 11 and 12 of `supabase_schema.sql`.
 2. Add the variables from section 4.2 to the Worker.
 3. Make sure `skill.nhebpanha.cyou` is in the `routes` of `wrangler.jsonc` (it is).
 4. After deploying, open `https://skill.nhebpanha.cyou/api/registry` and check that `repository.commit` is set.

@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const id = idParam(event)
   const { data, error } = await client
     .from('skill_versions')
-    .select('id, version, content, change_notes, created_at')
+    .select('*')
     .eq('skill_id', id)
     .order('created_at', { ascending: false })
   if (error) failWith(error)

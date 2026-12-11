@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
       description: b.description,
       categoryId: b.category ? await ensureCategory(ctx.client, b.category) : null,
       content: b.body,
+      files: [],
       version: b.version,
       tags: b.tags,
       coverImage: null,

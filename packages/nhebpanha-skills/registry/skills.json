@@ -2,7 +2,7 @@
   "$schema": "./schema.json",
   "schemaVersion": 1,
   "repository": "panhanheb/nhebpanha-skills",
-  "generatedAt": "2026-12-11T02:51:32.682Z",
+  "generatedAt": "2026-12-11T04:18:48.185Z",
   "skills": [
     {
       "name": "cpp-ai-development",
@@ -21,7 +21,7 @@
         "inference"
       ],
       "license": "MIT",
-      "updatedAt": null,
+      "updatedAt": "2026-12-11T10:35:06+07:00",
       "files": [
         {
           "path": "CHANGELOG.md",
@@ -40,7 +40,7 @@
       "path": "skills/flutter-development",
       "title": "Flutter development",
       "description": "Build production Flutter apps the way Nheb Panha ships them - feature-first folders, BLoC/Cubit state, a repository layer over Supabase or REST, offline caching, typed errors, theming and tests. Use when creating a new Flutter app or feature, adding a screen, wiring an API, choosing state management, or reviewing Flutter/Dart code for structure and performance.",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "author": "Nheb Panha",
       "category": "Mobile Development",
       "tags": [
@@ -53,22 +53,42 @@
       ],
       "license": "MIT",
       "featured": true,
-      "updatedAt": null,
+      "updatedAt": "2026-12-11T10:35:06+07:00",
       "files": [
         {
           "path": "CHANGELOG.md",
-          "size": 455,
-          "sha256": "055034d293d03821f25c7db31f5f6280f7da3a0e3d450587c668829ef35fe57f"
+          "size": 969,
+          "sha256": "6332108d3fcb79d2fb1139f548a508d8c6701fe4376600d62d7cd0e3d3c97ead"
         },
         {
           "path": "SKILL.md",
-          "size": 6287,
-          "sha256": "44fb016fbbca905193dde5b1c2d618e5a695d9e5277d34ce73ac6b550ee51ba3"
+          "size": 6794,
+          "sha256": "9cdb6a6710b76706a2246a36b7ba5c491170ae78d566033d47fd8b4093c4f817"
         },
         {
           "path": "references/architecture.md",
           "size": 2403,
           "sha256": "4880afcb85d1538053b10c2447dfae6c22a0c969bce07c22f0d0b98a2c28beb8"
+        },
+        {
+          "path": "references/navigation.md",
+          "size": 7145,
+          "sha256": "51ba46d7f36ed055957081a4a505ec80fddce5b866ccb2ef48658565e2a0de1f"
+        },
+        {
+          "path": "references/networking.md",
+          "size": 6988,
+          "sha256": "22220c6458950a554ff97dd634323fa48c5f0c9f07a94429173a0fa9ecfa4bca"
+        },
+        {
+          "path": "references/performance.md",
+          "size": 6024,
+          "sha256": "ff1f98b117c72d6a49fc843dfa64c2364ca23e8984e4fd5d3d9ff2e2cf7237b4"
+        },
+        {
+          "path": "references/release.md",
+          "size": 6880,
+          "sha256": "2745f041845c033ce6df6f83ab1a91376a109b0572bd24ea8c7d068170b6fce5"
         },
         {
           "path": "references/state-management.md",
@@ -100,7 +120,7 @@
         "optimization"
       ],
       "license": "MIT",
-      "updatedAt": null,
+      "updatedAt": "2026-12-11T10:35:06+07:00",
       "files": [
         {
           "path": "CHANGELOG.md",
@@ -131,7 +151,7 @@
         "cloudflare"
       ],
       "license": "MIT",
-      "updatedAt": null,
+      "updatedAt": "2026-12-11T10:35:06+07:00",
       "files": [
         {
           "path": "CHANGELOG.md",
@@ -162,7 +182,7 @@
         "content"
       ],
       "license": "MIT",
-      "updatedAt": null,
+      "updatedAt": "2026-12-11T10:35:06+07:00",
       "files": [
         {
           "path": "CHANGELOG.md",

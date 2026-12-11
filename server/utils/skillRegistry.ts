@@ -5,6 +5,8 @@ import { renderMarkdown } from '#shared/markdown'
 import { skillFileUrl, skillTreeUrl } from '#shared/registry'
 import { SKILL_SLUG_PATTERN, buildSkillFile, parseSkillFile, skillStats, slugify, splitTitle } from '#shared/skillFormat'
 import { compareVersions } from '#shared/semver'
+import { checkSkillFiles, readSkillFiles, textBytes, type SkillFile } from '#shared/skillFiles'
+import { isScriptFile } from '#shared/skillPath'
 import { githubSettings, loadRepoSnapshot, onRepoChange } from './github'
 import { readGitHubSkills, type GitHubRegistry } from './githubRegistry'
 
@@ -37,6 +39,8 @@ export interface RegistrySkill {
   text: string
   license: string | null
   files: SkillFileInfo[]
+  /** Text of the extra files of a skill written in /admin (served by /api/skills/<slug>/files/...). */
+  extraFiles: SkillFile[]
   changelog: { version: string; date: string | null; body: string }[]
 }
 
@@ -91,6 +95,7 @@ interface EntryFields {
   repoUrl: string | null
   license: string | null
   files: SkillFileInfo[]
+  extraFiles?: SkillFile[]
   changelog: RegistrySkill['changelog']
 }
 
@@ -125,6 +130,7 @@ const toEntry = (f: EntryFields): RegistrySkill => {
     text: rest.toLowerCase(),
     license: f.license,
     files: f.files,
+    extraFiles: f.extraFiles ?? [],
     changelog: f.changelog,
   }
 }
@@ -134,7 +140,10 @@ const categoryOf = (name: string | null | undefined) => {
   return slug ? { name: name!.trim(), slug } : GENERAL
 }
 
-const onlySkillMd = (file: string): SkillFileInfo[] => [{ path: 'SKILL.md', size: new TextEncoder().encode(file).length, url: null, script: false }]
+const onlySkillMd = (file: string): SkillFileInfo[] => [{ path: 'SKILL.md', size: textBytes(file), url: null, script: false }]
+
+/** Where the site serves an extra file of a skill written in /admin. */
+export const skillExtraFileUrl = (slug: string, path: string) => `/api/skills/${slug}/files/${path}`
 
 const byFeaturedThenTitle = (a: RegistrySkill, b: RegistrySkill) =>
   Number(b.summary.featured) - Number(a.summary.featured) || a.summary.title.localeCompare(b.summary.title)
@@ -246,9 +255,10 @@ const fromDatabase = async (event: H3Event): Promise<DatabaseResult> => {
   const client = anonClient(settings)
 
   const [skillsRes, categoriesRes, curationRes, statsRes] = await Promise.all([
+    // "*" rather than a column list: skills.files only exists once section 12 has run.
     client
       .from('skills')
-      .select('title, slug, description, content, version, tags, cover_image, is_public, featured, author, updated_at, published_at, category:skill_categories(name, slug)')
+      .select('*, category:skill_categories(name, slug)')
       .eq('status', 'published'),
     client.from('skill_categories').select('name, slug, description, sort_order'),
     client.from('skill_curation').select('slug, featured, hidden'),
@@ -289,6 +299,10 @@ const fromDatabase = async (event: H3Event): Promise<DatabaseResult> => {
       featured: !!row.featured,
       body: row.content ?? '',
     })
+    // Extra files were checked when saved; serve only the ones that still pass.
+    const stored = readSkillFiles(row.files)
+    const bad = new Set(checkSkillFiles(stored).map(i => i.path))
+    const extraFiles = stored.filter(f => !bad.has(f.path)).sort((a, b) => a.path.localeCompare(b.path))
     return toEntry({
       slug: row.slug,
       title: row.title,
@@ -307,7 +321,11 @@ const fromDatabase = async (event: H3Event): Promise<DatabaseResult> => {
       source: 'database',
       repoUrl: null,
       license: null,
-      files: onlySkillMd(file),
+      files: [
+        ...onlySkillMd(file),
+        ...extraFiles.map(f => ({ path: f.path, size: textBytes(f.content), url: skillExtraFileUrl(row.slug, f.path), script: isScriptFile(f.path) })),
+      ],
+      extraFiles,
       changelog: [],
     })
   })

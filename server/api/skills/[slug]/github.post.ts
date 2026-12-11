@@ -1,18 +1,28 @@
-import type { GitHubCommitResult } from '#shared/skills'
+import type { GitHubPublishResult } from '#shared/skills'
 import { addChangelogEntry } from '#shared/registry'
-import { buildSkillFile, checkSkillFile, validateSkill } from '#shared/skillFormat'
+import { buildSkillFile, checkSkillFile, parseSkillFile, validateSkill } from '#shared/skillFormat'
+import { checkSkillFiles, readSkillFiles } from '#shared/skillFiles'
 
 /**
  * POST /api/skills/<id>/github (admin) -> publish a skill written in /admin to the GitHub
- * repository: commits skills/<slug>/SKILL.md and adds this version to its CHANGELOG.md (with
- * the version's change notes), in one commit. From then on the CLI can install it, and the
- * site serves the GitHub copy. Needs NUXT_GITHUB_TOKEN with "Contents: read and write".
+ * repository, in one commit: skills/<slug>/SKILL.md, its extra files (references/...), and this
+ * version in CHANGELOG.md (with the version's change notes). From then on the CLI can install
+ * it, and the site serves the GitHub copy. Needs NUXT_GITHUB_TOKEN with "Contents: read and write".
+ *
+ * Body { dryRun: true } -> only the plan: which files would be added, changed or deleted.
+ * Text files in the folder that the skill no longer has are deleted; images and PDFs are kept.
+ * Unchanged files aren't rewritten, and nothing is committed when nothing changed.
  */
-export default defineEventHandler(async (event): Promise<GitHubCommitResult> => {
+export default defineEventHandler(async (event): Promise<GitHubPublishResult> => {
   const { client } = await requireSkillAdmin(event)
   const id = idParam(event)
+  const body = ((await readBody(event).catch(() => null)) ?? {}) as { dryRun?: unknown }
+  const dryRun = body.dryRun === true
   const settings = githubSettings(event)
   if (!settings) throw createError({ statusCode: 503, statusMessage: 'GitHub not configured', message: 'The GitHub source is switched off (NUXT_PUBLIC_SKILLS_REPO).' })
+  if (!settings.token) {
+    throw createError({ statusCode: 503, statusMessage: 'GitHub not configured', message: 'Publishing to GitHub needs NUXT_GITHUB_TOKEN (a fine-grained token with "Contents: read and write" on the skills repository).' })
+  }
 
   const { data: row, error } = await client.from('skills').select('*, category:skill_categories(name)').eq('id', id).maybeSingle()
   if (error) failWith(error)
@@ -20,40 +30,59 @@ export default defineEventHandler(async (event): Promise<GitHubCommitResult> => 
   if (row.status === 'archived') throw createError({ statusCode: 409, statusMessage: 'Archived', message: 'Restore the skill before publishing it to GitHub.' })
 
   const category = row.category?.name ?? ''
+  const files = readSkillFiles(row.files)
   const check = validateSkill({ title: row.title, slug: row.slug, description: row.description, version: row.version, category, tags: row.tags ?? [], content: row.content })
-  const blockers = [...check.errors, ...check.publishErrors]
+  const blockers = [
+    ...check.errors,
+    ...check.publishErrors,
+    ...checkSkillFiles(files).map(i => ({ field: 'files' as const, message: i.message })),
+  ]
   if (blockers.length) {
     throw createError({ statusCode: 422, statusMessage: 'Invalid skill', message: blockers[0]!.message, data: { code: 'invalid', issues: blockers } })
   }
 
-  const file = buildSkillFile({
-    slug: row.slug,
-    title: row.title,
-    description: row.description,
-    version: row.version,
-    author: row.author || undefined,
-    category: category || undefined,
-    tags: row.tags ?? [],
-    featured: !!row.featured,
-    body: row.content,
-  })
-  const fileCheck = checkSkillFile(file, row.slug)
-  if (fileCheck.errors.length) throw createError({ statusCode: 422, statusMessage: 'Invalid skill', message: fileCheck.errors[0]! })
-
   const { data: version } = await client.from('skill_versions').select('change_notes').eq('skill_id', id).eq('version', row.version).maybeSingle()
   const today = new Date().toISOString().slice(0, 10)
+  const folder = `skills/${row.slug}/`
 
   try {
-    const changelogPath = `skills/${row.slug}/CHANGELOG.md`
-    const existing = await readRepoFile(settings, changelogPath)
-    const changelog = addChangelogEntry(existing, row.version, today, (version as any)?.change_notes ?? '')
+    const { head, files: repoFiles } = await listRepoFiles(settings, folder)
+    const has = (path: string) => repoFiles.some(f => f.path === folder + path)
+
+    // Fields the dashboard has no inputs for (license, compatibility) stay as the repository has them.
+    const current = has('SKILL.md') ? parseSkillFile((await readRepoFile(settings, `${folder}SKILL.md`, head)) ?? '').meta : {}
+    const file = buildSkillFile({
+      slug: row.slug,
+      title: row.title,
+      description: row.description,
+      version: row.version,
+      author: row.author || undefined,
+      category: category || undefined,
+      tags: row.tags ?? [],
+      featured: !!row.featured,
+      license: current.license,
+      compatibility: current.compatibility,
+      body: row.content,
+    })
+    const fileCheck = checkSkillFile(file, row.slug)
+    if (fileCheck.errors.length) throw createError({ statusCode: 422, statusMessage: 'Invalid skill', message: fileCheck.errors[0]! })
+
+    const existingChangelog = has('CHANGELOG.md') ? await readRepoFile(settings, `${folder}CHANGELOG.md`, head) : null
+    const changelog = addChangelogEntry(existingChangelog, row.version, today, (version as any)?.change_notes ?? '')
+
+    const { plan, writes, deletes } = await planSkillPublish(
+      [{ path: 'SKILL.md', content: file }, { path: 'CHANGELOG.md', content: changelog }, ...files],
+      repoFiles.map(f => ({ path: f.path.slice(folder.length), sha: f.sha })),
+    )
+    if (dryRun || (!writes.length && !deletes.length)) return { plan, commit: null, url: null }
+
     const result = await commitFiles(settings, `feat(skills): publish ${row.slug} v${row.version}`, [
-      { path: `skills/${row.slug}/SKILL.md`, content: file },
-      ...(changelog !== existing ? [{ path: changelogPath, content: changelog }] : []),
-    ])
+      ...writes.map(w => ({ path: folder + w.path, content: w.content })),
+      ...deletes.map(path => ({ path: folder + path, content: null })),
+    ], head)
     await loadRepoSnapshot(event, { force: true, wait: true })
     invalidateRegistry()
-    return { commit: result.sha, url: result.url }
+    return { plan, commit: result.sha, url: result.url }
   } catch (e) {
     throw githubHttpError(e)
   }

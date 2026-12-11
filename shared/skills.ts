@@ -1,3 +1,5 @@
+import type { SkillFile } from './skillFiles'
+
 /**
  * Skills registry (see SKILLS_REGISTRY.md and registry.md): SKILL.md guides for AI coding agents,
  * served on skill.example.com and managed in /admin -> Skills. Shared by the server and the pages.
@@ -132,6 +134,8 @@ export interface AdminSkill {
   categoryId: string | null
   /** The Markdown body; the frontmatter is built from the other fields. */
   content: string
+  /** Extra files next to SKILL.md (references/*.md and other text files). */
+  files: SkillFile[]
   version: string
   tags: string[]
   coverImage: string | null
@@ -151,6 +155,8 @@ export interface AdminSkillVersion {
   version: string
   /** The whole SKILL.md as it was saved. */
   content: string
+  /** The extra files as they were saved (empty for versions saved before files existed). */
+  files: SkillFile[]
   changeNotes: string
   createdAt: string
 }
@@ -172,6 +178,8 @@ export interface SkillInput {
   description: string
   categoryId: string | null
   content: string
+  /** Extra files (checked by shared/skillFiles.ts). */
+  files: SkillFile[]
   version: string
   tags: string[]
   coverImage: string | null
@@ -247,4 +255,32 @@ export interface RegistryStatus {
 export interface GitHubCommitResult {
   commit: string
   url: string
+}
+
+/** What "Publish to GitHub" changes in skills/<slug>/ (paths relative to that folder). */
+export interface GitHubPublishPlan {
+  added: string[]
+  changed: string[]
+  /** Text files in the repository that the skill no longer has. */
+  deleted: string[]
+  unchanged: string[]
+  /** Images and other binary files in the repository: never touched. */
+  kept: string[]
+}
+
+/** POST /api/skills/<id>/github: { dryRun: true } returns the plan only; otherwise it commits. */
+export interface GitHubPublishResult {
+  plan: GitHubPublishPlan
+  /** null when nothing changed (or for a dry run). */
+  commit: string | null
+  url: string | null
+}
+
+/** POST /api/skills/import-github (admin): a GitHub skill copied into the dashboard to edit. */
+export interface GitHubImportResult {
+  skill: AdminSkill
+  /** Extra files copied with it. */
+  files: number
+  /** Files left in the repository only, and why (binary, not UTF-8, too big). */
+  skipped: { path: string; reason: string }[]
 }

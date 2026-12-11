@@ -30,7 +30,7 @@
       <div v-if="selected" class="min-w-0">
         <div class="mb-3 flex flex-wrap items-center gap-2">
           <p class="mr-auto text-sm text-on-surface-variant">
-            SKILL.md as saved for <span class="font-mono text-on-surface">v{{ selected.version }}</span>
+            {{ shown.path }} as saved for <span class="font-mono text-on-surface">v{{ selected.version }}</span>
           </p>
           <button class="btn-secondary !px-3 !py-1.5 !text-xs" @click="copy">
             <span class="material-symbols-outlined text-[16px]">{{ copied ? 'check' : 'content_copy' }}</span>{{ copied ? 'Copied' : 'Copy' }}
@@ -42,9 +42,23 @@
             <span class="material-symbols-outlined text-[16px]">history</span>Restore into editor
           </button>
         </div>
-        <pre class="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-surface p-4 font-mono text-[12.5px] leading-relaxed text-on-surface">{{ selected.content }}</pre>
+        <!-- The version's files: SKILL.md and the extra files saved with it -->
+        <div v-if="selected.files.length" class="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Files in this version">
+          <button
+            v-for="f in [{ path: 'SKILL.md', content: selected.content }, ...selected.files]"
+            :key="f.path"
+            role="tab"
+            class="rounded-md border px-2 py-1 font-mono text-xs transition-colors"
+            :class="shown.path === f.path ? 'border-primary bg-primary/5 text-on-surface' : 'border-line text-on-surface-variant hover:text-on-surface'"
+            :aria-selected="shown.path === f.path"
+            @click="shownPath = f.path"
+          >
+            {{ f.path }}
+          </button>
+        </div>
+        <pre class="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-surface p-4 font-mono text-[12.5px] leading-relaxed text-on-surface">{{ shown.content }}</pre>
         <p class="mt-2 text-xs text-on-surface-variant">
-          Restoring opens the editor with this text. Nothing changes until you save there.
+          Restoring opens the editor with this version{{ selected.files.length ? ` and its ${selected.files.length} ${selected.files.length === 1 ? 'file' : 'files'}` : '' }}. Nothing changes until you save there.
         </p>
       </div>
     </div>
@@ -68,6 +82,15 @@ const copied = ref(false)
 
 const selected = computed(() => versions.value.find(v => v.id === selectedId.value) ?? null)
 
+/** The file shown for the selected version: SKILL.md, or one of the extra files saved with it. */
+const shownPath = ref('SKILL.md')
+const shown = computed(() => {
+  const v = selected.value
+  const extra = v?.files.find(f => f.path === shownPath.value)
+  return extra ?? { path: 'SKILL.md', content: v?.content ?? '' }
+})
+watch(selectedId, () => { shownPath.value = 'SKILL.md' })
+
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -90,7 +113,7 @@ watch(() => props.skill?.id, async (id) => {
 const copy = async () => {
   if (!selected.value) return
   try {
-    await navigator.clipboard.writeText(selected.value.content)
+    await navigator.clipboard.writeText(shown.value.content)
     copied.value = true
     setTimeout(() => (copied.value = false), 1500)
   } catch { /* clipboard blocked: the text is selectable */ }
@@ -98,8 +121,9 @@ const copy = async () => {
 
 const download = () => {
   if (!selected.value || !props.skill) return
-  const url = URL.createObjectURL(new Blob([selected.value.content], { type: 'text/markdown;charset=utf-8' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: `${props.skill.slug}-v${selected.value.version}.md` })
+  const url = URL.createObjectURL(new Blob([shown.value.content], { type: 'text/plain;charset=utf-8' }))
+  const name = shown.value.path === 'SKILL.md' ? `${props.skill.slug}-v${selected.value.version}.md` : shown.value.path.split('/').pop()!
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

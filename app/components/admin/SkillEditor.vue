@@ -247,7 +247,8 @@
                 :aria-selected="view === t.key"
                 @click="view = t.key"
               >
-                {{ t.label }}
+                {{ t.label }}<span v-if="t.key === 'files' && form.files.length" class="ml-1 tabular-nums text-on-surface-variant">{{ form.files.length }}</span>
+                <span v-if="t.key === 'files' && fileIssues.length" class="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-rose-500 align-middle" aria-label="has problems"></span>
               </button>
             </div>
             <span class="hidden text-xs text-on-surface-variant xl:inline">{{ stats.words }} words · {{ stats.sections }} sections · {{ stats.minutes }} min read</span>
@@ -318,6 +319,115 @@
             </div>
             <pre class="m-4 min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-surface p-4 font-mono text-[12.5px] leading-relaxed sm:mx-6">{{ fileText }}</pre>
           </div>
+
+          <!-- Extra files (references/...) -->
+          <div v-if="view === 'files'" class="flex min-h-[60vh] flex-1 flex-col md:min-h-0 md:flex-row" @dragover.prevent @drop.prevent="onFilesDrop">
+            <!-- File list -->
+            <div class="flex shrink-0 flex-col border-b border-line md:w-72 md:border-b-0 md:border-r">
+              <div class="flex gap-1.5 p-3">
+                <button type="button" class="btn-secondary flex-1 !px-2.5 !py-1.5 !text-xs" @click="addFile">
+                  <span class="material-symbols-outlined text-[16px]">note_add</span>New file
+                </button>
+                <button type="button" class="btn-secondary flex-1 !px-2.5 !py-1.5 !text-xs" @click="docInput?.click()">
+                  <span class="material-symbols-outlined text-[16px]">upload_file</span>Upload
+                </button>
+              </div>
+              <ul class="max-h-52 space-y-0.5 overflow-y-auto px-2 pb-2 md:max-h-none md:flex-1" aria-label="Files in this skill">
+                <li>
+                  <button type="button" class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-on-surface-variant hover:bg-surface hover:text-on-surface" title="Written from the form" @click="view = 'write'">
+                    <span class="material-symbols-outlined text-[16px]">article</span>
+                    <span class="min-w-0 flex-1 truncate font-mono text-xs">SKILL.md</span>
+                    <span class="text-[10px] uppercase tracking-wide">form</span>
+                  </button>
+                </li>
+                <li v-for="(f, i) in form.files" :key="i">
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-surface"
+                    :class="i === selectedFile ? 'bg-surface text-on-surface ring-1 ring-line' : 'text-on-surface-variant hover:text-on-surface'"
+                    :aria-current="i === selectedFile ? 'true' : undefined"
+                    @click="selectFile(i)"
+                  >
+                    <span class="material-symbols-outlined text-[16px]" :class="problemsOf(f.path).length ? 'text-rose-500' : ''">
+                      {{ problemsOf(f.path).length ? 'error' : f.path.endsWith('.md') ? 'description' : 'draft' }}
+                    </span>
+                    <span class="min-w-0 flex-1 truncate font-mono text-xs">{{ f.path || '(no name)' }}</span>
+                    <span v-if="unmentioned.includes(f.path)" class="material-symbols-outlined text-[14px] text-amber-500" title="Not mentioned in SKILL.md">link_off</span>
+                  </button>
+                </li>
+              </ul>
+              <div class="border-t border-line px-3 py-2 text-[11px] text-on-surface-variant">
+                <p>{{ form.files.length }} / {{ SKILL_FILE_LIMITS.maxFiles }} files · {{ formatBytes(totalFileBytes) }}</p>
+                <p v-for="issue in setIssues" :key="issue.message" class="mt-1 text-rose-600 dark:text-rose-400">{{ issue.message }}</p>
+                <p class="mt-1 hidden md:block">Drop text files here to add them.</p>
+              </div>
+            </div>
+
+            <!-- The selected file -->
+            <div v-if="selected" class="flex min-h-0 flex-1 flex-col">
+              <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 sm:px-5">
+                <label class="sr-only" for="skill-file-path">File path</label>
+                <input
+                  id="skill-file-path"
+                  v-model="selected.path"
+                  class="input min-w-[12rem] flex-1 !py-1.5 font-mono !text-sm"
+                  maxlength="200"
+                  spellcheck="false"
+                  placeholder="references/topic.md"
+                  @blur="selected.path = normalizeSkillFilePath(selected.path)"
+                />
+                <button v-if="unmentioned.includes(selected.path)" type="button" class="btn-secondary !px-2.5 !py-1.5 !text-xs" @click="mentionFile(selected.path)">
+                  <span class="material-symbols-outlined text-[16px]">add_link</span>Mention in SKILL.md
+                </button>
+                <button
+                  type="button"
+                  class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-rose-500/10 hover:text-rose-600"
+                  :aria-label="`Delete ${selected.path || 'this file'}`"
+                  @click="removeFile(selectedFile)"
+                >
+                  <span class="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+              </div>
+              <div v-if="problemsOf(selected.path).length || unmentioned.includes(selected.path)" class="space-y-1 px-3 pt-2 text-xs sm:px-5" role="status">
+                <p v-for="m in problemsOf(selected.path)" :key="m" class="text-rose-600 dark:text-rose-400">{{ m }}</p>
+                <p v-if="unmentioned.includes(selected.path)" class="text-amber-700 dark:text-amber-300">
+                  SKILL.md doesn't mention this file, so agents won't know to read it. Say when to read it, e.g. "Read {{ selected.path }} when ...".
+                </p>
+              </div>
+              <textarea
+                id="skill-file-content"
+                v-model="selected.content"
+                class="min-h-[50vh] w-full flex-1 resize-none border-0 bg-transparent px-4 py-4 font-mono text-[13px] leading-relaxed focus:ring-0 sm:px-6 md:min-h-0"
+                spellcheck="false"
+                :aria-label="`Content of ${selected.path || 'the file'}`"
+              ></textarea>
+              <p class="shrink-0 border-t border-line px-4 py-2 text-xs text-on-surface-variant sm:px-6">
+                {{ formatBytes(textBytes(selected.content)) }} of {{ Math.round(SKILL_FILE_LIMITS.maxFileBytes / 1024) }} KB · plain text, installed next to SKILL.md
+              </p>
+            </div>
+
+            <!-- No files yet -->
+            <div v-else class="flex flex-1 items-center justify-center p-8">
+              <div class="max-w-md text-center">
+                <span class="material-symbols-outlined text-[32px] text-on-surface-variant">folder_open</span>
+                <p class="mt-2 font-medium text-on-surface">No extra files yet</p>
+                <p class="mt-1 text-sm text-on-surface-variant">
+                  Keep SKILL.md short and put details in reference documents, like
+                  <code class="font-mono">references/navigation.md</code>. Agents read one only when SKILL.md tells them to,
+                  and only when the task needs it.
+                </p>
+                <div class="mt-4 flex justify-center gap-2">
+                  <button id="skill-files-empty" type="button" class="btn-primary !px-3 !py-2" @click="addFile">
+                    <span class="material-symbols-outlined text-[18px]">note_add</span>New file
+                  </button>
+                  <button type="button" class="btn-secondary !px-3 !py-2" @click="docInput?.click()">
+                    <span class="material-symbols-outlined text-[18px]">upload_file</span>Upload
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <input ref="docInput" type="file" multiple class="hidden" @change="onDocsPicked" />
         </section>
       </div>
     </div>
@@ -342,6 +452,17 @@ import {
   type SkillIssue,
 } from '#shared/skillFormat'
 import { renderMarkdown } from '#shared/markdown'
+import {
+  SKILL_FILE_LIMITS,
+  checkSkillFiles,
+  freeSkillFilePath,
+  mentionSkillFile,
+  normalizeSkillFilePath,
+  textBytes,
+  unmentionedSkillFiles,
+  uploadPath,
+  type SkillFile,
+} from '#shared/skillFiles'
 import { SkillApiError, useSkillAdmin } from '~/composables/useSkillAdmin'
 import { useAdmin } from '~/composables/useAdmin'
 import { useAgentSkills } from '~/composables/useAgentSkills'
@@ -353,8 +474,10 @@ const props = defineProps<{
   categories: AdminSkillCategory[]
   /** Every tag used so far, for suggestions. */
   tags: string[]
-  /** A saved SKILL.md (from History) to load into the form. */
-  restore?: { version: string; content: string } | null
+  /** A saved SKILL.md and its files (from History) to load into the form. */
+  restore?: { version: string; content: string; files?: SkillFile[] } | null
+  /** A message to show when the editor opens (e.g. after copying a skill from GitHub). */
+  notice?: string
 }>()
 const emit = defineEmits<{ close: []; saved: [skill: AdminSkill]; 'categories-changed': [] }>()
 
@@ -379,6 +502,8 @@ interface Form {
   description: string
   categoryId: string | null
   content: string
+  /** Extra files next to SKILL.md (references/*.md, ...). */
+  files: SkillFile[]
   version: string
   tags: string[]
   coverImage: string
@@ -398,6 +523,7 @@ const formFrom = (s: AdminSkill | null): Form => s
       description: s.description,
       categoryId: s.categoryId,
       content: s.content,
+      files: s.files.map(f => ({ ...f })),
       version: s.version,
       tags: [...s.tags],
       coverImage: s.coverImage ?? '',
@@ -412,6 +538,7 @@ const formFrom = (s: AdminSkill | null): Form => s
       description: '',
       categoryId: null,
       content: templateBody(),
+      files: [],
       version: '1.0.0',
       tags: [],
       coverImage: '',
@@ -433,11 +560,12 @@ const dirty = computed(() => fingerprint() !== baseline.value)
 
 const slugTouched = ref(!!props.skill)
 const tagDraft = ref('')
-const view = ref<'write' | 'preview' | 'file'>('write')
+const view = ref<'write' | 'preview' | 'file' | 'files'>('write')
 const viewTabs = [
   { key: 'write', label: 'Write' },
   { key: 'preview', label: 'Preview' },
   { key: 'file', label: 'SKILL.md' },
+  { key: 'files', label: 'Files' },
 ] as const
 
 const saving = ref(false)
@@ -450,6 +578,7 @@ const attempted = ref<'save' | 'publish' | null>(null)
 const contentArea = ref<HTMLTextAreaElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const imageInput = ref<HTMLInputElement | null>(null)
+const docInput = ref<HTMLInputElement | null>(null)
 const newCategoryInput = ref<HTMLInputElement | null>(null)
 const checksEl = ref<HTMLElement | null>(null)
 
@@ -470,7 +599,21 @@ const categoryName = computed(() =>
     : categoryOptions.value.find(c => c.id === form.categoryId)?.name ?? ''
 )
 
-const check = computed(() => validateSkill({ ...form, category: categoryName.value }))
+/** The extra files' problems (shared with the server) and the ones SKILL.md never mentions. */
+const fileIssues = computed(() => checkSkillFiles(form.files))
+const unmentioned = computed(() => unmentionedSkillFiles(form.content, form.files))
+
+const check = computed(() => {
+  const base = validateSkill({ ...form, category: categoryName.value })
+  return {
+    ...base,
+    errors: [...base.errors, ...fileIssues.value.map((i): SkillIssue => ({ field: 'files', message: i.message }))],
+    warnings: [
+      ...base.warnings,
+      ...unmentioned.value.map((path): SkillIssue => ({ field: 'files', message: `SKILL.md never mentions ${path}, so agents won't know to read it.` })),
+    ],
+  }
+})
 const readyToPublish = computed(() => !check.value.errors.length && !check.value.publishErrors.length)
 
 /** Issues that stop the main button (publish rules apply once a skill is published). */
@@ -561,6 +704,16 @@ watch(form, () => { serverIssues.value = [] }, { deep: true })
 
 const focusField = async (field: SkillField) => {
   if (field === 'content') view.value = 'write'
+  if (field === 'files') {
+    view.value = 'files'
+    // Open the first file with a problem, or the first one SKILL.md doesn't mention.
+    const path = fileIssues.value.find(i => i.path !== null)?.path ?? unmentioned.value[0]
+    const i = form.files.findIndex(f => f.path === path)
+    if (i >= 0) selectedFile.value = i
+    await nextTick()
+    document.getElementById(form.files.length ? 'skill-file-path' : 'skill-files-empty')?.focus()
+    return
+  }
   await nextTick()
   const el = document.getElementById(field === 'category' ? 'skill-category' : `skill-${field}`)
   el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -634,6 +787,91 @@ const copyFile = async () => {
     copied.value = true
     setTimeout(() => (copied.value = false), 1500)
   } catch { /* clipboard blocked: the text is selectable */ }
+}
+
+/* ------------------------------- Extra files ------------------------------- */
+
+const selectedFile = ref(0)
+const selected = computed(() => form.files[selectedFile.value] ?? null)
+const totalFileBytes = computed(() => form.files.reduce((n, f) => n + textBytes(f.content), 0))
+/** Problems that aren't about one file (too many files, too big in total). */
+const setIssues = computed(() => fileIssues.value.filter(i => i.path === null))
+const problemsOf = (path: string) => fileIssues.value.filter(i => i.path === path).map(i => i.message)
+
+const formatBytes = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10_240 ? 1 : 0)} KB`)
+
+const selectFile = async (i: number, focus: 'path' | 'content' | null = null) => {
+  selectedFile.value = i
+  view.value = 'files'
+  if (!focus) return
+  await nextTick()
+  const el = document.getElementById(focus === 'path' ? 'skill-file-path' : 'skill-file-content') as HTMLInputElement | null
+  el?.focus()
+  if (focus === 'path') el?.setSelectionRange(el.value.lastIndexOf('/') + 1, el.value.lastIndexOf('.') > 0 ? el.value.lastIndexOf('.') : el.value.length)
+}
+
+const addFile = () => {
+  form.files.push({ path: freeSkillFilePath(form.files), content: '# Title\n\n' })
+  selectFile(form.files.length - 1, 'path')
+}
+
+const removeFile = (i: number) => {
+  const f = form.files[i]
+  if (!f) return
+  if (f.content.trim() && !confirm(`Delete ${f.path || 'this file'}? It is removed when you save (and from GitHub the next time you publish there).`)) return
+  form.files.splice(i, 1)
+  selectedFile.value = Math.max(0, Math.min(selectedFile.value, form.files.length - 1))
+}
+
+/** Add `- \`path\`` to SKILL.md's "## References" section, so agents know the file exists. */
+const mentionFile = (path: string) => {
+  form.content = mentionSkillFile(form.content, normalizeSkillFilePath(path))
+  message.value = { ok: true, text: `Mentioned ${path} under "## References" in SKILL.md. Say there when the agent should read it.` }
+}
+
+/** Read text files into references/. Binary or oversized files are refused; an existing path is only replaced after asking. */
+const addUploadedFiles = async (list: File[]) => {
+  const added: string[] = []
+  const refused: string[] = []
+  for (const file of list) {
+    if (file.size > SKILL_FILE_LIMITS.maxFileBytes) {
+      refused.push(`${file.name} (over ${Math.round(SKILL_FILE_LIMITS.maxFileBytes / 1024)} KB)`)
+      continue
+    }
+    const content = (await file.text()).replace(/^﻿/, '').replace(/\r\n?/g, '\n')
+    if (content.includes('\u0000')) {
+      refused.push(`${file.name} (not a text file)`)
+      continue
+    }
+    const path = uploadPath(file.name)
+    const existing = form.files.findIndex(f => f.path.toLowerCase() === path.toLowerCase())
+    if (existing >= 0) {
+      if (!confirm(`Replace ${form.files[existing]!.path} with "${file.name}"?`)) continue
+      form.files[existing]!.content = content
+      selectedFile.value = existing
+    } else {
+      form.files.push({ path, content })
+      selectedFile.value = form.files.length - 1
+    }
+    added.push(path)
+  }
+  view.value = 'files'
+  if (added.length || refused.length) {
+    message.value = refused.length
+      ? { ok: false, text: `Not added: ${refused.join(', ')}. Only text files can be stored here; add images and PDFs in the GitHub repository.` }
+      : { ok: true, text: `Added ${added.join(', ')}. Mention ${added.length === 1 ? 'it' : 'them'} in SKILL.md so agents read ${added.length === 1 ? 'it' : 'them'}.` }
+  }
+}
+
+const onDocsPicked = (e: Event) => {
+  const input = e.target as HTMLInputElement
+  addUploadedFiles([...(input.files ?? [])])
+  input.value = ''
+}
+
+const onFilesDrop = (e: DragEvent) => {
+  const list = [...(e.dataTransfer?.files ?? [])]
+  if (list.length) addUploadedFiles(list)
 }
 
 /* --------------------------------- Images --------------------------------- */
@@ -737,6 +975,7 @@ const save = async (publish: boolean) => {
       changeNotes: form.changeNotes.trim(),
       categoryId,
       coverImage: form.coverImage || null,
+      files: form.files.map(f => ({ path: normalizeSkillFilePath(f.path), content: f.content })),
       publish: publish || undefined,
     }
     const saved = current.value ? await update(current.value.id, input) : await create(input)
@@ -786,9 +1025,12 @@ const onBeforeUnload = (e: BeforeUnloadEvent) => {
 onMounted(() => {
   if (props.restore && current.value) {
     applyFile(props.restore.content)
+    form.files = (props.restore.files ?? []).map(f => ({ ...f }))
     form.version = bumpVersion(current.value.version, 'patch')
     form.changeNotes = `Restored from v${props.restore.version}.`
     message.value = { ok: true, text: `Loaded v${props.restore.version}. Save to make it v${form.version}.` }
+  } else if (props.notice) {
+    message.value = { ok: true, text: props.notice }
   }
   document.body.style.overflow = 'hidden'
   window.addEventListener('keydown', onKey)

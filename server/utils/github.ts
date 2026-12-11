@@ -346,14 +346,15 @@ export const commitFiles = async (settings: GitHubSettings, message: string, cha
   return { sha: commit.sha, url: commit.html_url || `https://github.com/${repo}/commit/${commit.sha}` }
 }
 
-/** Every file path under `prefix` at the branch head, and that head (for deletions). */
+/** Every file under `prefix` at the branch head (path and blob sha), and that head (to commit on top of). */
 export const listRepoFiles = async (settings: GitHubSettings, prefix: string) => {
   const head = (await githubApi<{ object: { sha: string } }>(settings, 'GET', `/repos/${settings.repo}/git/ref/heads/${refPath(settings.branch)}`)).object.sha
-  const tree = await githubApi<{ tree: { path: string; type: string }[]; truncated: boolean }>(
+  const tree = await githubApi<{ tree: { path: string; type: string; sha: string }[]; truncated: boolean }>(
     settings, 'GET', `/repos/${settings.repo}/git/trees/${head}?recursive=1`,
   )
   if (tree.truncated) throw new GitHubError(507, 'The repository is too large to list in one request.')
-  return { head, paths: tree.tree.filter(t => t.type === 'blob' && t.path.startsWith(prefix)).map(t => t.path) }
+  const files = tree.tree.filter(t => t.type === 'blob' && t.path.startsWith(prefix)).map(t => ({ path: t.path, sha: t.sha }))
+  return { head, files, paths: files.map(f => f.path) }
 }
 
 /** A file's text at the branch head, or null when it doesn't exist. */

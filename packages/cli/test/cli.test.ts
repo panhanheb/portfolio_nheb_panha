@@ -15,6 +15,11 @@ const SKILLS_REPO = fileURLToPath(new URL('../../nhebpanha-skills', import.meta.
 const REPO = 'panhanheb/nhebpanha-skills'
 const COMMIT = 'c'.repeat(40)
 const enc = new TextEncoder()
+/** flutter-development's current version and the next one, read from its SKILL.md (releases don't break the tests). */
+const FLUTTER_VERSION = readFileSync(join(SKILLS_REPO, 'skills', 'flutter-development', 'SKILL.md'), 'utf8').match(/version: "(\d+)\.(\d+)\.(\d+)"/)!
+const FLUTTER = FLUTTER_VERSION.slice(1, 4).join('.')
+const FLUTTER_NEXT = `${FLUTTER_VERSION[1]}.${Number(FLUTTER_VERSION[2]) + 1}.0`
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /* --------------------------------- Fake GitHub --------------------------------- */
 
@@ -160,7 +165,7 @@ describe('panha-skills (end to end, GitHub mocked)', () => {
     const lock = await readLock('project', env)
     expect(Object.keys(lock.skills)).toEqual(['flutter-development', 'nuxt-development'])
     expect(lock.skills['flutter-development']).toMatchObject({
-      version: '1.2.0',
+      version: FLUTTER,
       repo: REPO,
       commit: COMMIT,
       agents: { 'claude-code': '.claude/skills/flutter-development', codex: '.agents/skills/flutter-development', universal: '.agents/skills/flutter-development' },
@@ -248,19 +253,19 @@ describe('panha-skills (end to end, GitHub mocked)', () => {
     expect(await run('update', '-y')).toBe(0)
     expect(output).toMatch(/up to date/)
 
-    // Publish 1.3.0.
+    // Publish the next minor version.
     const entries = folderEntries(SKILLS_REPO, 'nhebpanha-skills-main').map(e =>
       e.path.endsWith('skills/flutter-development/SKILL.md')
-        ? { ...e, data: new TextDecoder().decode(e.data as Uint8Array).replace('version: "1.2.0"', 'version: "1.3.0"') }
+        ? { ...e, data: new TextDecoder().decode(e.data as Uint8Array).replace(`version: "${FLUTTER}"`, `version: "${FLUTTER_NEXT}"`) }
         : e)
     const index = JSON.parse(repos[REPO]!.index!)
-    index.skills.find((s: { name: string }) => s.name === 'flutter-development').version = '1.3.0'
+    index.skills.find((s: { name: string }) => s.name === 'flutter-development').version = FLUTTER_NEXT
     repos[REPO] = { index: JSON.stringify(index), archive: makeTarGz(entries, 'd'.repeat(40)) }
 
     expect(await run('update', '-y')).toBe(0)
-    expect(output).toMatch(/1\.2\.0 → v1\.3\.0/)
-    expect(read('.claude', 'skills', 'flutter-development', 'SKILL.md')).toMatch(/version: "1\.3\.0"/)
-    expect((await readLock('project', env)).skills['flutter-development']).toMatchObject({ version: '1.3.0', commit: 'd'.repeat(40) })
+    expect(output).toMatch(new RegExp(`${escapeRe(FLUTTER)} → v${escapeRe(FLUTTER_NEXT)}`))
+    expect(read('.claude', 'skills', 'flutter-development', 'SKILL.md')).toMatch(new RegExp(`version: "${escapeRe(FLUTTER_NEXT)}"`))
+    expect((await readLock('project', env)).skills['flutter-development']).toMatchObject({ version: FLUTTER_NEXT, commit: 'd'.repeat(40) })
   })
 
   it('lists installed skills with their status', async () => {

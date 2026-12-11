@@ -3,7 +3,7 @@ name: flutter-development
 description: Build production Flutter apps the way Nheb Panha ships them - feature-first folders, BLoC/Cubit state, a repository layer over Supabase or REST, offline caching, typed errors, theming and tests. Use when creating a new Flutter app or feature, adding a screen, wiring an API, choosing state management, or reviewing Flutter/Dart code for structure and performance.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   author: Nheb Panha
   category: Mobile Development
   tags: flutter, dart, bloc, supabase, mobile, testing
@@ -28,6 +28,10 @@ For deeper detail, read the files in `references/` only when the task needs them
 - `references/architecture.md` - folder layout, layers and dependency rules.
 - `references/state-management.md` - BLoC/Cubit patterns, events, side effects.
 - `references/testing.md` - unit, bloc, widget and golden tests.
+- `references/navigation.md` - go_router setup, tabs that keep state, auth redirects, deep links, back handling.
+- `references/networking.md` - dio client, token refresh, errors to `AppFailure`, JSON models, retries.
+- `references/performance.md` - profiling with DevTools, rebuilds, painting, lists, images, startup, app size.
+- `references/release.md` - flavors, signing, versioning, obfuscation, CI and the store checklist.
 
 ## Workflow
 
@@ -40,6 +44,7 @@ For deeper detail, read the files in `references/` only when the task needs them
    Parse JSON in the data layer only; widgets never see raw maps.
 4. **Write the repository** returning a result type, not throwing across layers:
    `Future<Result<Order, AppFailure>>`. Map exceptions (network, auth, parsing) to typed failures once.
+   For REST APIs, see `references/networking.md`.
 5. **Write the cubit/bloc** with an explicit state type (initial / loading / success / failure).
    Keep it free of `BuildContext` and widgets.
 6. **Build the UI** from small widgets. Use `BlocBuilder` with `buildWhen` / `BlocSelector` so
@@ -86,7 +91,7 @@ For deeper detail, read the files in `references/` only when the task needs them
 - [ ] Images sized with `cacheWidth`/`cacheHeight` and cached (`cached_network_image`).
 - [ ] No `setState` or rebuild on every scroll frame; use `ValueListenableBuilder` for tiny bits.
 - [ ] Heavy JSON parsing for large payloads runs in `compute()` / an isolate.
-- [ ] Profile mode checked in DevTools: no jank frames on the main flows.
+- [ ] Profile mode checked in DevTools: no jank frames on the main flows (`references/performance.md`).
 
 ## Example: a cubit for an order list
 

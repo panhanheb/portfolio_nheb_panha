@@ -1,4 +1,14 @@
-import type { AdminSkill, AdminSkillCategory, AdminSkillVersion, GitHubCommitResult, RegistryStatus, SkillInput, SkillsManageResponse } from '#shared/skills'
+import type {
+  AdminSkill,
+  AdminSkillCategory,
+  AdminSkillVersion,
+  GitHubCommitResult,
+  GitHubImportResult,
+  GitHubPublishResult,
+  RegistryStatus,
+  SkillInput,
+  SkillsManageResponse,
+} from '#shared/skills'
 import type { SkillIssue } from '#shared/skillFormat'
 import { useSupabase } from '~/composables/useSupabase'
 
@@ -51,8 +61,15 @@ export const useSkillAdmin = () => {
     /** featured: null = use the skill's own metadata; hidden: keep it off the public lists. */
     setCuration: (slug: string, curation: { featured: boolean | null; hidden: boolean }) =>
       call<{ slug: string; featured: boolean | null; hidden: boolean }>(`/api/registry/curation/${encodeURIComponent(slug)}`, { method: 'PUT', body: curation }),
-    /** Commit a database skill's SKILL.md (and CHANGELOG.md) to the GitHub repository. */
-    publishToGitHub: (id: string) => call<GitHubCommitResult>(`/api/skills/${id}/github`, { method: 'POST' }),
+    /**
+     * Commit a database skill (SKILL.md, its extra files and a CHANGELOG.md entry) to the GitHub
+     * repository. dryRun: only report which files would be added, changed or deleted.
+     */
+    publishToGitHub: (id: string, dryRun = false) =>
+      call<GitHubPublishResult>(`/api/skills/${id}/github`, { method: 'POST', body: { dryRun } }),
+    /** Copy a GitHub skill (with its text files) into the dashboard to edit; replace overwrites an existing copy. */
+    importFromGitHub: (slug: string, replace = false) =>
+      call<GitHubImportResult>('/api/skills/import-github', { method: 'POST', body: { slug, replace } }),
     removeFromGitHub: (slug: string) => call<GitHubCommitResult>(`/api/registry/skills/${encodeURIComponent(slug)}`, { method: 'DELETE' }),
   }
 }

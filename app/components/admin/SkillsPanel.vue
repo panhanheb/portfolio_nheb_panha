@@ -20,7 +20,7 @@
     <p v-if="notice" class="mt-4 rounded-lg border px-4 py-2.5 text-sm" :class="noticeClass" role="status">{{ notice.text }}</p>
 
     <!-- The GitHub repository (the CLI's source) and the site's curation -->
-    <AdminGitHubRegistry ref="githubPanel" class="mt-6" />
+    <AdminGitHubRegistry ref="githubPanel" class="mt-6" :can-edit="!missing && !!data" @edit="editFromGitHub" />
 
     <h3 class="mt-10 font-semibold text-on-surface">Written in the dashboard</h3>
     <p class="mt-0.5 text-sm text-on-surface-variant">Skills stored in Supabase. Use "Publish to GitHub" to make one installable with the CLI.</p>
@@ -200,6 +200,7 @@
       :key="editor.key"
       :skill="editor.skill"
       :restore="editor.restore"
+      :notice="editor.notice"
       :categories="data?.categories ?? []"
       :tags="data?.tags ?? []"
       @close="editor = null"
@@ -213,7 +214,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { AdminSkill, AdminSkillVersion, SkillStatus, SkillsManageResponse } from '#shared/skills'
+import type { AdminSkill, AdminSkillVersion, GitHubPublishPlan, RegistryStatusSkill, SkillStatus, SkillsManageResponse } from '#shared/skills'
+import type { SkillFile } from '#shared/skillFiles'
 import { SkillApiError, useSkillAdmin } from '~/composables/useSkillAdmin'
 import { useAgentSkills } from '~/composables/useAgentSkills'
 
@@ -247,7 +249,8 @@ const filters: { key: Filter; label: string }[] = [
   { key: 'archived', label: 'Archived' },
 ]
 
-const editor = ref<{ key: number; skill: AdminSkill | null; restore: { version: string; content: string } | null } | null>(null)
+type EditorRestore = { version: string; content: string; files?: SkillFile[] }
+const editor = ref<{ key: number; skill: AdminSkill | null; restore: EditorRestore | null; notice: string } | null>(null)
 const historyFor = ref<AdminSkill | null>(null)
 const showCategories = ref(false)
 
@@ -267,14 +270,36 @@ const flash = (ok: boolean, text: string) => {
 
 const githubPanel = ref<{ load: () => Promise<void>; say: (ok: boolean, text: string, url?: string) => void } | null>(null)
 
-/** Commit the skill's SKILL.md (and a CHANGELOG entry) to the repository the CLI installs from. */
+/** One line per kind of change, for the confirmation ("New: a, b"). */
+const describePlan = (plan: GitHubPublishPlan) => {
+  const list = (paths: string[]) => (paths.length > 6 ? `${paths.slice(0, 6).join(', ')} and ${paths.length - 6} more` : paths.join(', '))
+  return [
+    plan.added.length && `New: ${list(plan.added)}`,
+    plan.changed.length && `Changed: ${list(plan.changed)}`,
+    plan.deleted.length && `Deleted (no longer in the skill): ${list(plan.deleted)}`,
+    plan.unchanged.length && `Unchanged: ${plan.unchanged.length} ${plan.unchanged.length === 1 ? 'file' : 'files'}`,
+    plan.kept.length && `Kept as they are (images, PDFs): ${list(plan.kept)}`,
+  ].filter(Boolean).join('\n')
+}
+
+/**
+ * Commit the skill (SKILL.md, its files, a CHANGELOG entry) to the repository the CLI installs
+ * from. Shows what would change first; commits only after the admin agrees.
+ */
 const publishToGitHub = async (s: AdminSkill) => {
   menuFor.value = null
-  if (!confirm(`Commit "${s.title}" (v${s.version}) to skills/${s.slug} in the GitHub repository?`)) return
   busyId.value = s.id
   try {
+    const { plan } = await api.publishToGitHub(s.id, true)
+    if (!plan.added.length && !plan.changed.length && !plan.deleted.length) {
+      githubPanel.value?.say(true, `"${s.title}" v${s.version} is already up to date on GitHub.`)
+      return
+    }
+    if (!confirm(`Publish "${s.title}" v${s.version} to skills/${s.slug} on GitHub?\n\n${describePlan(plan)}\n\nThis makes one commit.`)) return
     const r = await api.publishToGitHub(s.id)
-    githubPanel.value?.say(true, `Published "${s.title}" v${s.version} to GitHub. CI adds it to the index; it is installable now.`, r.url)
+    githubPanel.value?.say(true, r.commit
+      ? `Published "${s.title}" v${s.version} to GitHub. CI adds it to the index; it is installable now.`
+      : `"${s.title}" v${s.version} is already up to date on GitHub.`, r.url ?? undefined)
     await githubPanel.value?.load()
     emit('changed')
   } catch (e: any) {
@@ -282,6 +307,34 @@ const publishToGitHub = async (s: AdminSkill) => {
     flash(false, `${e.message}${issue && !e.message.includes(issue.slice(2)) ? issue : ''}`)
   } finally {
     busyId.value = null
+  }
+}
+
+/**
+ * Edit a GitHub skill: open its dashboard copy, or copy it (with its reference files) from the
+ * repository first. A dashboard copy with another version is only replaced after asking.
+ */
+const editFromGitHub = async (s: RegistryStatusSkill) => {
+  const copy = data.value?.skills.find(x => x.slug === s.slug)
+  if (copy && copy.version === s.version) {
+    openEditor(copy)
+    return
+  }
+  if (copy && !confirm(
+    `The dashboard copy of ${s.slug} is v${copy.version}; GitHub has v${s.version}.\n\n` +
+    `OK: replace the dashboard copy with the GitHub files (History keeps v${copy.version}).\nCancel: open the dashboard copy as it is.`,
+  )) {
+    openEditor(copy)
+    return
+  }
+  try {
+    const r = await api.importFromGitHub(s.slug, !!copy)
+    await load()
+    const kept = r.skipped.length ? ` ${r.skipped.length} image/PDF ${r.skipped.length === 1 ? 'file stays' : 'files stay'} in the repository.` : ''
+    openEditor(data.value?.skills.find(x => x.id === r.skill.id) ?? r.skill, null,
+      `Copied from GitHub with ${r.files} ${r.files === 1 ? 'file' : 'files'} (see Files).${kept} The site keeps the GitHub version until you use "Publish to GitHub".`)
+  } catch (e: any) {
+    flash(false, e.message)
   }
 }
 
@@ -338,9 +391,9 @@ const load = async () => {
 
 /* -------------------------------- Actions -------------------------------- */
 
-const openEditor = (skill: AdminSkill | null, restore: { version: string; content: string } | null = null) => {
+const openEditor = (skill: AdminSkill | null, restore: EditorRestore | null = null, notice = '') => {
   menuFor.value = null
-  editor.value = { key: Date.now(), skill, restore }
+  editor.value = { key: Date.now(), skill, restore, notice }
 }
 
 const openHistory = (s: AdminSkill) => {
@@ -351,7 +404,7 @@ const openHistory = (s: AdminSkill) => {
 const restoreVersion = (v: AdminSkillVersion) => {
   const skill = historyFor.value
   historyFor.value = null
-  if (skill) openEditor(skill, { version: v.version, content: v.content })
+  if (skill) openEditor(skill, { version: v.version, content: v.content, files: v.files })
 }
 
 /** Keep the list current while the editor stays open. */

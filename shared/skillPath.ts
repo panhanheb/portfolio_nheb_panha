@@ -85,6 +85,12 @@ export const unsafeSkillPath = (path: string): string | null => {
 
 export const isSafeSkillPath = (path: string) => unsafeSkillPath(path) === null
 
+/** Allowed types that are binary: a skill folder may ship them, but /admin (which stores text) can't edit them. */
+const BINARY_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'pdf'])
+
+/** True for a text file type (Markdown, code, data). Combine with unsafeSkillPath() for the full check. */
+export const isTextSkillPath = (path: string) => !BINARY_EXTENSIONS.has(extensionOf(path.split('/').pop() ?? ''))
+
 /** True for files an agent might execute (scripts/ helpers): shown with a "review before running" note. */
 export const isScriptFile = (path: string) =>
   path.startsWith('scripts/') || SCRIPT_EXTENSIONS.has(extensionOf(path.split('/').pop() ?? ''))

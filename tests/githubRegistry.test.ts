@@ -35,10 +35,12 @@ describe('readGitHubSkills', () => {
     expect(registry.issues.filter(i => i.level === 'error')).toEqual([])
     expect(registry.unindexed).toEqual([])
     const flutter = registry.skills.find(s => s.slug === 'flutter-development')!
-    expect(flutter.version).toBe('1.2.0')
+    // The version in the skill's own SKILL.md, so releasing the skill doesn't break this test.
+    const version = readFileSync(join(SKILLS_REPO, 'skills', 'flutter-development', 'SKILL.md'), 'utf8').match(/version: "([^"]+)"/)![1]
+    expect(flutter.version).toBe(version)
     expect(flutter.featured).toBe(true)
     expect(flutter.files.map(f => f.path)).toContain('references/architecture.md')
-    expect(flutter.changelog[0]?.version).toBe('1.2.0')
+    expect(flutter.changelog[0]?.version).toBe(version)
   })
 
   it('finds new skills before the index lists them', () => {
