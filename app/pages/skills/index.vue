@@ -35,7 +35,7 @@
               type="search"
               autocomplete="off"
               spellcheck="false"
-              placeholder="Search skills, tags or categories"
+              placeholder="Search skills"
               class="input !h-12 !rounded-xl !pl-11 !pr-16 !text-[15px] shadow-sm"
               @keydown.esc="query = ''"
             />
@@ -60,6 +60,10 @@
 
         <div class="hero-in mx-auto mt-8 max-w-md text-left" style="--d: 300ms">
           <RegistryCommandLine :command="`npx panha-skills add ${featured?.installable ? featured.slug : 'flutter-development'}`" />
+          <a v-if="hasInstallable" href="#live" class="mt-3 flex items-center justify-center gap-1 text-sm font-medium text-primary hover:underline">
+            Watch what it does, step by step
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_downward</span>
+          </a>
         </div>
       </div>
     </section>
@@ -76,16 +80,13 @@
                 <span class="material-symbols-outlined text-[14px]" aria-hidden="true">star</span>
                 Featured
               </span>
-              <span class="font-semibold uppercase tracking-wider text-primary">{{ featured.category }}</span>
             </div>
             <h2 class="mt-4 text-2xl font-semibold tracking-tight text-on-surface sm:text-3xl">
               <NuxtLink :to="`/${featured.slug}`" class="after:absolute after:inset-0 after:rounded-2xl">{{ featured.title }}</NuxtLink>
             </h2>
             <p class="mt-3 line-clamp-4 leading-relaxed text-on-surface-variant">{{ featured.description }}</p>
             <ul v-if="featured.tags.length" class="mt-5 flex flex-wrap gap-1.5" aria-label="Tags">
-              <li v-for="tag in featured.tags" :key="tag">
-                <NuxtLink :to="`/tags/${slugify(tag)}`" class="chip relative z-10 transition-colors hover:border-primary/40 hover:text-on-surface">{{ tag }}</NuxtLink>
-              </li>
+              <li v-for="tag in featured.tags" :key="tag" class="chip">{{ tag }}</li>
             </ul>
             <div class="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-7 text-sm text-on-surface-variant">
               <span class="inline-flex items-center gap-1.5">
@@ -113,7 +114,7 @@
 <span class="text-blue-300">name</span>: {{ featured.slug }}
 <span class="text-blue-300">description</span>: {{ clip(featured.description, 150) }}
 <span class="text-blue-300">metadata</span>:
-  <span class="text-blue-300">category</span>: {{ featured.category }}
+  <span class="text-blue-300">version</span>: "{{ featured.version }}"
   <span class="text-blue-300">tags</span>: {{ featured.tags.join(', ') }}
 <span class="text-zinc-500">---</span>
 
@@ -130,25 +131,13 @@
             <p class="mt-1 text-sm text-on-surface-variant" aria-live="polite">
               <template v-if="skills">Showing {{ filtered.length }} of {{ skills.length }}</template>
               <template v-else>Loading…</template>
-              <span aria-hidden="true"> · </span>
-              <NuxtLink v-if="query.trim()" :to="{ path: '/search', query: { q: query.trim() } }" class="font-medium text-primary hover:underline">Search inside the guides</NuxtLink>
-              <NuxtLink v-else to="/categories" class="font-medium text-primary hover:underline">Browse by category</NuxtLink>
+              <template v-if="query.trim()">
+                <span aria-hidden="true"> · </span>
+                <NuxtLink :to="{ path: '/search', query: { q: query.trim() } }" class="font-medium text-primary hover:underline">Search inside the guides</NuxtLink>
+              </template>
             </p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div v-if="categories.length > 2" role="group" aria-label="Filter by category" class="flex flex-wrap gap-2">
-              <button
-                v-for="c in categories"
-                :key="c"
-                type="button"
-                class="filter-btn"
-                :class="c === category ? 'filter-btn-active' : 'filter-btn-idle'"
-                :aria-pressed="c === category"
-                @click="category = c"
-              >
-                {{ c }}
-              </button>
-            </div>
+          <div>
             <label for="skill-sort" class="sr-only">Sort by</label>
             <select id="skill-sort" v-model="sort" class="input !w-auto !rounded-full !py-1.5 !pr-9 text-sm">
               <option v-for="o in SORT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -190,6 +179,21 @@
       </div>
     </section>
 
+    <!-- Live install: the CLI's steps, run in the browser on the registry's real files -->
+    <section v-if="hasInstallable" id="live" class="section !pt-0 scroll-mt-16">
+      <div class="container-page">
+        <SectionHeading
+          center
+          eyebrow="Live install"
+          title="Watch an install, step by step"
+          lead="Pick a skill and your agents. This runs the same checks as npx panha-skills add on the registry's real files, and shows the folder each agent reads. Nothing is written to your computer from here."
+        />
+      </div>
+      <div v-reveal class="mx-auto mt-10 w-full max-w-[88rem] px-5 sm:px-8">
+        <RegistryLiveInstall :skills="skills" :initial="featured?.installable ? featured.slug : null" />
+      </div>
+    </section>
+
     <!-- How to use -->
     <section id="how-to-use" class="section section-alt scroll-mt-16">
       <div class="container-page">
@@ -214,7 +218,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { AGENTS } from '#shared/agents'
 import { SKILLS_SEO, type SkillSort, type SkillSummary } from '#shared/skills'
-import { slugify } from '#shared/skillFormat'
 import { useAgentSkills } from '~/composables/useAgentSkills'
 
 definePageMeta({ layout: 'skills' })
@@ -263,13 +266,13 @@ const retry = () => {
 }
 
 const query = ref('')
-const category = ref('All')
 const searchEl = ref<HTMLInputElement | null>(null)
 
 const featured = computed(() => skills.value?.find(s => s.featured) ?? null)
-const showFeatured = computed(() => !query.value.trim() && category.value === 'All')
-
-const categories = computed(() => ['All', ...new Set((skills.value ?? []).map(s => s.category))])
+// The live install section needs a skill the CLI can install (one in the GitHub repository).
+// Shown while the list loads, so the page doesn't jump when it arrives.
+const hasInstallable = computed(() => !skills.value || skills.value.some(s => s.installable))
+const showFeatured = computed(() => !query.value.trim())
 
 const sort = ref<SkillSort>('featured')
 const page = ref(1)
@@ -286,20 +289,18 @@ const COMPARE: Record<SkillSort, (a: SkillSummary, b: SkillSummary) => number> =
 const filtered = computed(() => {
   const terms = query.value.toLowerCase().split(/\s+/).filter(Boolean)
   return (skills.value ?? []).filter(s => {
-    if (category.value !== 'All' && s.category !== category.value) return false
-    const text = [s.title, s.slug, s.description, s.category, ...s.tags].join(' ').toLowerCase()
+    const text = [s.title, s.slug, s.description, ...s.tags].join(' ').toLowerCase()
     return terms.every(t => text.includes(t))
   }).sort(COMPARE[sort.value])
 })
 
 const paged = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
 
-watch([query, category, sort], () => { page.value = 1 })
+watch([query, sort], () => { page.value = 1 })
 watch(page, () => document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' }))
 
 const reset = () => {
   query.value = ''
-  category.value = 'All'
   sort.value = 'featured'
 }
 

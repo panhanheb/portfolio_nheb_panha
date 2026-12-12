@@ -8,21 +8,24 @@
       decoding="async"
       class="-mx-6 -mt-6 mb-5 aspect-[16/9] w-[calc(100%+3rem)] max-w-none rounded-t-2xl border-b border-line object-cover"
     />
-    <div class="flex items-center justify-between gap-3">
-      <span class="text-xs font-semibold uppercase tracking-wider text-primary">{{ skill.category }}</span>
-      <span class="flex items-center gap-2">
-        <span v-if="skill.featured" class="inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant">
-          <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">star</span>
-          {{ featuredLabel }}
-        </span>
+    <div class="flex items-start justify-between gap-3">
+      <h3 class="min-w-0 text-lg font-semibold leading-snug text-on-surface">
+        <NuxtLink :to="href" class="after:absolute after:inset-0 after:rounded-2xl">{{ skill.title }}</NuxtLink>
+        <span v-if="skill.featured" class="sr-only">({{ featuredLabel }})</span>
+      </h3>
+      <span v-if="skill.featured || $slots.action" class="-mr-1.5 -mt-1 flex shrink-0 items-center gap-1">
+        <!-- relative z-10: above the card's link overlay, so the tooltip shows. -->
+        <span
+          v-if="skill.featured"
+          class="material-symbols-outlined relative z-10 flex h-8 w-8 items-center justify-center text-[18px] text-primary"
+          style="font-variation-settings: 'FILL' 1"
+          aria-hidden="true"
+          :title="featuredLabel"
+        >star</span>
         <!-- e.g. a favorite button; sits above the card's link overlay -->
         <slot name="action" />
       </span>
     </div>
-
-    <h3 class="mt-3 text-lg font-semibold leading-snug text-on-surface">
-      <NuxtLink :to="href" class="after:absolute after:inset-0 after:rounded-2xl">{{ skill.title }}</NuxtLink>
-    </h3>
     <p class="mt-2.5 line-clamp-3 text-sm leading-relaxed text-on-surface-variant">{{ skill.description }}</p>
 
     <ul v-if="skill.tags.length" class="mt-4 flex flex-wrap gap-1.5" aria-label="Tags">

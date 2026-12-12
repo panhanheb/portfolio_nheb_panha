@@ -8,7 +8,7 @@ ${urls}
 
 /**
  * Portfolio: one <url> per language, each listing every language version (hreflang) of the page.
- * Skills site (skill.example.com): home, categories, each listed skill and each tag page.
+ * Skills site (skill.example.com): home, docs, about and each listed skill.
  * Docs site (doc.example.com): home and every page.
  */
 export default defineEventHandler(async event => {
@@ -23,11 +23,9 @@ export default defineEventHandler(async event => {
     const listed = registry.skills.filter(s => s.listed)
     const urls: { path: string; lastmod?: string | null }[] = [
       { path: '/' },
-      ...(registry.categories.length ? [{ path: '/categories' }] : []),
       { path: '/docs' },
       { path: '/about' },
-      ...listed.map(s => ({ path: `/${s.summary.slug}`, lastmod: s.summary.updatedAt })),
-      ...listTags(registry.skills).map(t => ({ path: `/tags/${t.slug}` }))
+      ...listed.map(s => ({ path: `/${s.summary.slug}`, lastmod: s.summary.updatedAt }))
     ]
     return xml(urls.map(u =>
       `  <url>\n    <loc>${origin}${u.path}</loc>\n${u.lastmod ? `    <lastmod>${u.lastmod.slice(0, 10)}</lastmod>\n` : ''}  </url>`

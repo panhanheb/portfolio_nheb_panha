@@ -1,8 +1,7 @@
-import type { SkillCategory, SkillDetail, SkillSort, SkillSummary } from '#shared/skills'
+import type { SkillDetail, SkillSort, SkillSummary } from '#shared/skills'
 import { isSkillsHost, originForLocale, skillsOrigin } from '#shared/locale'
 
-export interface SkillTag { slug: string; name: string; count: number }
-export interface SkillSearch { q?: string; category?: string; tag?: string; sort?: SkillSort; installable?: boolean }
+export interface SkillSearch { q?: string; sort?: SkillSort; installable?: boolean }
 export interface SkillSearchPage { items: SkillSummary[]; total: number }
 
 /**
@@ -15,8 +14,6 @@ export interface SkillSearchPage { items: SkillSummary[]; total: number }
 export const useAgentSkills = () => {
   const skills = useState<SkillSummary[] | null>('agent-skills', () => null)
   const failed = useState('agent-skills-failed', () => false)
-  const categories = useState<SkillCategory[] | null>('agent-skill-categories', () => null)
-  const tags = useState<SkillTag[] | null>('agent-skill-tags', () => null)
 
   let pending: Promise<SkillSummary[]> | null = null
   const load = (): Promise<SkillSummary[]> => {
@@ -36,23 +33,9 @@ export const useAgentSkills = () => {
     return pending
   }
 
-  /** Categories (with counts) and every tag in use. */
-  let pendingCategories: Promise<void> | null = null
-  const loadCategories = (): Promise<void> => {
-    if (categories.value && tags.value) return Promise.resolve()
-    pendingCategories ??= $fetch<{ categories: SkillCategory[]; tags: SkillTag[] }>('/api/skills/categories')
-      .then(res => {
-        categories.value = res.categories
-        tags.value = res.tags
-      })
-      .finally(() => { pendingCategories = null })
-    return pendingCategories
-  }
-
-  /** Server-side search: every word of `q` must match; `category` and `tag` are slugs. */
+  /** Server-side search: every word of `q` must match. */
   const toQuery = (params: SkillSearch) =>
     Object.fromEntries(Object.entries(params).filter(([, v]) => v).map(([k, v]) => [k, v === true ? '1' : v]))
-  const search = (params: SkillSearch) => $fetch<SkillSummary[]>('/api/skills', { query: toQuery(params) })
 
   /** One page of results; the total comes from the X-Total-Count header. */
   const searchPage = async (params: SkillSearch, page: number, pageSize = 12): Promise<SkillSearchPage> => {
@@ -84,5 +67,5 @@ export const useAgentSkills = () => {
     return originForLocale('en', window.location, siteUrl || undefined) + '/'
   }
 
-  return { skills, failed, load, categories, tags, loadCategories, search, searchPage, getSkill, markdownUrl, downloadUrl, skillsUrl, portfolioUrl, onSkillsSite }
+  return { skills, failed, load, searchPage, getSkill, markdownUrl, downloadUrl, skillsUrl, portfolioUrl, onSkillsSite }
 }

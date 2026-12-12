@@ -28,19 +28,9 @@ const skillsPageHead = async (
   const registry = await loadRegistry(event).catch(() => null)
   if (!registry) return { index: false }
 
-  if (parts.length === 1 && parts[0] === 'categories') {
-    const names = registry.categories.map(c => c.name).join(', ')
-    return { title: 'Skill categories', description: `Browse the agent skills by category${names ? `: ${names}` : ''}.`, index: true }
-  }
   if (parts.length === 1 && parts[0] === 'search') {
     const q = getQuery(event)
-    return { title: 'Search skills', description: 'Search the agent skills by keyword, category or tag.', index: !q.q && !q.tag && !q.category }
-  }
-  if (parts.length === 2 && parts[0] === 'tags') {
-    const tag = listTags(registry.skills).find(t => t.slug === parts[1])
-    return tag
-      ? { title: `Skills tagged “${tag.name}”`, description: `${tag.count} agent ${tag.count === 1 ? 'skill' : 'skills'} tagged ${tag.name}.`, index: true }
-      : { title: 'Tag not found', index: false }
+    return { title: 'Search skills', description: 'Search the agent skills by keyword.', index: !q.q }
   }
   if (parts.length === 1) {
     const skill = registry.skills.find(s => s.summary.slug === parts[0])

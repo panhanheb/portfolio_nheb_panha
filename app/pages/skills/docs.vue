@@ -200,6 +200,7 @@
           <ul>
             <li>Skills are instructions for your agent. Read a skill before you install it, the same as any code you add.</li>
             <li>The CLI copies files and never runs them. Files in <code>scripts/</code> are flagged; review them before letting an agent run them.</li>
+            <li><code>--live</code> serves its page from your computer only (<code>127.0.0.1</code>), behind a random link, and only shows the install: it can't change anything. It stops when the command ends.</li>
             <li>Downloads come straight from GitHub. Every path is checked: no <code>..</code>, absolute paths, links, hidden files or unknown file types, with size limits per file and per skill.</li>
             <li>Skill folders are only written inside an agent's skills folder, through a temporary folder, so a failed install leaves nothing half-written. Symbolic links are never followed.</li>
             <li>Every <code>SKILL.md</code> is validated (frontmatter, name, description, version) in CI, on this site and again by the CLI.</li>
@@ -255,7 +256,7 @@ const CLI = [
   { name: 'search', usage: 'search <words>', text: 'Finds skills whose name, title, tags, category or description match every word.', examples: ['npx panha-skills search nuxt dark mode'] },
   { name: 'list', usage: 'list [--installed]', text: 'Lists the registry by category, marking what you have installed. With --installed: the skills in this project and your home folder, their version, agents, and whether files changed or an update is out.', examples: ['npx panha-skills list', 'npx panha-skills list --installed'] },
   { name: 'info', usage: 'info <skill>', text: 'Description, metadata, files, where it is installed, install commands and the latest changelog entries.', examples: ['npx panha-skills info flutter-development'] },
-  { name: 'add', usage: 'add <skill...>', text: 'Downloads the skills, validates them and writes them into each chosen agent\'s skills folder. Existing folders are only replaced when they are an unchanged earlier install, or after you confirm. Also accepts the skills.sh form: add owner/repo --skill name.', examples: ['npx panha-skills add flutter-development nuxt-development', 'npx panha-skills add image-processing --agent claude-code,cursor --global --yes'] },
+  { name: 'add', usage: 'add <skill...>', text: 'Downloads the skills, validates them and writes them into each chosen agent\'s skills folder. Existing folders are only replaced when they are an unchanged earlier install, or after you confirm. Also accepts the skills.sh form: add owner/repo --skill name. With --live, a page on your computer draws each step as it runs: the download, the checks, and the folder each agent got.', examples: ['npx panha-skills add flutter-development nuxt-development', 'npx panha-skills add nuxt-development --live', 'npx panha-skills add image-processing --agent claude-code,cursor --global --yes'] },
   { name: 'update', usage: 'update [skill...]', text: 'Updates installed skills (this project, or --global) to the latest version, including same-version fixes. Skills you edited are only replaced after you confirm, or with --force.', examples: ['npx panha-skills update', 'npx panha-skills update flutter-development --global'] },
   { name: 'remove', usage: 'remove <skill...>', text: 'Deletes the skill folders and updates the lockfile. Folders you edited, or that panha-skills didn\'t install, need confirmation or --force.', examples: ['npx panha-skills remove flutter-development', 'npx panha-skills remove nuxt-development --agent cursor --yes'] },
   { name: 'agents', usage: 'agents', text: 'Shows every supported agent, its folders on this machine, and which ones are detected.', examples: ['npx panha-skills agents'] },
@@ -270,6 +271,7 @@ const OPTIONS: [string, string][] = [
   ['-f, --force', 'Replace or delete skill folders even when they have local changes.'],
   ['--repo <owner/name>', `Use another skills repository (default ${DEFAULT_SKILLS_REPO}).`],
   ['--ref <branch|tag>', 'Branch, tag or commit (default main).'],
+  ['--live', 'With add: open a page that shows the install step by step. It runs on your computer only (127.0.0.1); BROWSER=none prints the link instead of opening it.'],
   ['--installed', 'With list: show installed skills.'],
   ['--json', 'Machine-readable output for search, list, info, agents and dashboard.'],
   ['--no-telemetry', 'Don\'t send the anonymous install count.'],
@@ -313,7 +315,7 @@ const FIELDS: [string, string][] = [
   ['license', 'Optional. A license name or a bundled file, e.g. MIT.'],
   ['compatibility', 'Optional, up to 500 characters. Environment requirements.'],
   ['metadata.version', 'Semantic version, e.g. 1.2.0. Raise it for every release.'],
-  ['metadata.category / tags / author', 'Shown on this site and used by search. Tags are comma-separated.'],
+  ['metadata.category / tags / author', 'Tags and author are shown on this site and used by search; tags are comma-separated. The category groups npx panha-skills list.'],
   ['metadata.featured', '"true" to feature it on the home page (curators can override).'],
 ]
 

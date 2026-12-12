@@ -5,7 +5,7 @@ The skills registry is part of this Nuxt app. It is served on `skill.<domain>` (
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Skills repository | GitHub [`panhanheb/myskill`](https://github.com/panhanheb/myskill) (a copy of its skills in `packages/nhebpanha-skills/` is the test fixture) | The source of truth: `skills/<name>/SKILL.md` + references, a generated `registry/skills.json`, and CI that validates every push |
-| Website | `app/pages/skills/**` | Marketplace, skill pages, categories, search, docs, about, developer dashboard |
+| Website | `app/pages/skills/**` | Marketplace, skill pages, search, docs, about, developer dashboard |
 | API | `server/api/skills/**`, `server/api/registry/**` | Public read API, admin curation and publishing, GitHub webhook, install counts |
 | CLI | `packages/cli/` (npm: `panha-skills`) | `npx panha-skills search / list / info / add / update / remove / agents / dashboard` |
 | Shared code | `shared/*.ts` | Validators and formats used by the site, the API and the CLI alike |
@@ -127,7 +127,7 @@ server/
   api/github/webhook.post.ts         push webhook (HMAC-verified)
   api/telemetry/install.post.ts      anonymous CLI install counts
 app/
-  pages/skills/            index, [slug], categories, search, tags/[tag], docs, about,
+  pages/skills/            index, [slug], search, docs, about,
                            dashboard/{index,installed,favorites}
   components/registry/     InstallPanel, CommandLine, FavoriteButton, Pagination, SignIn, UserMenu, DashboardNav
   components/admin/GitHubRegistry.vue   /admin → Skills: repository status and curation
@@ -275,7 +275,7 @@ The site shows the new version within a minute, and `npx panha-skills update` pi
 | Requirement | How |
 | --- | --- |
 | Validate GitHub content | `checkSkillFile()` on every SKILL.md (site, CI, CLI); strict UTF-8; `unsafeSkillPath()` on every file; per-file, per-skill and archive size caps; bounded tar and gzip readers |
-| Never execute downloaded instructions | The CLI only writes files (mode 0644) and never spawns processes. Scripts are flagged in the CLI output and on the skill page. The site renders Markdown with raw HTML escaped |
+| Never execute downloaded instructions | The CLI only writes files (mode 0644) and never runs anything it downloads. The one process it can start is the system's browser opener for `add --live` (`explorer.exe`, `open` or `xdg-open`, no shell), given only the live view's own `http://127.0.0.1:<port>/<token>/` URL; `BROWSER=none` turns that off. Scripts are flagged in the CLI output and on the skill page. The site renders Markdown with raw HTML escaped |
 | Prevent directory traversal | Path rules reject `..`, absolute and drive paths, backslashes, hidden and device names. Every write is checked to stay inside the skill folder, and the skill folder inside the agent folder. Lockfile paths are never trusted for deletes: folders are recomputed from the agent table |
 | Avoid overwriting without permission | Lockfile hashes detect local edits. A confirmation prompt or `--force` is required. `--yes` alone never overwrites edited or foreign folders. In /admin, "Publish to GitHub" shows the files it will add, change and delete before committing, and never deletes binary files; replacing a dashboard copy with the GitHub version asks first |
 | Files written in /admin | The same path rules as the CLI (`shared/skillFiles.ts`, checked in the editor and again on the server). Text types only, size and count limits. Served from `/api/skills/<slug>/files/...` as `text/plain` with `nosniff` and a sandboxing CSP, so a stored `.html` or `.svg` can't run |
@@ -284,6 +284,8 @@ The site shows the new version within a minute, and `npx panha-skills update` pi
 | Protect admin endpoints | `requireSkillAdmin()` checks the Supabase session and `is_admin()`. RLS enforces the same in the database |
 | Rate limiting | `server/middleware/rateLimit.ts`, per IP: 20/min for chat and contact; 30/min for telemetry and admin GitHub actions; 60/min for skill writes and the webhook; 300/min for everything else. Over the limit: `429` with `Retry-After` |
 | Never expose secrets | The GitHub token and webhook secret live in server-only `runtimeConfig`, never under `public`, and are never logged. GitHub authentication failures come back as a plain `502` |
+| Live view (`add --live`) | A read-only page served by the CLI on `127.0.0.1` and a free port, nowhere else. Every URL starts with a random 128-bit token; the `Host` header must be `127.0.0.1` or `localhost` (no DNS rebinding); GET only; a CSP of `default-src 'none'` plus its own script and styles; event text is written with `textContent`. It stops when the command ends |
+| Live install preview (skills home page) | Runs in the visitor's browser on this site's own API (`/api/registry`, `/api/skills/<slug>` and its `.md`), read-only, with the same checks as the CLI (`checkSkillFile`, safe paths). Downloaded files are only parsed: never run, never rendered as HTML. It can't write to the visitor's computer, so Install and Agents show the folders the CLI will write ("planned"). Drawn from `shared/liveFlow.ts`, like the CLI's live view |
 | Webhook authenticity | `crypto.subtle.verify` (constant-time HMAC-SHA256) over the raw body, with a 5 MB cap |
 | Telemetry privacy | Only skill names, agent ids and the CLI version are sent. Sending is off in CI, with `DO_NOT_TRACK`, `PANHA_SKILLS_TELEMETRY=0`, `--no-telemetry`, and for custom repositories. Only installable registry skills are counted |
 
@@ -306,6 +308,7 @@ The CLI's end-to-end tests (`packages/cli/test/cli.test.ts`) build real `.tar.gz
 - malicious archives (`..`, `.env`, `.exe`, links)
 - updates, remove, and tampered lockfiles
 - the offline index cache, telemetry rules, and the dashboard link
+- `add --live`: the events a page receives (`cli.test.ts`), and the live server's token, Host, method and replay rules (`live.test.ts`)
 
 Manual checks before a release:
 

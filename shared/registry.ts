@@ -137,6 +137,14 @@ export const DEFAULT_INSTALL_AGENT = 'claude-code'
 export const skillsCliCommand = (repo: string, slug: string, opts: { agent?: string; global?: boolean } = {}) =>
   `npx skills add ${repo} --skill ${slug} -a ${opts.agent || DEFAULT_INSTALL_AGENT}${opts.global ? ' -g' : ''}`
 
+/**
+ * This registry's CLI with the choices spelled out, as the home page's live preview shows it:
+ * `npx panha-skills add nuxt-development -a claude-code,cursor -g --live`. Without agents the
+ * CLI uses the ones it finds on the computer.
+ */
+export const panhaAddCommand = (slug: string, opts: { agents?: readonly string[]; global?: boolean; live?: boolean } = {}) =>
+  `npx ${CLI_PACKAGE} add ${slug}${opts.agents?.length ? ` -a ${opts.agents.join(',')}` : ''}${opts.global ? ' -g' : ''}${opts.live ? ' --live' : ''}`
+
 export const installCommands = (opts: { slug: string; repo: string; installable: boolean; downloadUrl: string }): InstallCommands => ({
   panha: opts.installable ? `npx ${CLI_PACKAGE} add ${opts.slug}` : null,
   skills: opts.installable ? skillsCliCommand(opts.repo, opts.slug) : null,

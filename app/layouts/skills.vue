@@ -90,7 +90,6 @@
         <p class="font-medium text-on-surface">Registry</p>
         <ul class="mt-3 grid gap-2">
           <li><NuxtLink to="/" class="hover:text-primary">All skills</NuxtLink></li>
-          <li><NuxtLink to="/categories" class="hover:text-primary">Categories</NuxtLink></li>
           <li><NuxtLink to="/search" class="hover:text-primary">Search</NuxtLink></li>
         </ul>
       </nav>
@@ -127,7 +126,7 @@ useHead({ htmlAttrs: { 'data-site': 'skills' } })
 const { portfolioUrl } = useAgentSkills()
 
 const NAV = [
-  { to: '/categories', label: 'Categories' },
+  { to: '/', label: 'Home' },
   { to: '/docs', label: 'Docs' },
   { to: '/about', label: 'About' },
 ]

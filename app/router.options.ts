@@ -2,7 +2,7 @@ import type { RouterConfig } from '@nuxt/schema'
 import type { RouteRecordRaw } from 'vue-router'
 import { docsOrigin, isDocsHost, isSkillsHost, originForLocale, skillsOrigin } from '#shared/locale'
 
-/** pages/skills/** (the skills site): /skills, /skills/:slug, /skills/categories, /skills/search, /skills/tags/:tag. */
+/** pages/skills/** (the skills site): /skills, /skills/:slug, /skills/search, /skills/docs, /skills/about, /skills/dashboard. */
 const isSkillsPage = (r: RouteRecordRaw) => r.path === '/skills' || r.path.startsWith('/skills/')
 /** pages/docs/** (the docs site): /docs, /docs/:topic, /docs/:topic/:page. */
 const isDocsPage = (r: RouteRecordRaw) => r.path === '/docs' || r.path.startsWith('/docs/')
@@ -27,7 +27,7 @@ const leaveTo = (path: string, url: (rest: string) => string): RouteRecordRaw =>
  * One app, three sites, chosen by domain:
  *   example.com, km.example.com  -> the portfolio (pages/index.vue, pages/admin.vue)
  *   skill.example.com            -> the skills site (pages/skills/**, with "/skills" taken off the paths:
- *                                   /, /:slug, /categories, /search, /tags/:tag)
+ *                                   /, /:slug, /search, /docs, /about, /dashboard)
  *   doc.example.com              -> the docs site (pages/docs/**, with "/docs" taken off the paths:
  *                                   /, /:topic, /:topic/:page)
  * The app is client-rendered (ssr: false), so the host is known when the router is built.
@@ -44,6 +44,9 @@ export default <RouterConfig>{
       return [
         ...unprefixed(routes.filter(isSkillsPage), '/skills'),
         adminTab('skills'),
+        // Retired pages (categories and tag browsing): old links go to the list, or to a search for the tag.
+        { path: '/categories', redirect: { path: '/', hash: '' } },
+        { path: '/tags/:tag', redirect: to => ({ path: '/search', query: { q: String(to.params.tag).replace(/-/g, ' ') } }) },
         { path: '/:rest(.*)*', redirect: '/' }
       ]
     }

@@ -36,13 +36,29 @@ export const c = {
 const ANSI = /\u001b\[[0-9;]*m/g
 const visibleLength = (s: string) => s.replace(ANSI, '').length
 
+export type LogLevel = 'plain' | 'info' | 'step' | 'success' | 'warn' | 'error'
+type LogListener = (level: LogLevel, text: string) => void
+const logListeners = new Set<LogListener>()
+
+/** Also get every line written with `log` (without colors); the live view shows them. Returns an unsubscribe. */
+export const onLog = (listener: LogListener) => {
+  logListeners.add(listener)
+  return () => { logListeners.delete(listener) }
+}
+
+const tap = (level: LogLevel, msg: string) => {
+  if (!logListeners.size) return
+  const text = msg.replace(ANSI, '')
+  for (const listener of logListeners) listener(level, text)
+}
+
 export const log = {
-  plain: (msg = '') => console.log(msg),
-  info: (msg: string) => console.log(`${c.cyan('i')} ${msg}`),
-  step: (msg: string) => console.log(`${c.blue('>')} ${msg}`),
-  success: (msg: string) => console.log(`${c.green('✔')} ${msg}`),
-  warn: (msg: string) => console.warn(`${c.yellow('!')} ${msg}`),
-  error: (msg: string) => console.error(`${c.red('✖')} ${msg}`),
+  plain: (msg = '') => { console.log(msg); tap('plain', msg) },
+  info: (msg: string) => { console.log(`${c.cyan('i')} ${msg}`); tap('info', msg) },
+  step: (msg: string) => { console.log(`${c.blue('>')} ${msg}`); tap('step', msg) },
+  success: (msg: string) => { console.log(`${c.green('✔')} ${msg}`); tap('success', msg) },
+  warn: (msg: string) => { console.warn(`${c.yellow('!')} ${msg}`); tap('warn', msg) },
+  error: (msg: string) => { console.error(`${c.red('✖')} ${msg}`); tap('error', msg) },
 }
 
 /** Columns padded to the widest cell (ANSI colors don't count toward the width). */

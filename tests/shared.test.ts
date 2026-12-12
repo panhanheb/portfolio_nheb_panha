@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { AGENTS, agentDirSegments, findAgent } from '#shared/agents'
 import { decodeInstalledLink, encodeInstalledLink } from '#shared/installedLink'
-import { addChangelogEntry, installCommands, isValidRef, isValidRepo, parseChangelog, parseRegistryIndex, skillsCliCommand } from '#shared/registry'
+import { edgeKey, installTargets, wirePath } from '#shared/liveFlow'
+import { addChangelogEntry, installCommands, isValidRef, isValidRepo, panhaAddCommand, parseChangelog, parseRegistryIndex, skillsCliCommand } from '#shared/registry'
 import { compareVersions, isNewer, isSemver } from '#shared/semver'
 import { checkSkillFile } from '#shared/skillFormat'
 import { isScriptFile, unsafeSkillPath } from '#shared/skillPath'
@@ -177,6 +178,28 @@ describe('registry helpers', () => {
   it('builds the skills CLI command for any agent, with our agent ids', () => {
     expect(skillsCliCommand('o/r', 'x', { agent: 'cursor', global: true })).toBe('npx skills add o/r --skill x -a cursor -g')
     expect(skillsCliCommand('o/r', 'x', { agent: '' })).toBe('npx skills add o/r --skill x -a claude-code')
+  })
+  it('spells out the live preview\'s choices for panha-skills', () => {
+    expect(panhaAddCommand('x')).toBe('npx panha-skills add x')
+    expect(panhaAddCommand('x', { agents: ['claude-code', 'cursor'], global: true, live: true })).toBe('npx panha-skills add x -a claude-code,cursor -g --live')
+    expect(panhaAddCommand('x', { agents: [] })).toBe('npx panha-skills add x')
+  })
+})
+
+describe('live flow', () => {
+  const pick = (...ids: string[]) => ids.map(id => findAgent(id)!)
+  it('writes one copy per folder, shared by the agents that read it', () => {
+    expect(installTargets(pick('claude-code', 'codex', 'universal'), 'project', 'x')).toEqual([
+      { folder: '.claude/skills/x', agents: ['Claude Code'] },
+      { folder: '.agents/skills/x', agents: ['OpenAI Codex', 'Other agents (.agents/skills)'] },
+    ])
+    expect(installTargets(pick('opencode'), 'global', 'x')).toEqual([{ folder: '~/.config/opencode/skills/x', agents: ['OpenCode'] }])
+  })
+  it('draws wires left to right', () => {
+    expect(wirePath(0, 10, 100, 50)).toBe('M 0.0 10.0 C 45.0 10.0, 55.0 50.0, 100.0 50.0')
+    // Close cards still get a visible curve.
+    expect(wirePath(0, 0, 20, 0)).toBe('M 0.0 0.0 C 40.0 0.0, -20.0 0.0, 20.0 0.0')
+    expect(edgeKey('a', 'b')).toBe('a->b')
   })
 })
 

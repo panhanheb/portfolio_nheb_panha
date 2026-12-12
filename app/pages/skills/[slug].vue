@@ -36,8 +36,6 @@
             <ol class="flex flex-wrap items-center gap-1 text-sm text-on-surface-variant">
               <li><NuxtLink to="/" class="transition-colors hover:text-primary">Skills</NuxtLink></li>
               <li aria-hidden="true" class="material-symbols-outlined text-[16px]">chevron_right</li>
-              <li><NuxtLink :to="`/categories#${skill.categorySlug}`" class="transition-colors hover:text-primary">{{ skill.category }}</NuxtLink></li>
-              <li aria-hidden="true" class="material-symbols-outlined text-[16px]">chevron_right</li>
               <li aria-current="page" class="font-medium text-on-surface">{{ skill.title }}</li>
             </ol>
           </nav>
@@ -45,7 +43,6 @@
           <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-12">
             <div>
               <div class="hero-in flex flex-wrap items-center gap-2.5" style="--d: 60ms">
-                <NuxtLink :to="`/categories#${skill.categorySlug}`" class="eyebrow hover:underline">{{ skill.category }}</NuxtLink>
                 <span class="rounded-full border border-line bg-background px-2 py-0.5 font-mono text-[11px] text-on-surface-variant">v{{ skill.version }}</span>
                 <span
                   v-if="skill.installable"
@@ -61,9 +58,7 @@
               <h1 class="hero-in mt-3 text-3xl font-semibold tracking-tight text-on-surface sm:text-4xl" style="--d: 100ms">{{ skill.title }}</h1>
               <p class="hero-in mt-4 max-w-2xl leading-relaxed text-on-surface-variant md:text-lg" style="--d: 160ms">{{ skill.description }}</p>
               <ul v-if="skill.tags.length" class="hero-in mt-5 flex flex-wrap gap-1.5" style="--d: 220ms" aria-label="Tags">
-                <li v-for="tag in skill.tags" :key="tag">
-                  <NuxtLink :to="`/tags/${slugify(tag)}`" class="chip !bg-background transition-colors hover:!border-primary/40 hover:text-primary">{{ tag }}</NuxtLink>
-                </li>
+                <li v-for="tag in skill.tags" :key="tag" class="chip !bg-background">{{ tag }}</li>
               </ul>
               <dl class="hero-in mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-on-surface-variant" style="--d: 280ms">
                 <div class="inline-flex items-center gap-1.5">
@@ -207,7 +202,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { SKILLS_SEO, type SkillDetail } from '#shared/skills'
-import { slugify } from '#shared/skillFormat'
 import '~/assets/css/skill-prose.css'
 import { useAgentSkills } from '~/composables/useAgentSkills'
 import { writeClipboard } from '~/composables/useClipboard'

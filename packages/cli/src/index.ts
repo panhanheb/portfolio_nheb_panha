@@ -51,6 +51,7 @@ const OPTIONS: [string, string][] = [
   ['-f, --force', 'Replace or delete skill folders even when they have local changes'],
   ['    --repo <owner/name>', `Another skills repository (default ${DEFAULT_SKILLS_REPO})`],
   ['    --ref <branch|tag>', `Branch, tag or commit (default ${DEFAULT_SKILLS_BRANCH})`],
+  ['    --live', 'With add: watch the install step by step in your browser (runs on this computer only)'],
   ['    --installed', 'With list: the skills installed here'],
   ['    --json', 'Machine-readable output'],
   ['    --no-telemetry', "Don't send the anonymous install count"],
@@ -77,6 +78,7 @@ ${pad(OPTIONS)}
 ${c.cyan('Examples')}
   npx panha-skills search flutter
   npx panha-skills add flutter-development
+  npx panha-skills add nuxt-development --live
   npx panha-skills add nuxt-development image-processing --agent claude-code,cursor --yes
   npx panha-skills add ${DEFAULT_SKILLS_REPO} --skill cpp-ai-development --global
   npx panha-skills update

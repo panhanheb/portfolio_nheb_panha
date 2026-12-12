@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { folderEntries, makeTarGz, type TarInput } from '../../../tests/helpers/tar'
 import type { Env } from '../src/agents'
+import { panhaAddCommand } from '#shared/registry'
 import { parseArgs } from '../src/args'
 import { main } from '../src/index'
+import type { LiveNode } from '../src/live/events'
+import { readEvents } from './sse'
 import { readLock, writeLock } from '../src/lockfile'
 import { resolveSource } from '../src/services/github'
 import { removeSkillFolder, writeSkillFolder } from '../src/services/installer'
@@ -96,7 +99,15 @@ describe('parseArgs', () => {
     const { command, positionals, flags } = parseArgs(['add', 'a', '-gy', '--agent=claude-code,cursor', '-a', 'codex', '--skill', 'b', '--no-telemetry'])
     expect(command).toBe('add')
     expect(positionals).toEqual(['a'])
-    expect(flags).toMatchObject({ global: true, yes: true, agent: ['claude-code', 'cursor', 'codex'], skill: ['b'], telemetry: false })
+    expect(flags).toMatchObject({ global: true, yes: true, agent: ['claude-code', 'cursor', 'codex'], skill: ['b'], telemetry: false, live: false })
+    expect(parseArgs(['add', 'a', '--live']).flags.live).toBe(true)
+  })
+  it('reads back the command the home page\'s live preview shows', () => {
+    const shown = panhaAddCommand('nuxt-development', { agents: ['claude-code', 'cursor'], global: true, live: true })
+    const { command, positionals, flags } = parseArgs(shown.split(' ').slice(2))
+    expect(command).toBe('add')
+    expect(positionals).toEqual(['nuxt-development'])
+    expect(flags).toMatchObject({ agent: ['claude-code', 'cursor'], global: true, live: true })
   })
   it('rejects unknown and incomplete flags', () => {
     expect(() => parseArgs(['add', '--frobnicate'])).toThrow(/Unknown option/)
@@ -181,6 +192,41 @@ describe('panha-skills (end to end, GitHub mocked)', () => {
   it('needs --agent when no agent is detected and it cannot ask', async () => {
     expect(await run('add', 'nuxt-development', '--yes')).toBe(2)
     expect(output).toMatch(/--agent/)
+  })
+
+  it('streams the install to a local live view with --live', async () => {
+    env.env.BROWSER = 'none'
+    const done = run('add', 'flutter-development', 'nope-nope', '-a', 'claude-code', '-y', '--no-telemetry', '--live')
+    let url: string | undefined
+    for (let i = 0; i < 100 && !url; i++) {
+      url = output.match(/http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\//)?.[0]
+      if (!url) await new Promise(r => setTimeout(r, 20))
+    }
+    expect(url).toBeDefined()
+    // The page connects late on purpose: the CLI waits for it and replays everything.
+    const { events } = await readEvents(`${url}events`, 10_000)
+    expect(await done).toBe(1)
+
+    const nodes = new Map<string, LiveNode>()
+    for (const e of events) if (e.type === 'node') nodes.set(e.node.id, e.node)
+    expect(nodes.get('plan')).toMatchObject({ state: 'done', rows: expect.arrayContaining([{ label: 'Agents', value: 'Claude Code', state: 'done' }]) })
+    expect(nodes.get('archive')?.state).toBe('done')
+    expect(nodes.get('check:flutter-development')).toMatchObject({ state: 'done', subtitle: expect.stringMatching(`^v${escapeRe(FLUTTER)} · \\d+ files$`) })
+    expect(nodes.get('check:nope-nope')).toMatchObject({ state: 'failed', note: `Not in ${REPO}.` })
+    expect(nodes.get('install:flutter-development')).toMatchObject({ state: 'done', rows: [{ label: '.claude/skills', value: 'written', state: 'done' }] })
+    expect(nodes.get('install:nope-nope')?.state).toBe('skipped')
+    expect(nodes.get('agent:claude-code')).toMatchObject({ state: 'done', subtitle: '.claude/skills' })
+    expect(nodes.get('lock')?.state).toBe('done')
+    const edges = new Map<string, string>()
+    for (const e of events) if (e.type === 'edge') edges.set(`${e.edge.from}->${e.edge.to}`, e.edge.state)
+    expect(edges.get('install:flutter-development->agent:claude-code')).toBe('done')
+    expect(edges.get('archive->check:nope-nope')).toBe('failed')
+    expect(events.find(e => e.type === 'hello')).toMatchObject({ command: 'panha-skills add flutter-development nope-nope --agent claude-code' })
+    expect(events.some(e => e.type === 'log' && /Downloading flutter-development, nope-nope/.test(e.text))).toBe(true)
+    expect(events.at(-1)).toMatchObject({ type: 'end', code: 1, stopped: false, summary: expect.stringMatching(/^Installed flutter-development for Claude Code\..*1 skill could not be installed/) })
+    // The install itself is the same as without --live.
+    expect(existsSync(project('.claude', 'skills', 'flutter-development', 'SKILL.md'))).toBe(true)
+    expect(Object.keys((await readLock('project', env)).skills)).toEqual(['flutter-development'])
   })
 
   it('suggests names for unknown skills', async () => {

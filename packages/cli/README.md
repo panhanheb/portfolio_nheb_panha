@@ -31,6 +31,7 @@ Requires Node.js 18.17 or newer.
 npx panha-skills search nuxt dark mode
 npx panha-skills add nuxt-development image-processing --agent claude-code,cursor --yes
 npx panha-skills add cpp-ai-development --global
+npx panha-skills add flutter-development --live
 npx panha-skills update
 npx panha-skills remove flutter-development
 ```
@@ -46,11 +47,22 @@ npx panha-skills remove flutter-development
 | `-s, --skill <name>` | A skill to add (same as naming it) |
 | `--repo <owner/name>` | Another skills repository with the same layout (default `panhanheb/myskill`) |
 | `--ref <branch\|tag>` | Branch, tag or commit (default `main`) |
+| `--live` | With `add`: watch the install step by step in your browser (served from your computer only) |
 | `--installed` | With `list`: show installed skills |
 | `--json` | Machine-readable output |
 | `--no-telemetry` | Don't send the anonymous install count |
 
 In a terminal, `add` asks where to install and for which agents. With `--yes`, or in CI, it uses the agents it detects. If it detects none, it asks you to pass `--agent`.
+
+## Live view
+
+```bash
+npx panha-skills add nuxt-development --live
+```
+
+Opens a page that draws the install as it runs, in four columns: **Source** (your choices, the registry index, the GitHub archive), **Check** (each `SKILL.md`, its files and scripts), **Install** (each folder written, or kept as it is) and **Agents** (which skills each agent's folder now has, and the lockfile). A box turns pink when the CLI is waiting for your answer in the terminal, and red with the reason when something fails.
+
+The page is served by the CLI itself on `127.0.0.1`, behind a random link, and stops when the command ends. It can only watch the install, not change it, and nothing on it leaves your computer. Set `BROWSER=none` to print the link instead of opening it.
 
 ## Where skills go
 

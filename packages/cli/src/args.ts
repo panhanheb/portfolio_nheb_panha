@@ -26,17 +26,18 @@ export interface Flags {
   help: boolean
   version: boolean
   telemetry: boolean
+  live: boolean
 }
 
 const ALIASES: Record<string, string> = { a: 'agent', s: 'skill', g: 'global', y: 'yes', f: 'force', h: 'help', v: 'version' }
 const LIST_FLAGS = new Set(['agent', 'skill'])
 const VALUE_FLAGS = new Set(['repo', 'ref'])
-const BOOLEAN_FLAGS = new Set(['global', 'yes', 'force', 'json', 'installed', 'help', 'version', 'telemetry'])
+const BOOLEAN_FLAGS = new Set(['global', 'yes', 'force', 'json', 'installed', 'help', 'version', 'telemetry', 'live'])
 
 export const parseArgs = (argv: string[]): ParsedArgs => {
   const flags: Flags = {
     agent: [], skill: [], global: false, yes: false, force: false, json: false,
-    installed: false, help: false, version: false, telemetry: true,
+    installed: false, help: false, version: false, telemetry: true, live: false,
   }
   const positionals: string[] = []
 

@@ -16,5 +16,5 @@
       "#shared/*": ["../../shared/*"]
     }
   },
-  "include": ["src/**/*.ts", "../../shared/agents.ts", "../../shared/registry.ts", "../../shared/skillFormat.ts", "../../shared/skillPath.ts", "../../shared/semver.ts", "../../shared/tar.ts", "../../shared/installedLink.ts"]
+  "include": ["src/**/*.ts", "../../shared/agents.ts", "../../shared/registry.ts", "../../shared/skillFormat.ts", "../../shared/skillPath.ts", "../../shared/semver.ts", "../../shared/tar.ts", "../../shared/installedLink.ts", "../../shared/liveFlow.ts"]
 }
