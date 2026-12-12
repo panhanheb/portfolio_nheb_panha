@@ -15,6 +15,8 @@ export default <Partial<Config>>{
         'primary-strong': themed('accent-strong-rgb'),
         background: themed('bg-rgb'),
         surface: themed('surface-rgb'),
+        card: themed('card-rgb'),
+        fill: themed('fill-rgb'),
         line: themed('border-rgb'),
         'on-background': themed('text-rgb'),
         'on-surface': themed('text-rgb'),

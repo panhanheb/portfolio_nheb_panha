@@ -64,18 +64,43 @@
     color-scheme: dark;
   }
 
-  /* The skills site (skill.<domain>, layouts/skills.vue): black and white with an electric-blue
-     accent, a developer-tool look. The portfolio keeps its indigo. */
-  html[data-site='skills'] {
-    --accent-rgb: 37 99 235;          /* blue-600, 5.2:1 on white */
-    --accent-strong-rgb: 29 78 216;   /* blue-700 */
+  /* Cards and control fills. Only the skills site styles them apart from the background
+     and surface; elsewhere they match those. */
+  :root {
+    --card-rgb: 255 255 255;
+    --fill-rgb: 241 245 249;
   }
-  html.dark[data-site='skills'] {
-    --bg-rgb: 6 6 8;
-    --surface-rgb: 15 15 19;
-    --border-rgb: 36 36 42;
-    --accent-rgb: 77 140 255;         /* electric blue, 6.1:1 on the background */
-    --accent-strong-rgb: 125 172 255;
+  .dark {
+    --card-rgb: 20 20 23;
+    --fill-rgb: 24 24 27;
+  }
+
+  /* The skills site (skill.<domain>, layouts/skills.vue, assets/css/skills-ui.css): the
+     technical-manual look, with an emerald accent on cool neutrals. The portfolio keeps its
+     indigo. A `.dark` element inside the site (the home hero) takes the dark set too. */
+  html[data-site='skills'] {
+    --bg-rgb: 252 253 252;            /* hsl(150 20% 99%) */
+    --surface-rgb: 243 246 245;
+    --card-rgb: 255 255 255;
+    --fill-rgb: 240 244 243;          /* hsl(160 14% 95%) */
+    --border-rgb: 221 228 226;        /* hsl(160 12% 88%) */
+    --text-rgb: 20 27 31;             /* hsl(200 20% 10%) */
+    --muted-rgb: 89 99 105;           /* hsl(200 8% 38%), 6.2:1 on the background */
+    --accent-rgb: 8 125 90;           /* hsl(162 88% 26%), emerald, 5.2:1 on the background */
+    --accent-strong-rgb: 6 101 72;
+  }
+  html.dark[data-site='skills'],
+  html[data-site='skills'] .dark {
+    --bg-rgb: 12 15 19;               /* hsl(212 22% 6%) */
+    --surface-rgb: 18 23 28;          /* hsl(212 20% 9%) */
+    --card-rgb: 18 23 28;
+    --fill-rgb: 28 33 38;             /* hsl(212 16% 13%) */
+    --border-rgb: 39 45 52;           /* hsl(212 14% 18%) */
+    --text-rgb: 243 245 247;          /* hsl(210 20% 96%) */
+    --muted-rgb: 160 168 177;         /* hsl(212 10% 66%), 8.3:1 on the background */
+    --accent-rgb: 54 211 153;         /* hsl(158 64% 52%), 9.8:1 on the background */
+    --accent-strong-rgb: 96 220 175;
+    color-scheme: dark;
   }
 
   /* The docs site (doc.<domain>, layouts/docs.vue): soft lavender surfaces with a violet accent. */

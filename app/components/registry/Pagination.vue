@@ -1,36 +1,37 @@
 <template>
-  <nav v-if="pages > 1" class="flex flex-wrap items-center justify-center gap-1.5" :aria-label="label">
+  <!-- A square hairline pager: [← prev][1][…][4][5][6][…][12][next →], the current page inverted. -->
+  <nav v-if="pages > 1" class="inline-flex max-w-full border border-line bg-card" :aria-label="label">
     <button
       type="button"
-      class="page-btn"
+      class="page-cell gap-1.5 px-2.5 sm:px-3"
       :disabled="page <= 1"
       aria-label="Previous page"
       @click="go(page - 1)"
     >
-      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+      <span aria-hidden="true">←</span><span class="hidden sm:inline" aria-hidden="true">prev</span>
     </button>
     <template v-for="(p, i) in items" :key="`${p}-${i}`">
-      <span v-if="p === 0" class="px-1.5 text-sm text-on-surface-variant" aria-hidden="true">…</span>
+      <span v-if="p === 0" class="page-cell text-on-surface-variant/60" aria-hidden="true">…</span>
       <button
         v-else
         type="button"
-        class="page-btn min-w-9 px-2 text-sm font-medium"
-        :class="p === page ? '!border-primary !bg-primary text-white dark:text-zinc-950' : ''"
+        class="page-cell min-w-9 px-2 tabular-nums"
+        :class="p === page ? 'is-current' : ''"
         :aria-current="p === page ? 'page' : undefined"
         :aria-label="`Page ${p}`"
         @click="go(p)"
       >
-        {{ p }}
+        {{ String(p).padStart(2, '0') }}
       </button>
     </template>
     <button
       type="button"
-      class="page-btn"
+      class="page-cell gap-1.5 px-2.5 sm:px-3"
       :disabled="page >= pages"
       aria-label="Next page"
       @click="go(page + 1)"
     >
-      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+      <span class="hidden sm:inline" aria-hidden="true">next</span><span aria-hidden="true">→</span>
     </button>
   </nav>
 </template>
@@ -65,8 +66,18 @@ const go = (p: number) => {
 </script>
 
 <style scoped>
-.page-btn {
-  @apply flex h-9 min-w-9 items-center justify-center rounded-lg border border-line bg-background text-on-surface-variant transition-colors
-    hover:border-primary/40 hover:text-on-surface disabled:pointer-events-none disabled:opacity-40;
+/* Cells share hairlines: each one after the first draws its left edge. */
+.page-cell {
+  @apply flex h-8 min-w-8 shrink-0 items-center justify-center font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-on-surface-variant transition-colors
+    hover:bg-fill hover:text-on-surface disabled:pointer-events-none disabled:opacity-35;
+}
+.page-cell + .page-cell {
+  @apply border-l border-line;
+}
+.page-cell.is-current {
+  @apply bg-on-surface text-background hover:bg-on-surface hover:text-background;
+}
+span.page-cell {
+  @apply hover:bg-transparent;
 }
 </style>

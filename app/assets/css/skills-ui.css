@@ -1,0 +1,198 @@
+/*
+ * The skills site (skill.<domain>, imported by layouts/skills.vue; colors in main.css):
+ * the technical-manual look the docs site uses. Square corners, hairline borders, mono
+ * uppercase labels, corner brackets on panels, rulers on the edges, dark code surfaces, and
+ * the emerald accent only on what is current or live.
+ *
+ * Shared with the docs site (docs-ui.css, imported next to this file):
+ *   .docs-label        "// library", "01", "4 min read"
+ *   .bracketed         corner brackets on a panel (.bracketed-hover: on hover only)
+ *   <DocsRuler>        a measuring ruler down an edge
+ */
+
+html[data-site='skills'] {
+  font-family: 'Plus Jakarta Sans', 'Battambang', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-feature-settings: normal;
+  scroll-padding-top: 5.5rem;
+}
+html[data-site='skills'] body {
+  background: rgb(var(--bg-rgb));
+}
+html[data-site='skills'] :focus-visible {
+  border-radius: 0;
+}
+
+/* Square corners everywhere. Something that must stay round says so with !rounded-full. */
+html[data-site='skills'] :is(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full, .rounded-t-2xl, .rounded-t-xl, .rounded-b-2xl, .rounded-b-xl) {
+  border-radius: 0;
+}
+
+/* The shared building blocks (main.css), squared off. */
+html[data-site='skills'] .card {
+  border-radius: 0;
+  background-color: rgb(var(--card-rgb));
+}
+html[data-site='skills'] .card-hover:hover {
+  border-color: rgb(var(--text-rgb) / 0.35);
+}
+html[data-site='skills'] .btn {
+  border-radius: 0;
+}
+/* Solid buttons are ink, not green: the accent stays for what is live or current. */
+html[data-site='skills'] .btn-primary {
+  background-color: rgb(var(--text-rgb));
+  color: rgb(var(--bg-rgb));
+}
+html[data-site='skills'] .btn-primary:hover {
+  background-color: rgb(var(--text-rgb) / 0.86);
+}
+html[data-site='skills'] .btn-secondary {
+  background-color: transparent;
+}
+html[data-site='skills'] .btn-secondary:hover {
+  border-color: rgb(var(--text-rgb) / 0.4);
+  background-color: rgb(var(--fill-rgb));
+}
+html[data-site='skills'] .chip {
+  border-radius: 0;
+  background-color: rgb(var(--fill-rgb));
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+}
+html[data-site='skills'] .filter-btn {
+  border-radius: 0;
+}
+html[data-site='skills'] .input {
+  border-radius: 0;
+  background-color: rgb(var(--card-rgb));
+}
+html[data-site='skills'] .input:focus {
+  box-shadow: none;
+  border-color: rgb(var(--accent-rgb));
+}
+html[data-site='skills'] .label {
+  @apply font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-on-surface-variant;
+}
+html[data-site='skills'] .glass {
+  border-radius: 0;
+  background-color: rgb(var(--card-rgb) / 0.95);
+}
+/* Code and terminal surfaces: the same dark slate in both themes. */
+html[data-site='skills'] .code-surface {
+  border-radius: 0;
+  background-color: rgb(13 17 22);
+  box-shadow: none;
+  border: 1px solid rgb(39 45 52);
+}
+
+/* --------------------------------------------------------------------------
+ * Skills-site parts
+ * ----------------------------------------------------------------------- */
+
+/* A hairline grid: 1px gaps over the border color, so cells share their edges. */
+.sk-grid {
+  display: grid;
+  gap: 1px;
+  background-color: rgb(var(--border-rgb));
+  border: 1px solid rgb(var(--border-rgb));
+}
+.sk-grid > * {
+  background-color: rgb(var(--card-rgb));
+}
+
+/* Hairline cells inside a framed panel: each cell draws its right and bottom edge, and the
+   grid hangs 1px past its wrapper (which has overflow-clip), so the frame's own border closes
+   the outer edges and a short last row leaves blank space, not a grey block. */
+.sk-cells {
+  display: grid;
+  margin: 0 -1px -1px 0;
+}
+.sk-cells > * {
+  border-right: 1px solid rgb(var(--border-rgb));
+  border-bottom: 1px solid rgb(var(--border-rgb));
+}
+
+/* A bracketed readout strip: [ skills 6 ][ agents 6 ][ license MIT ] */
+.sk-readout {
+  @apply inline-flex flex-wrap border border-line bg-card;
+}
+.sk-readout > * {
+  @apply flex items-baseline gap-2 border-line px-3 py-2;
+}
+.sk-readout > * + * {
+  border-left-width: 1px;
+}
+
+/* A segmented control; the active segment is inverted. */
+.sk-seg {
+  @apply inline-flex border border-line bg-card;
+}
+.sk-seg > * {
+  @apply px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-on-surface-variant transition-colors hover:text-on-surface;
+}
+.sk-seg > * + * {
+  @apply border-l border-line;
+}
+.sk-seg > .is-active,
+.sk-seg > [aria-pressed='true'],
+.sk-seg > [aria-selected='true'] {
+  @apply bg-on-surface text-background hover:text-background;
+}
+
+/* A dashed rule. */
+.sk-dash {
+  border-top: 1px dashed rgb(var(--border-rgb));
+}
+
+/* Live / status square. */
+.sk-status {
+  @apply inline-block h-2 w-2 bg-primary;
+}
+
+/* Top bar links: a neutral indicator grows in on hover; the current page gets a fill and
+   a 2px emerald edge (layouts/skills.vue). */
+/* No display here: the markup sets it (hidden md:flex), and this file loads after the utilities. */
+.sk-nav-link {
+  @apply relative h-full items-center gap-1.5 px-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-on-surface-variant transition-colors hover:text-on-surface;
+}
+.sk-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: rgb(var(--text-rgb) / 0.35);
+  transform: scaleX(0);
+  transition: transform 0.2s ease;
+}
+.sk-nav-link:hover::after {
+  transform: scaleX(1);
+}
+.sk-nav-link.is-current {
+  @apply bg-fill text-on-surface;
+}
+.sk-nav-link.is-current::after {
+  background: rgb(var(--accent-rgb));
+  transform: scaleX(1);
+}
+
+/* Hairline skill cells: corner brackets and "open →" on hover. */
+.sk-cell .sk-cell-go {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.sk-cell:hover .sk-cell-go,
+.sk-cell:focus-within .sk-cell-go {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-nav-link::after,
+  .sk-cell .sk-cell-go {
+    transition: none;
+  }
+}
