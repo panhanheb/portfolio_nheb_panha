@@ -96,7 +96,7 @@
             <code class="min-w-0 flex-1 truncate px-4 py-3 font-mono text-[13px] text-zinc-200"><span class="text-zinc-500" aria-hidden="true">$ </span>{{ FOOTER_COMMAND }}</code>
             <button
               type="button"
-              class="h-full shrink-0 self-stretch border-l border-white/10 px-4 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400 transition-colors hover:bg-white/5 hover:text-white"
+              class="shrink-0 self-stretch border-l border-white/10 px-4 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400 transition-colors hover:bg-white/5 hover:text-white"
               :aria-label="clip.copied.value === 'footer' ? 'Copied' : `Copy: ${FOOTER_COMMAND}`"
               @click="clip.copy(FOOTER_COMMAND, 'footer')"
             >

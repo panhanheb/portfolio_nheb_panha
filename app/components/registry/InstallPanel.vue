@@ -1,125 +1,127 @@
 <template>
-  <aside class="glass rounded-2xl p-5 shadow-sm shadow-black/5" aria-labelledby="install-title">
-    <div class="flex items-center justify-between gap-3">
-      <h2 id="install-title" class="text-sm font-semibold text-on-surface">Install</h2>
+  <aside class="bracketed border border-line bg-card" aria-labelledby="install-title">
+    <!-- Title strip -->
+    <div class="flex items-center justify-between gap-3 border-b border-line py-1.5 pl-4 pr-1.5">
+      <h2 id="install-title" class="docs-label"><span aria-hidden="true">// </span>install</h2>
       <RegistryFavoriteButton :slug="skill.slug" :label="skill.title" :count="skill.favorites" />
     </div>
 
     <!-- Method tabs -->
-    <div role="tablist" aria-label="Install method" class="mt-4 grid rounded-lg border border-line bg-surface p-1 text-xs font-medium" :class="tabs.length === 3 ? 'grid-cols-3' : tabs.length === 2 ? 'grid-cols-2' : 'grid-cols-1'">
-      <button
-        v-for="t in tabs"
-        :id="`install-tab-${t.id}`"
-        :key="t.id"
-        role="tab"
-        type="button"
-        class="rounded-md px-2 py-1.5 transition-colors"
-        :class="tab === t.id ? 'bg-background text-on-surface shadow-sm ring-1 ring-line' : 'text-on-surface-variant hover:text-on-surface'"
-        :aria-selected="tab === t.id"
-        :aria-controls="`install-panel-${t.id}`"
-        :tabindex="tab === t.id ? 0 : -1"
-        @click="tab = t.id"
-        @keydown.right.prevent="move(1)"
-        @keydown.left.prevent="move(-1)"
-      >
-        {{ t.label }}
-      </button>
-    </div>
-
-    <div :id="`install-panel-${tab}`" role="tabpanel" :aria-labelledby="`install-tab-${tab}`" class="mt-4">
-      <!-- panha-skills -->
-      <template v-if="tab === 'panha'">
-        <RegistryCommandLine :command="panhaCommand" />
-        <div class="mt-3 grid grid-cols-[1fr_auto] items-center gap-2">
-          <label class="sr-only" for="install-agent">Agent</label>
-          <select id="install-agent" v-model="agent" class="input !py-1.5 !text-xs">
-            <option value="">Detect my agents</option>
-            <option v-for="a in AGENTS" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
-          <label class="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-on-surface-variant">
-            <input v-model="global" type="checkbox" class="h-3.5 w-3.5 rounded border-line text-primary focus:ring-primary/30" />
-            All projects
-          </label>
-        </div>
-        <p class="mt-3 text-xs leading-relaxed text-on-surface-variant">
-          Downloads every file of the skill, checks it, and asks before replacing anything you changed.
-          <NuxtLink to="/docs#cli" class="font-medium text-primary hover:underline">CLI docs</NuxtLink>
-        </p>
-      </template>
-
-      <!-- skills CLI (skills.sh) -->
-      <template v-else-if="tab === 'skills'">
-        <RegistryCommandLine :command="skillsCommand" />
-        <div class="mt-3 grid grid-cols-[1fr_auto] items-center gap-2">
-          <label class="sr-only" for="skills-agent">Agent</label>
-          <select id="skills-agent" v-model="skillsAgent" class="input !py-1.5 !text-xs">
-            <option v-for="a in AGENTS" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
-          <label class="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-on-surface-variant">
-            <input v-model="skillsGlobal" type="checkbox" class="h-3.5 w-3.5 rounded border-line text-primary focus:ring-primary/30" />
-            All projects
-          </label>
-        </div>
-        <p class="mt-3 text-xs leading-relaxed text-on-surface-variant">
-          The open <code class="font-mono">skills</code> CLI from skills.sh reads the same GitHub repository. Keep
-          <code class="font-mono">-a</code>: without it, it reuses the agents you picked last time, and Claude Code only reads
-          <code class="font-mono">.claude/skills</code>.
-        </p>
-      </template>
-
-      <!-- Manual -->
-      <template v-else>
-        <div class="grid grid-cols-[1fr_auto] items-center gap-2">
-          <label class="sr-only" for="manual-agent">Agent</label>
-          <select id="manual-agent" v-model="manualAgent" class="input !py-1.5 !text-xs">
-            <option v-for="a in AGENTS" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
-          <label class="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-on-surface-variant">
-            <input v-model="manualGlobal" type="checkbox" class="h-3.5 w-3.5 rounded border-line text-primary focus:ring-primary/30" />
-            All projects
-          </label>
-        </div>
-        <div class="mt-3">
-          <RegistryCommandLine :command="curlCommand" />
-        </div>
-        <p class="mt-3 text-xs leading-relaxed text-on-surface-variant">
-          Saves SKILL.md to <code class="font-mono text-on-surface">{{ manualPath }}</code> (macOS, Linux, Git Bash).
-          <template v-if="extraFiles">
-            This skill has {{ extraFiles }} more file{{ extraFiles === 1 ? '' : 's' }}:
-            <a v-if="skill.repoUrl" :href="skill.repoUrl" target="_blank" rel="noopener" class="font-medium text-primary hover:underline">get the folder on GitHub</a>
-            <template v-else>use the CLI to get them</template>.
-          </template>
-        </p>
-      </template>
-    </div>
-
-    <div class="mt-5 grid grid-cols-2 gap-2">
-      <button type="button" class="btn-secondary !px-3" @click="copyFile">
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ copied === 'file' ? 'check' : 'content_copy' }}</span>
-        {{ copied === 'file' ? 'Copied' : 'Copy SKILL.md' }}
-      </button>
-      <a :href="downloadHref" download="SKILL.md" class="btn-secondary !px-3">
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
-        Download
-      </a>
-    </div>
-    <a v-if="skill.repoUrl" :href="skill.repoUrl" target="_blank" rel="noopener" class="btn-secondary mt-2 w-full">
-      <svg viewBox="0 0 16 16" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>
-      View on GitHub
-    </a>
-
-    <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
-      <div>
-        <dt class="text-[11px] uppercase tracking-wider text-on-surface-variant">Installs</dt>
-        <dd class="mt-0.5 font-semibold tabular-nums text-on-surface">{{ skill.installs === null ? '–' : compact(skill.installs) }}</dd>
+    <div class="border-b border-line p-3">
+      <div role="tablist" aria-label="Install method" class="sk-seg !flex w-full">
+        <button
+          v-for="t in tabs"
+          :id="`install-tab-${t.id}`"
+          :key="t.id"
+          role="tab"
+          type="button"
+          class="min-w-0 flex-auto truncate !px-2"
+          :aria-selected="tab === t.id"
+          :aria-controls="`install-panel-${t.id}`"
+          :tabindex="tab === t.id ? 0 : -1"
+          @click="tab = t.id"
+          @keydown.right.prevent="move(1)"
+          @keydown.left.prevent="move(-1)"
+        >
+          {{ t.label }}
+        </button>
       </div>
-      <div>
-        <dt class="text-[11px] uppercase tracking-wider text-on-surface-variant">This week</dt>
-        <dd class="mt-0.5 font-semibold tabular-nums text-on-surface">{{ skill.installsWeek === null ? '–' : compact(skill.installsWeek) }}</dd>
+    </div>
+
+    <!-- 01 install -->
+    <div :id="`install-panel-${tab}`" role="tabpanel" :aria-labelledby="`install-tab-${tab}`" class="p-4">
+      <p class="docs-label flex items-center gap-2" aria-hidden="true">
+        <span class="text-on-surface">01</span>
+        <span>install</span>
+        <span class="h-px flex-1 border-t border-dotted border-on-surface-variant/40"></span>
+        <span>{{ TAB_TOOL[tab] }}</span>
+      </p>
+
+      <RegistryCommandLine class="mt-3" :command="command" />
+
+      <!-- Options: the agent, and every project (global) or this one -->
+      <div class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <label class="sr-only" :for="AGENT_SELECT[tab]">Agent</label>
+        <div class="relative min-w-0">
+          <select
+            :id="AGENT_SELECT[tab]"
+            v-model="agentFor[tab]"
+            class="h-8 w-full appearance-none truncate border border-line bg-background py-0 pl-2.5 pr-7 font-mono text-[12px] text-on-surface transition-colors hover:border-on-surface/30 focus:border-on-surface/50 focus:outline-none focus:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface"
+          >
+            <option v-if="tab === 'panha'" value="">Detect my agents</option>
+            <option v-for="a in AGENTS" :key="a.id" :value="a.id">{{ a.name }}</option>
+          </select>
+          <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-[10px] text-on-surface-variant" aria-hidden="true">▼</span>
+        </div>
+        <label
+          class="flex h-8 cursor-pointer select-none items-center gap-2 border border-line bg-background px-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] transition-colors hover:border-on-surface/30 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-on-surface"
+          :class="globalFor[tab] ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'"
+        >
+          <input v-model="globalFor[tab]" type="checkbox" class="sr-only" />
+          <span class="flex h-3 w-3 items-center justify-center border border-current" aria-hidden="true">
+            <span class="h-1.5 w-1.5 bg-current" :class="{ invisible: !globalFor[tab] }"></span>
+          </span>
+          All projects
+        </label>
       </div>
-      <div>
-        <dt class="text-[11px] uppercase tracking-wider text-on-surface-variant">License</dt>
-        <dd class="mt-0.5 truncate font-semibold text-on-surface" :title="skill.license ?? undefined">{{ skill.license ?? '–' }}</dd>
+
+      <p v-if="tab === 'panha'" class="mt-3 text-xs leading-relaxed text-on-surface-variant">
+        Downloads every file of the skill, checks it, and asks before replacing anything you changed.
+        <NuxtLink to="/docs#cli" class="font-mono text-on-surface underline decoration-on-surface/30 underline-offset-2 transition-colors hover:decoration-on-surface">CLI docs →</NuxtLink>
+      </p>
+      <p v-else-if="tab === 'skills'" class="mt-3 text-xs leading-relaxed text-on-surface-variant">
+        The open <code class="font-mono text-on-surface">skills</code> CLI from skills.sh reads the same GitHub repository. Keep
+        <code class="font-mono text-on-surface">-a</code>: without it, it reuses the agents you picked last time, and Claude Code only reads
+        <code class="font-mono text-on-surface">.claude/skills</code>.
+      </p>
+      <p v-else class="mt-3 text-xs leading-relaxed text-on-surface-variant">
+        Saves SKILL.md to <code class="font-mono text-on-surface [overflow-wrap:anywhere]">{{ manualPath }}</code> (macOS, Linux, Git Bash).
+        <template v-if="extraFiles">
+          This skill has {{ extraFiles }} more file{{ extraFiles === 1 ? '' : 's' }}:
+          <a v-if="skill.repoUrl" :href="skill.repoUrl" target="_blank" rel="noopener" class="text-on-surface underline decoration-on-surface/30 underline-offset-2 transition-colors hover:decoration-on-surface">get the folder on GitHub</a>
+          <template v-else>use the CLI to get them</template>.
+        </template>
+      </p>
+    </div>
+
+    <!-- 02 file -->
+    <div class="border-t border-line p-4">
+      <p class="docs-label flex items-center gap-2" aria-hidden="true">
+        <span class="text-on-surface">02</span>
+        <span>file</span>
+        <span class="h-px flex-1 border-t border-dotted border-on-surface-variant/40"></span>
+        <span class="normal-case">SKILL.md</span>
+      </p>
+      <div class="mt-3 grid grid-cols-2 border border-line">
+        <button type="button" class="flex min-w-0 items-center gap-2 px-3 py-2.5 text-left font-mono text-[12px] text-on-surface transition-colors hover:bg-fill" @click="copyFile">
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">{{ copied === 'file' ? 'check' : 'content_copy' }}</span>
+          <span class="truncate">{{ copied === 'file' ? 'Copied' : 'Copy SKILL.md' }}</span>
+        </button>
+        <a :href="downloadHref" download="SKILL.md" class="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2.5 font-mono text-[12px] text-on-surface transition-colors hover:bg-fill">
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">download</span>
+          <span class="truncate">Download</span>
+        </a>
+        <a v-if="skill.repoUrl" :href="skill.repoUrl" target="_blank" rel="noopener" class="col-span-2 flex items-center gap-2 border-t border-line px-3 py-2.5 font-mono text-[12px] text-on-surface transition-colors hover:bg-fill">
+          <svg viewBox="0 0 16 16" class="mx-px h-3.5 w-3.5 text-on-surface-variant" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>
+          <span class="flex-1">View on GitHub</span>
+          <span class="text-on-surface-variant" aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <dl class="grid grid-cols-3 border-t border-line">
+      <div class="min-w-0 px-4 py-3">
+        <dt class="docs-label">Installs</dt>
+        <dd class="mt-1 font-mono text-[15px] font-medium tabular-nums text-on-surface">{{ skill.installs === null ? '–' : compact(skill.installs) }}</dd>
+      </div>
+      <div class="min-w-0 border-l border-line px-4 py-3">
+        <dt class="docs-label truncate">This week</dt>
+        <dd class="mt-1 font-mono text-[15px] font-medium tabular-nums text-on-surface">{{ skill.installsWeek === null ? '–' : compact(skill.installsWeek) }}</dd>
+      </div>
+      <div class="min-w-0 border-l border-line px-4 py-3">
+        <dt class="docs-label">License</dt>
+        <dd class="mt-1 truncate font-mono text-[15px] font-medium text-on-surface" :title="skill.license ?? undefined">{{ skill.license ?? '–' }}</dd>
       </div>
     </dl>
     <p class="sr-only" aria-live="polite">{{ copied === 'file' ? 'SKILL.md copied to the clipboard' : '' }}</p>
@@ -127,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { AGENTS, agentDirLabel } from '#shared/agents'
 import { DEFAULT_INSTALL_AGENT, DEFAULT_SKILLS_REPO, installCommands, skillsCliCommand } from '#shared/registry'
 import type { SkillDetail } from '#shared/skills'
@@ -150,6 +152,10 @@ const tabs = computed<{ id: Tab; label: string }[]>(() => props.skill.installabl
 const tab = ref<Tab>(props.skill.installable ? 'panha' : 'manual')
 watch(() => props.skill.slug, () => { tab.value = props.skill.installable ? 'panha' : 'manual' })
 
+/** The tool each method runs (right of "01 install"), and the id of its agent select. */
+const TAB_TOOL: Record<Tab, string> = { panha: 'npx', skills: 'skills.sh', manual: 'curl' }
+const AGENT_SELECT: Record<Tab, string> = { panha: 'install-agent', skills: 'skills-agent', manual: 'manual-agent' }
+
 const move = (step: number) => {
   const ids = tabs.value.map(t => t.id)
   tab.value = ids[(ids.indexOf(tab.value) + step + ids.length) % ids.length]!
@@ -167,24 +173,24 @@ const commands = computed(() => installCommands({
   downloadUrl: `${origin.value}${downloadHref.value}`,
 }))
 
-const agent = ref('')
-const global = ref(false)
+// Each method keeps its own choices ("" = let panha-skills detect the agents).
+const agentFor = reactive<Record<Tab, string>>({ panha: '', skills: DEFAULT_INSTALL_AGENT, manual: DEFAULT_INSTALL_AGENT })
+const globalFor = reactive<Record<Tab, boolean>>({ panha: false, skills: false, manual: false })
+
 const panhaCommand = computed(() =>
-  [commands.value.panha, agent.value && `--agent ${agent.value}`, global.value && '--global'].filter(Boolean).join(' '))
+  [commands.value.panha, agentFor.panha && `--agent ${agentFor.panha}`, globalFor.panha && '--global'].filter(Boolean).join(' '))
 
-const skillsAgent = ref(DEFAULT_INSTALL_AGENT)
-const skillsGlobal = ref(false)
 const skillsCommand = computed(() =>
-  skillsCliCommand(props.skill.repo ?? DEFAULT_SKILLS_REPO, props.skill.slug, { agent: skillsAgent.value, global: skillsGlobal.value }))
+  skillsCliCommand(props.skill.repo ?? DEFAULT_SKILLS_REPO, props.skill.slug, { agent: agentFor.skills, global: globalFor.skills }))
 
-const manualAgent = ref(DEFAULT_INSTALL_AGENT)
-const manualGlobal = ref(false)
 const manualPath = computed(() => {
-  const a = AGENTS.find(x => x.id === manualAgent.value) ?? AGENTS[0]!
-  return `${agentDirLabel(a, manualGlobal.value ? 'global' : 'project')}/${props.skill.slug}/SKILL.md`
+  const a = AGENTS.find(x => x.id === agentFor.manual) ?? AGENTS[0]!
+  return `${agentDirLabel(a, globalFor.manual ? 'global' : 'project')}/${props.skill.slug}/SKILL.md`
 })
 const curlCommand = computed(() => `curl --create-dirs -fsSL ${origin.value}${downloadHref.value} -o ${manualPath.value}`)
 const extraFiles = computed(() => Math.max(0, props.skill.files.length - 1))
+
+const command = computed(() => (tab.value === 'panha' ? panhaCommand.value : tab.value === 'skills' ? skillsCommand.value : curlCommand.value))
 
 const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : n.toLocaleString('en'))
 

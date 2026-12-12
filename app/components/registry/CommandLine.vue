@@ -1,14 +1,16 @@
 <template>
-  <div class="code-surface group relative flex items-start gap-2 py-2.5 pl-3.5 pr-11">
-    <span v-if="prompt" class="select-none pt-px font-mono text-[12.5px] text-primary" aria-hidden="true">$</span>
+  <!-- A dark square command line: "$ command", and a copy cell down the right edge. -->
+  <div class="code-surface relative flex items-start py-2.5 pl-3.5 pr-[4.75rem]">
+    <span v-if="prompt" class="select-none pr-2 font-mono text-[12.5px] leading-relaxed text-zinc-500" aria-hidden="true">$</span>
     <code class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[12.5px] leading-relaxed text-zinc-200">{{ command }}</code>
     <button
       type="button"
-      class="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:text-white"
+      class="absolute inset-y-0 right-0 w-16 border-l border-white/10 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors hover:bg-white/5 hover:text-white focus-visible:text-white"
+      :class="copied ? 'text-white' : 'text-zinc-400'"
       :aria-label="copied ? 'Copied' : `Copy: ${command}`"
       @click="copy(command, 'cmd')"
     >
-      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">{{ copied ? 'check' : 'content_copy' }}</span>
+      {{ copied ? 'OK' : 'copy' }}
     </button>
     <span class="sr-only" aria-live="polite">{{ copied ? 'Copied to the clipboard' : '' }}</span>
   </div>

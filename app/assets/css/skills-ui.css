@@ -35,7 +35,8 @@ html[data-site='skills'] .card {
 html[data-site='skills'] .card-hover:hover {
   border-color: rgb(var(--text-rgb) / 0.35);
 }
-html[data-site='skills'] .btn {
+/* .btn-primary and .btn-secondary copy .btn's rounding (@apply), so they are named too. */
+html[data-site='skills'] :is(.btn, .btn-primary, .btn-secondary) {
   border-radius: 0;
 }
 /* Solid buttons are ink, not green: the accent stays for what is live or current. */
@@ -117,11 +118,11 @@ html[data-site='skills'] .code-surface {
 .sk-readout {
   @apply inline-flex flex-wrap border border-line bg-card;
 }
+/* Each cell draws its left and top edge as a 1px shadow, so a strip that wraps on a phone
+   still has a line between its rows (on the outer edges it lands on the strip's own border). */
 .sk-readout > * {
-  @apply flex items-baseline gap-2 border-line px-3 py-2;
-}
-.sk-readout > * + * {
-  border-left-width: 1px;
+  @apply flex items-baseline gap-2 px-3 py-2;
+  box-shadow: -1px -1px 0 0 rgb(var(--border-rgb));
 }
 
 /* A segmented control; the active segment is inverted. */

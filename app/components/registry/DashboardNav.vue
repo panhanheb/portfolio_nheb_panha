@@ -1,26 +1,27 @@
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line">
-    <nav class="-mb-px flex gap-1 overflow-x-auto" aria-label="Dashboard">
+  <!-- A bracketed hairline bar: numbered tabs on the left (current one marked like the top bar), sync state on the right. -->
+  <div class="bracketed flex flex-col border border-line bg-card sm:flex-row sm:items-stretch sm:justify-between">
+    <nav class="flex h-11 min-w-0 overflow-x-auto" aria-label="Dashboard">
       <NuxtLink
-        v-for="l in LINKS"
+        v-for="(l, i) in LINKS"
         :key="l.to"
         :to="l.to"
-        class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors"
-        :class="route.path === l.to ? 'border-primary text-on-surface' : 'border-transparent text-on-surface-variant hover:text-on-surface'"
+        class="dash-tab sk-nav-link flex flex-1 shrink-0 justify-center whitespace-nowrap border-r border-line last:border-r-0 sm:flex-none sm:justify-start sm:last:border-r"
+        :class="{ 'is-current': route.path === l.to }"
         :aria-current="route.path === l.to ? 'page' : undefined"
       >
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ l.icon }}</span>
+        <span class="hidden text-on-surface-variant/60 sm:inline">{{ String(i + 1).padStart(2, '0') }}</span>
         {{ l.label }}
-        <span v-if="l.count() !== null" class="rounded-full bg-surface px-1.5 text-xs tabular-nums text-on-surface-variant ring-1 ring-line">{{ l.count() }}</span>
+        <span v-if="l.count() !== null" class="tabular-nums text-on-surface-variant">[{{ l.count() }}]</span>
       </NuxtLink>
     </nav>
-    <p class="pb-3 text-xs text-on-surface-variant sm:pb-0">
+    <p class="docs-label flex items-center gap-2 border-t border-line px-4 py-2.5 sm:border-l sm:border-t-0">
       <template v-if="user">
-        <span class="material-symbols-outlined align-[-3px] text-[15px] text-emerald-600 dark:text-emerald-400" aria-hidden="true">cloud_done</span>
-        Synced to {{ user.email ?? user.name }}
+        <span class="sk-status shrink-0" aria-hidden="true"></span>
+        <span class="truncate">Synced to <span class="normal-case tracking-normal text-on-surface">{{ user.email ?? user.name }}</span></span>
       </template>
       <template v-else>
-        <span class="material-symbols-outlined align-[-3px] text-[15px]" aria-hidden="true">computer</span>
+        <span class="inline-block h-2 w-2 shrink-0 border border-on-surface-variant/60" aria-hidden="true"></span>
         Saved in this browser
       </template>
     </p>
@@ -38,8 +39,15 @@ const { favorites, ready: favoritesReady } = useSkillFavorites()
 const { items, ready: installedReady } = useInstalledSkills()
 
 const LINKS = [
-  { to: '/dashboard', label: 'Overview', icon: 'space_dashboard', count: () => null },
-  { to: '/dashboard/installed', label: 'Installed', icon: 'download_done', count: () => (installedReady.value ? new Set(items.value.map(i => i.slug)).size : null) },
-  { to: '/dashboard/favorites', label: 'Favorites', icon: 'favorite', count: () => (favoritesReady.value ? favorites.value.length : null) },
+  { to: '/dashboard', label: 'Overview', count: () => null },
+  { to: '/dashboard/installed', label: 'Installed', count: () => (installedReady.value ? new Set(items.value.map(i => i.slug)).size : null) },
+  { to: '/dashboard/favorites', label: 'Favorites', count: () => (favoritesReady.value ? favorites.value.length : null) },
 ]
 </script>
+
+<style scoped>
+/* The nav scrolls sideways on narrow screens, so the edge sits inside the tab, not over the frame. */
+.dash-tab::after {
+  bottom: 0;
+}
+</style>

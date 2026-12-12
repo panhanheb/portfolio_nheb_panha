@@ -1,197 +1,257 @@
 <template>
   <div>
     <!-- Loading -->
-    <div v-if="status === 'loading'" class="container-page py-14" aria-busy="true">
-      <div class="h-4 w-40 animate-pulse rounded bg-surface"></div>
-      <div class="mt-8 h-10 w-2/3 animate-pulse rounded-lg bg-surface"></div>
-      <div class="mt-5 h-5 w-full max-w-2xl animate-pulse rounded bg-surface"></div>
-      <div class="mt-2 h-5 w-1/2 max-w-xl animate-pulse rounded bg-surface"></div>
-      <div class="mt-12 h-72 animate-pulse rounded-2xl bg-surface"></div>
+    <div v-if="status === 'loading'" class="container-page pb-16 pt-8 sm:pt-10" aria-busy="true">
+      <div class="flex min-h-[2.25rem] items-center border-y border-dashed border-line py-2">
+        <p class="font-mono text-[12px] text-on-surface-variant [overflow-wrap:anywhere]">
+          $ fetch /api/skills/{{ slug }} <span class="animate-pulse text-on-surface" aria-hidden="true">▍</span>
+        </p>
+      </div>
+      <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12" aria-hidden="true">
+        <div>
+          <div class="h-3 w-40 animate-pulse bg-fill"></div>
+          <div class="mt-5 h-10 w-2/3 animate-pulse bg-fill"></div>
+          <div class="mt-5 h-4 w-full max-w-2xl animate-pulse bg-fill"></div>
+          <div class="mt-2.5 h-4 w-1/2 max-w-xl animate-pulse bg-fill"></div>
+          <div class="mt-8 h-14 max-w-lg border border-line"></div>
+        </div>
+        <div class="bracketed h-[26rem] border border-line bg-card">
+          <div class="h-11 border-b border-line"></div>
+          <div class="m-4 h-9 animate-pulse bg-fill"></div>
+          <div class="mx-4 h-16 animate-pulse bg-fill"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Not found / error -->
-    <section v-else-if="status !== 'ready' || !skill" class="hero-in container-page flex flex-col items-center py-28 text-center">
-      <span class="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">{{ status === 'missing' ? 'search_off' : 'cloud_off' }}</span>
-      <h1 class="mt-4 text-2xl font-semibold tracking-tight text-on-surface">
-        {{ status === 'missing' ? 'Skill not found' : 'This skill could not be loaded' }}
-      </h1>
-      <p class="mt-2 text-on-surface-variant">
-        {{ status === 'missing' ? 'It may have been renamed or removed.' : 'Check your connection and try again.' }}
-      </p>
-      <div class="mt-7 flex gap-3">
-        <button v-if="status === 'error'" type="button" class="btn-secondary" @click="fetchSkill">Try again</button>
-        <NuxtLink to="/" class="btn-primary">Browse all skills</NuxtLink>
+    <section v-else-if="status !== 'ready' || !skill" class="hero-in container-page py-16 sm:py-24">
+      <div class="bracketed mx-auto max-w-2xl border border-line bg-card">
+        <div class="flex items-center justify-between gap-4 border-b border-line px-4 py-2.5">
+          <span class="docs-label shrink-0 whitespace-nowrap">// {{ status === 'missing' ? 'error 404' : 'error' }}</span>
+          <span class="docs-label truncate">skills / {{ slug }}</span>
+        </div>
+        <div class="flex flex-col items-center px-6 py-14 text-center">
+          <p class="font-mono text-[13px] text-on-surface-variant [overflow-wrap:anywhere]">
+            $ fetch /api/skills/{{ slug }}
+            <span v-if="status === 'missing'" class="text-on-surface">→ 404 not found</span>
+            <span v-else class="text-red-600 dark:text-red-400">× failed</span>
+          </p>
+          <h1 class="mt-4 text-3xl font-semibold tracking-tight text-on-surface">
+            {{ status === 'missing' ? 'Skill not found' : 'This skill could not be loaded' }}
+          </h1>
+          <p class="mt-2 text-on-surface-variant">
+            {{ status === 'missing' ? 'It may have been renamed or removed.' : 'Check your connection and try again.' }}
+          </p>
+          <div class="mt-7 flex flex-wrap justify-center gap-3">
+            <button v-if="status === 'error'" type="button" class="btn-secondary" @click="fetchSkill">Try again</button>
+            <NuxtLink to="/" class="btn-primary">Browse all skills <span aria-hidden="true">→</span></NuxtLink>
+          </div>
+        </div>
       </div>
     </section>
 
     <template v-else>
-      <!-- Header -->
-      <!-- Same backdrop and interactive grid as the home hero; the lines ease in with a short stagger. -->
-      <section class="relative isolate overflow-hidden border-b border-line bg-surface">
-        <div aria-hidden="true" class="hero-backdrop pointer-events-none absolute inset-0 -z-10"></div>
-        <HeroGrid />
+      <div class="relative">
+        <DocsRuler class="left-0 hidden md:block" />
+        <DocsRuler side="right" class="right-0 hidden md:block" />
 
-        <div class="container-page py-10 sm:py-14">
-          <nav class="hero-in" style="--d: 0ms" aria-label="Breadcrumb">
-            <ol class="flex flex-wrap items-center gap-1 text-sm text-on-surface-variant">
-              <li><NuxtLink to="/" class="transition-colors hover:text-primary">Skills</NuxtLink></li>
-              <li aria-hidden="true" class="material-symbols-outlined text-[16px]">chevron_right</li>
-              <li aria-current="page" class="font-medium text-on-surface">{{ skill.title }}</li>
-            </ol>
-          </nav>
-
-          <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-12">
-            <div>
-              <div class="hero-in flex flex-wrap items-center gap-2.5" style="--d: 60ms">
-                <span class="rounded-full border border-line bg-background px-2 py-0.5 font-mono text-[11px] text-on-surface-variant">v{{ skill.version }}</span>
-                <span
-                  v-if="skill.installable"
-                  class="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[11px] text-primary"
-                  title="In the GitHub repository: installable with npx panha-skills"
-                >
-                  <span class="material-symbols-outlined text-[13px]" aria-hidden="true">terminal</span>cli
-                </span>
-                <span v-if="!skill.listed" class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">link</span>Unlisted: only people with the link can see it
-                </span>
-              </div>
-              <h1 class="hero-in mt-3 text-3xl font-semibold tracking-tight text-on-surface sm:text-4xl" style="--d: 100ms">{{ skill.title }}</h1>
-              <p class="hero-in mt-4 max-w-2xl leading-relaxed text-on-surface-variant md:text-lg" style="--d: 160ms">{{ skill.description }}</p>
-              <ul v-if="skill.tags.length" class="hero-in mt-5 flex flex-wrap gap-1.5" style="--d: 220ms" aria-label="Tags">
-                <li v-for="tag in skill.tags" :key="tag" class="chip !bg-background">{{ tag }}</li>
-              </ul>
-              <dl class="hero-in mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-on-surface-variant" style="--d: 280ms">
-                <div class="inline-flex items-center gap-1.5">
-                  <dt class="sr-only">Author</dt>
-                  <dd class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>{{ skill.author }}</dd>
-                </div>
-                <div v-if="skill.updatedAt" class="inline-flex items-center gap-1.5">
-                  <dt class="sr-only">Last updated</dt>
-                  <dd class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">update</span>Updated <time :datetime="skill.updatedAt">{{ formatDate(skill.updatedAt) }}</time></dd>
-                </div>
-                <div class="inline-flex items-center gap-1.5">
-                  <dt class="sr-only">Reading time</dt>
-                  <dd class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">schedule</span>{{ skill.minutes }} min read</dd>
-                </div>
-                <div class="inline-flex items-center gap-1.5">
-                  <dt class="sr-only">Sections</dt>
-                  <dd class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">format_list_bulleted</span>{{ skill.sections }} sections</dd>
-                </div>
-                <div class="inline-flex items-center gap-1.5">
-                  <dt class="sr-only">Length</dt>
-                  <dd class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">notes</span>{{ skill.words.toLocaleString('en') }} words</dd>
-                </div>
-              </dl>
+        <!-- Header -->
+        <section class="border-b border-line">
+          <div class="container-page pb-12 pt-8 sm:pb-14 sm:pt-10">
+            <!-- skills / slug · 4 min read · rev · edit -->
+            <div class="hero-in flex flex-wrap items-center gap-x-5 gap-y-1 border-y border-dashed border-line py-2" style="--d: 0ms">
+              <nav aria-label="Breadcrumb" class="min-w-0">
+                <ol class="docs-label flex flex-wrap items-center gap-1.5">
+                  <li><NuxtLink to="/" class="transition-colors hover:text-on-surface">skills</NuxtLink></li>
+                  <li aria-hidden="true">/</li>
+                  <li aria-current="page" class="text-on-surface [overflow-wrap:anywhere]">{{ skill.slug }}</li>
+                </ol>
+              </nav>
+              <p class="docs-label flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">
+                <span>{{ skill.minutes }} min read</span>
+                <span v-if="rev">rev <time :datetime="skill.updatedAt!">{{ rev }}</time></span>
+                <a v-if="editUrl" :href="editUrl" target="_blank" rel="noopener" class="transition-colors hover:text-on-surface">
+                  edit<span class="sr-only"> SKILL.md on GitHub</span> <span aria-hidden="true">↗</span>
+                </a>
+              </p>
             </div>
 
-            <!-- Install -->
-            <RegistryInstallPanel class="hero-in" style="--d: 200ms" :skill="skill" />
-          </div>
-        </div>
-      </section>
-
-      <!-- Guide + table of contents -->
-      <div class="container-page grid gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-14 lg:py-16">
-        <!-- Opacity-only fade: moving the guide would shift where a #section link lands on load. -->
-        <div class="skill-fade min-w-0" style="--d: 240ms">
-          <img
-            v-if="skill.coverImage"
-            :src="skill.coverImage"
-            alt=""
-            class="mb-10 aspect-video w-full rounded-2xl border border-line object-cover"
-            decoding="async"
-          />
-          <article ref="proseEl" class="skill-prose" @click="onProseClick" v-html="skill.html"></article>
-
-          <!-- Files -->
-          <section v-if="skill.files.length > 1" id="files" class="mt-14 scroll-mt-24" aria-labelledby="files-title">
-            <h2 id="files-title" class="text-lg font-semibold tracking-tight text-on-surface">Files</h2>
-            <p class="mt-1 text-sm text-on-surface-variant">
-              Everything <code class="font-mono text-on-surface">npx panha-skills add {{ skill.slug }}</code> puts in the skill's folder.
-            </p>
-            <ul class="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line">
-              <li v-for="f in skill.files" :key="f.path" class="flex items-center gap-3 bg-background px-4 py-2.5 text-sm">
-                <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">{{ f.script ? 'terminal' : f.path.endsWith('.md') ? 'description' : 'draft' }}</span>
-                <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="min-w-0 truncate font-mono text-[13px] text-on-surface hover:text-primary">{{ f.path }}</a>
-                <span v-else class="min-w-0 truncate font-mono text-[13px] text-on-surface">{{ f.path }}</span>
-                <span v-if="f.script" class="rounded bg-amber-500/10 px-1.5 py-px text-[11px] font-medium text-amber-700 dark:text-amber-300" title="Installed as a plain file and never run by the CLI. Read it before letting an agent run it.">script: review before running</span>
-                <span class="ml-auto shrink-0 tabular-nums text-xs text-on-surface-variant">{{ formatSize(f.size) }}</span>
-              </li>
-            </ul>
-          </section>
-
-          <!-- Changelog -->
-          <section v-if="skill.changelog.length" id="changelog" class="mt-14 scroll-mt-24" aria-labelledby="changelog-title">
-            <h2 id="changelog-title" class="text-lg font-semibold tracking-tight text-on-surface">Changelog</h2>
-            <ol class="mt-5 border-l border-line">
-              <li v-for="(entry, i) in shownChangelog" :key="entry.version" class="relative pb-7 pl-6 last:pb-0">
-                <span class="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-background" :class="i === 0 ? 'bg-primary' : 'bg-line'" aria-hidden="true"></span>
-                <p class="flex flex-wrap items-baseline gap-x-3">
-                  <span class="font-mono text-sm font-semibold text-on-surface">v{{ entry.version }}</span>
-                  <time v-if="entry.date" :datetime="entry.date" class="text-xs text-on-surface-variant">{{ formatDate(entry.date) }}</time>
+            <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-12">
+              <div class="min-w-0">
+                <p class="hero-in docs-label flex flex-wrap items-center gap-x-2.5 gap-y-1.5" style="--d: 60ms">
+                  <span>// skill · <span class="normal-case">v{{ skill.version }}</span></span>
+                  <span
+                    v-if="skill.installable"
+                    class="border border-line px-1.5 leading-[18px] text-on-surface"
+                    title="In the GitHub repository: installable with npx panha-skills"
+                  >cli</span>
+                  <template v-if="!skill.listed">
+                    <span class="border border-amber-500/40 px-1.5 leading-[18px] text-amber-700 dark:text-amber-300">unlisted</span>
+                    <span class="normal-case tracking-normal">only people with the link can see it</span>
+                  </template>
                 </p>
-                <div class="skill-prose changelog-body mt-2 text-sm" v-html="entry.html"></div>
-              </li>
-            </ol>
-            <button v-if="skill.changelog.length > 3 && !allChangelog" type="button" class="btn-secondary mt-6" @click="allChangelog = true">
-              Show {{ skill.changelog.length - 3 }} older {{ skill.changelog.length - 3 === 1 ? 'version' : 'versions' }}
-            </button>
-          </section>
-        </div>
+                <h1 class="hero-in mt-4 text-3xl font-semibold tracking-tight text-on-surface sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]" style="--d: 100ms">{{ skill.title }}</h1>
+                <p class="hero-in mt-4 max-w-2xl leading-relaxed text-on-surface-variant md:text-lg" style="--d: 160ms">{{ skill.description }}</p>
+                <RegistryReadout class="hero-in mt-7" style="--d: 220ms" :items="readouts" />
+                <ul v-if="skill.tags.length" class="hero-in mt-5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-on-surface-variant" style="--d: 260ms" aria-label="Tags">
+                  <li v-for="tag in skill.tags" :key="tag">#{{ tag }}</li>
+                </ul>
+              </div>
 
-        <aside v-if="toc.length" class="skill-fade hidden lg:block" style="--d: 320ms">
-          <nav aria-label="On this page" class="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-4">
-            <p class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">On this page</p>
-            <div ref="tocList" class="relative mt-3">
-              <!-- Slides to the section being read (transform only). -->
-              <span
-                aria-hidden="true"
-                class="toc-marker pointer-events-none absolute -left-px top-0 w-0.5 bg-primary"
-                :class="{ 'is-animated': marker.animate }"
-                :style="{ transform: `translateY(${marker.top}px) scaleY(${marker.height})`, opacity: marker.visible ? 1 : 0 }"
-              ></span>
-              <ul class="border-l border-line text-sm">
-                <li v-for="h in toc" :key="h.id">
-                  <a
-                    :href="`#${h.id}`"
-                    :data-id="h.id"
-                    class="block py-1.5 leading-snug transition-colors [overflow-wrap:anywhere]"
-                    :class="[
-                      h.level === 3 ? 'pl-7 text-[13px]' : 'pl-4',
-                      activeId === h.id ? 'font-medium text-primary' : 'text-on-surface-variant hover:text-on-surface'
-                    ]"
-                    :aria-current="activeId === h.id ? 'location' : undefined"
-                    @click.prevent="goTo(h.id)"
-                  >
-                    {{ h.text }}
-                  </a>
+              <!-- Install -->
+              <RegistryInstallPanel class="hero-in" style="--d: 200ms" :skill="skill" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Guide + table of contents -->
+        <div class="container-page grid gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-14 lg:py-16">
+          <!-- Opacity-only fade: moving the guide would shift where a #section link lands on load. -->
+          <div class="skill-fade min-w-0" style="--d: 240ms">
+            <p class="docs-label mb-8 flex items-center gap-3">
+              <span>// guide</span>
+              <span class="h-px flex-1 bg-line" aria-hidden="true"></span>
+              <span class="normal-case">SKILL.md</span>
+            </p>
+            <img
+              v-if="skill.coverImage"
+              :src="skill.coverImage"
+              alt=""
+              class="mb-10 aspect-video w-full border border-line object-cover"
+              decoding="async"
+            />
+            <article ref="proseEl" class="skill-prose" @click="onProseClick" v-html="skill.html"></article>
+
+            <!-- Files -->
+            <section v-if="skill.files.length > 1" id="files" class="bracketed mt-16 scroll-mt-24 border border-line bg-card" aria-labelledby="files-title">
+              <div class="flex items-center justify-between gap-4 border-b border-line px-4 py-2.5">
+                <h2 id="files-title" class="docs-label"><span aria-hidden="true">// </span>files</h2>
+                <span class="docs-label tabular-nums">{{ skill.files.length }} files · {{ formatSize(totalSize) }}</span>
+              </div>
+              <p class="border-b border-line px-4 py-3 text-sm text-on-surface-variant">
+                Everything <code class="border border-line bg-surface px-1.5 py-px font-mono text-[12px] text-on-surface [overflow-wrap:anywhere]">npx panha-skills add {{ skill.slug }}</code> puts in the skill's folder.
+              </p>
+              <ul>
+                <li v-for="(f, i) in skill.files" :key="f.path" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 last:border-b-0">
+                  <span class="docs-label w-5 shrink-0 tabular-nums" aria-hidden="true">{{ pad(i + 1) }}</span>
+                  <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="min-w-0 truncate font-mono text-[13px] text-on-surface underline decoration-on-surface/0 underline-offset-4 transition-colors hover:decoration-on-surface/60">{{ f.path }}</a>
+                  <span v-else class="min-w-0 truncate font-mono text-[13px] text-on-surface">{{ f.path }}</span>
+                  <template v-if="f.script">
+                    <span
+                      class="border border-amber-500/40 px-1.5 font-mono text-[10.5px] font-medium uppercase leading-[18px] tracking-[0.1em] text-amber-700 dark:text-amber-300"
+                      title="Installed as a plain file and never run by the CLI. Read it before letting an agent run it."
+                    >script</span>
+                    <span class="font-mono text-[11px] text-on-surface-variant">review before running</span>
+                  </template>
+                  <span class="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-on-surface-variant">{{ formatSize(f.size) }}</span>
                 </li>
               </ul>
-            </div>
-            <button type="button" class="mt-5 inline-flex items-center gap-1 text-sm text-on-surface-variant transition-colors hover:text-primary" @click="toTop">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_upward</span>
-              Back to top
-            </button>
-          </nav>
-        </aside>
+            </section>
+
+            <!-- Changelog: one line per version, like git log -->
+            <section v-if="skill.changelog.length" id="changelog" class="bracketed mt-10 scroll-mt-24 border border-line bg-card" aria-labelledby="changelog-title">
+              <div class="flex items-center justify-between gap-4 border-b border-line px-4 py-2.5">
+                <h2 id="changelog-title" class="docs-label"><span aria-hidden="true">// </span>changelog</h2>
+                <span class="docs-label tabular-nums">{{ skill.changelog.length }} {{ skill.changelog.length === 1 ? 'version' : 'versions' }}</span>
+              </div>
+              <ol>
+                <li v-for="(entry, i) in shownChangelog" :key="entry.version" class="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 border-b border-line px-4 py-4 last:border-b-0">
+                  <!-- The graph: a square node per version on one line; the newest is filled. -->
+                  <span v-if="shownChangelog.length > 1" class="absolute left-[calc(1rem+4.5px)] w-px bg-line" :style="graphLine(i)" aria-hidden="true"></span>
+                  <span class="relative mt-[0.4rem] h-2.5 w-2.5 border" :class="i === 0 ? 'border-primary bg-primary' : 'border-on-surface-variant/60 bg-card'" aria-hidden="true"></span>
+                  <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span class="border border-line bg-surface px-1.5 font-mono text-[12px] font-medium leading-5 text-on-surface">v{{ entry.version }}</span>
+                      <time v-if="entry.date" :datetime="entry.date" class="font-mono text-[12px] tabular-nums text-on-surface-variant">{{ isoDate(entry.date) }}</time>
+                      <span v-if="i === 0" class="docs-label">latest</span>
+                    </p>
+                    <div class="skill-prose changelog-body mt-2 text-sm" v-html="entry.html"></div>
+                  </div>
+                </li>
+              </ol>
+              <div v-if="skill.changelog.length > 3 && !allChangelog" class="border-t border-line px-4 py-2.5">
+                <button type="button" class="docs-label transition-colors hover:text-on-surface" @click="allChangelog = true">
+                  Show {{ skill.changelog.length - 3 }} older {{ skill.changelog.length - 3 === 1 ? 'version' : 'versions' }} ↓
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <aside v-if="toc.length" class="skill-fade hidden lg:block" style="--d: 320ms">
+            <nav aria-label="On this page" class="bracketed !sticky top-[5.5rem] border border-line bg-card">
+              <div class="flex items-center justify-between border-b border-line px-3 py-2">
+                <p class="docs-label"><span aria-hidden="true">// </span>on this page</p>
+                <span class="docs-label tabular-nums !text-on-surface">{{ Math.round(progress) }}%</span>
+              </div>
+              <!-- Read progress -->
+              <div class="h-px bg-line" role="progressbar" aria-label="Read progress" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
+                <div class="h-full origin-left bg-primary" :style="{ transform: `scaleX(${progress / 100})` }"></div>
+              </div>
+              <div ref="tocList" class="relative isolate max-h-[calc(100vh-12rem)] overflow-y-auto py-2">
+                <!-- Slides to the section being read (transform only): a fill with a 2px emerald edge. -->
+                <span
+                  aria-hidden="true"
+                  class="toc-marker pointer-events-none absolute inset-x-0 top-0 -z-10 border-l-2 border-primary bg-fill"
+                  :class="{ 'is-animated': marker.animate }"
+                  :style="{ transform: `translateY(${marker.top}px) scaleY(${marker.height})`, opacity: marker.visible ? 1 : 0 }"
+                ></span>
+                <ul class="text-[13px]">
+                  <li v-for="h in tocItems" :key="h.id">
+                    <a
+                      :href="`#${h.id}`"
+                      :data-id="h.id"
+                      class="flex items-baseline gap-2.5 py-1 pr-3 leading-snug transition-colors [overflow-wrap:anywhere]"
+                      :class="[
+                        h.level === 3 ? 'pl-[2.6rem]' : 'pl-3',
+                        activeId === h.id ? 'font-medium text-on-surface' : 'text-on-surface-variant hover:text-on-surface'
+                      ]"
+                      :aria-current="activeId === h.id ? 'location' : undefined"
+                      @click.prevent="goTo(h.id)"
+                    >
+                      <span v-if="h.number" class="w-5 shrink-0 font-mono text-[10.5px] tabular-nums" :class="activeId === h.id ? 'text-primary' : 'text-on-surface-variant/60'">{{ h.number }}</span>
+                      <span class="min-w-0">{{ h.text }}</span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <div class="border-t border-line px-3 py-2">
+                <button type="button" class="docs-label transition-colors hover:text-on-surface" @click="toTop">back to top ↑</button>
+              </div>
+            </nav>
+          </aside>
+        </div>
       </div>
 
-      <!-- More skills -->
-      <section v-if="others.length" class="section-alt py-16">
+      <!-- Related / more skills -->
+      <section v-if="others.length" class="relative border-t border-line bg-surface py-16 md:py-20">
+        <DocsRuler class="left-0 hidden md:block" />
+        <DocsRuler side="right" class="right-0 hidden md:block" />
         <div class="container-page">
-          <div v-reveal class="flex items-end justify-between gap-4">
-            <h2 class="text-xl font-semibold tracking-tight text-on-surface">{{ skill.related.length ? 'Related skills' : 'More skills' }}</h2>
-            <NuxtLink to="/" class="inline-flex items-center gap-1 text-sm font-medium text-primary">
-              All skills
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
-            </NuxtLink>
+          <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+            <RegistryHeading
+              :label="skill.related.length ? 'related' : 'more skills'"
+              :title="skill.related.length ? 'Related skills' : 'More skills'"
+              :lead="skill.related.length ? 'Skills that share a category or tags with this one.' : 'Other guides from the library.'"
+            />
+            <NuxtLink to="/" class="font-mono text-[12px] text-on-surface transition-colors hover:text-on-surface-variant">all skills →</NuxtLink>
           </div>
-          <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <AgentSkillCard v-for="(s, i) in others" :key="s.slug" v-reveal="i * 70" v-tilt :skill="s" :href="`/${s.slug}`" show-stats>
-              <template #action>
-                <RegistryFavoriteButton :slug="s.slug" :label="s.title" compact />
-              </template>
-            </AgentSkillCard>
+          <div class="bracketed mt-8 border border-line bg-card">
+            <div class="overflow-clip">
+              <div class="sk-cells sm:grid-cols-2 lg:grid-cols-3">
+                <RegistrySkillCell
+                  v-for="(s, i) in others"
+                  :key="s.slug"
+                  v-reveal="i * 60"
+                  :skill="s"
+                  :index="i + 1"
+                  :href="`/${s.slug}`"
+                >
+                  <template #action>
+                    <RegistryFavoriteButton :slug="s.slug" :label="s.title" compact />
+                  </template>
+                </RegistrySkillCell>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -205,6 +265,7 @@ import { SKILLS_SEO, type SkillDetail } from '#shared/skills'
 import '~/assets/css/skill-prose.css'
 import { useAgentSkills } from '~/composables/useAgentSkills'
 import { writeClipboard } from '~/composables/useClipboard'
+import type { ReadoutItem } from '~/components/registry/Readout.vue'
 
 definePageMeta({ layout: 'skills' })
 
@@ -220,13 +281,48 @@ const marker = ref({ top: 0, height: 0, visible: false, animate: false })
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const formatSize = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`)
+/** "2026-12-11" */
+const isoDate = (iso: string) => iso.slice(0, 10)
+const pad = (n: number) => String(n).padStart(2, '0')
+
 const toc = computed(() => skill.value?.toc ?? [])
+/** h2s numbered 01, 02... like the headings in the guide (assets/css/skill-prose.css). */
+const tocItems = computed(() => {
+  let n = 0
+  return toc.value.map(h => ({ ...h, number: h.level === 2 ? pad(++n) : '' }))
+})
 // Related skills (same category or tags) from the API; otherwise the first few others.
 const others = computed(() => skill.value?.related.length
   ? skill.value.related
   : (skills.value ?? []).filter(s => s.slug !== slug.value).slice(0, 3))
 const allChangelog = ref(false)
 const shownChangelog = computed(() => (allChangelog.value ? skill.value?.changelog ?? [] : (skill.value?.changelog ?? []).slice(0, 3)))
+
+/** The changelog graph's line: from the first node down, through the middle rows, up to the last node. */
+const NODE_Y = '27px'
+const graphLine = (i: number) => {
+  if (i === 0) return { top: NODE_Y, bottom: '0' }
+  if (i === shownChangelog.value.length - 1) return { top: '0', height: NODE_Y }
+  return { top: '0', bottom: '0' }
+}
+
+/* ---------------- Header ---------------- */
+
+const rev = computed(() => (skill.value?.updatedAt ? isoDate(skill.value.updatedAt) : ''))
+// "edit ↗": SKILL.md on GitHub, else the skill's folder there.
+const editUrl = computed(() => skill.value?.files.find(f => f.path === 'SKILL.md')?.url ?? skill.value?.repoUrl ?? null)
+const totalSize = computed(() => (skill.value?.files ?? []).reduce((sum, f) => sum + f.size, 0))
+const readouts = computed<ReadoutItem[]>(() => {
+  const s = skill.value
+  if (!s) return []
+  return [
+    { label: 'author', value: s.author },
+    ...(s.updatedAt ? [{ label: 'updated', value: formatDate(s.updatedAt) }] : []),
+    { label: 'read', value: `${s.minutes} min` },
+    { label: 'sections', value: s.sections },
+    { label: 'words', value: s.words.toLocaleString('en') },
+  ]
+})
 
 useHead({
   title: () => (skill.value ? `${skill.value.title} · ${SKILLS_SEO.suffix}` : status.value === 'missing' ? `Skill not found · ${SKILLS_SEO.suffix}` : SKILLS_SEO.suffix),
@@ -240,6 +336,7 @@ const fetchSkill = async () => {
   skill.value = null
   allChangelog.value = false
   marker.value = { top: 0, height: 0, visible: false, animate: false }
+  progress.value = 0
   try {
     const data = await getSkill(slug.value)
     if (id !== request) return
@@ -252,13 +349,6 @@ const fetchSkill = async () => {
     status.value = e?.statusCode === 404 || e?.response?.status === 404 ? 'missing' : 'error'
   }
 }
-
-watch(slug, () => {
-  window.scrollTo({ top: 0 })
-  fetchSkill()
-})
-fetchSkill()
-load() // for "More skills"
 
 /* ---------------- Guide body ---------------- */
 
@@ -277,17 +367,19 @@ const toTop = () => {
   history.replaceState(history.state, '', window.location.pathname)
 }
 
-// Heading anchors and the code blocks' Copy buttons live in the v-html, so handle their clicks here.
+// Heading anchors and the code blocks' copy cells live in the v-html, so handle their clicks here.
 const onProseClick = async (e: MouseEvent) => {
   const target = e.target as HTMLElement
   const copyBtn = target.closest<HTMLButtonElement>('.code-copy')
   if (copyBtn) {
     const code = copyBtn.closest('.code-block')?.querySelector('code')?.textContent ?? ''
     if (await writeClipboard(code)) {
-      copyBtn.textContent = 'Copied'
+      copyBtn.textContent = 'OK'
+      copyBtn.setAttribute('aria-label', 'Copied')
       copyBtn.classList.add('is-copied')
       setTimeout(() => {
         copyBtn.textContent = 'Copy'
+        copyBtn.setAttribute('aria-label', 'Copy code')
         copyBtn.classList.remove('is-copied')
       }, 1600)
     }
@@ -300,22 +392,29 @@ const onProseClick = async (e: MouseEvent) => {
   }
 }
 
-/* ---------------- Active heading ---------------- */
+/* ---------------- Active heading, read progress ---------------- */
 
 const activeId = ref('')
+const progress = ref(0)
 let headings: HTMLElement[] = []
 
 const updateActive = () => {
   let current = headings[0]?.id ?? ''
   for (const h of headings) {
-    // html has scroll-padding-top: 80px, so a heading jumped to sits at about 80px.
+    // html has scroll-padding-top: 5.5rem, so a heading jumped to sits at about 88px.
     if (h.getBoundingClientRect().top <= 130) current = h.id
     else break
   }
-  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 && headings.length) {
-    current = headings[headings.length - 1]!.id
-  }
+  const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+  if (atEnd && headings.length) current = headings[headings.length - 1]!.id
   if (activeId.value !== current) activeId.value = current
+
+  // How much of the guide has scrolled past the bottom of the screen.
+  const rect = proseEl.value?.getBoundingClientRect()
+  if (rect) {
+    const read = rect.height > 0 ? (window.innerHeight - rect.top) / rect.height : 0
+    progress.value = atEnd ? 100 : Math.min(100, Math.max(0, read * 100))
+  }
 }
 
 // The table of contents marker: jumps into place the first time, then slides.
@@ -351,8 +450,18 @@ const afterRender = () => {
   placeMarker()
 }
 
+watch(slug, () => {
+  window.scrollTo({ top: 0 })
+  fetchSkill()
+})
+fetchSkill()
+load() // for "More skills"
+
 // Line heights change when the web font arrives or the window is resized (the list is hidden below lg).
-const onResize = () => placeMarker()
+const onResize = () => {
+  placeMarker()
+  onScroll()
+}
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -385,6 +494,11 @@ onUnmounted(() => {
 .changelog-body > :last-child {
   margin-bottom: 0;
 }
+.skill-prose.changelog-body ul,
+.skill-prose.changelog-body ol {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
 
 /* 1px tall, stretched to the active link with scaleY, so the slide only animates transform. */
 .toc-marker {
@@ -393,5 +507,9 @@ onUnmounted(() => {
 }
 .toc-marker.is-animated {
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-fade { animation: none; }
+  .toc-marker.is-animated { transition: none; }
 }
 </style>

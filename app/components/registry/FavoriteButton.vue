@@ -1,19 +1,27 @@
 <template>
+  <!-- Square and hairline: a heart cell (compact), or [ ♥ save | 12 ]. -->
   <button
     type="button"
-    class="relative z-10 inline-flex items-center gap-1.5 rounded-lg border transition-colors"
+    class="group/fav relative z-10 inline-flex h-8 shrink-0 border transition-colors"
     :class="[
-      compact ? 'h-8 w-8 justify-center' : 'h-9 px-3 text-sm font-medium',
-      on ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'border-line bg-background text-on-surface-variant hover:border-rose-500/30 hover:text-rose-600 dark:hover:text-rose-400',
+      compact ? 'w-8 items-center justify-center' : 'items-stretch font-mono text-[11px] font-medium uppercase tracking-[0.1em]',
+      on ? 'border-on-surface/30 bg-fill text-on-surface' : 'border-line text-on-surface-variant hover:border-on-surface/30 hover:bg-fill hover:text-on-surface',
     ]"
     :aria-pressed="on"
     :aria-label="on ? `Remove ${label} from favorites` : `Add ${label} to favorites`"
     :title="on ? 'In your favorites' : 'Add to favorites'"
     @click.prevent.stop="onClick"
   >
-    <span class="material-symbols-outlined text-[18px]" :class="{ 'heart-pop': popped }" :style="{ fontVariationSettings: `'FILL' ${on ? 1 : 0}` }" aria-hidden="true">favorite</span>
-    <span v-if="!compact">{{ on ? 'Saved' : 'Save' }}</span>
-    <span v-if="!compact && shownCount !== null" class="tabular-nums text-on-surface-variant">{{ formatCount(shownCount) }}</span>
+    <span :class="compact ? 'contents' : 'flex items-center gap-1.5 pl-2 pr-2.5'">
+      <span
+        class="material-symbols-outlined text-[17px] transition-colors"
+        :class="[{ 'heart-pop': popped }, on ? 'text-rose-600 dark:text-rose-400' : 'group-hover/fav:text-rose-600 dark:group-hover/fav:text-rose-400']"
+        :style="{ fontVariationSettings: `'FILL' ${on ? 1 : 0}` }"
+        aria-hidden="true"
+      >favorite</span>
+      <span v-if="!compact">{{ on ? 'Saved' : 'Save' }}</span>
+    </span>
+    <span v-if="!compact && shownCount !== null" class="flex items-center border-l border-line px-2.5 tabular-nums text-on-surface-variant">{{ formatCount(shownCount) }}</span>
   </button>
 </template>
 
