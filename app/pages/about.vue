@@ -1,7 +1,9 @@
 <template>
   <main>
     <section class="relative isolate overflow-hidden pb-16 pt-28 md:pb-20 md:pt-36">
-      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-primary/10 via-transparent to-transparent"></div>
+      <!-- Same backdrop as the home page's first section: the static CSS grid, plus the interactive grid layer. -->
+      <div aria-hidden="true" class="hero-backdrop pointer-events-none absolute inset-0 -z-10"></div>
+      <HeroGrid />
       <div class="container-page grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
         <div class="lg:col-span-7">
           <p class="text-sm font-semibold uppercase tracking-[0.18em] text-primary">{{ t('about.eyebrow') }}</p>
