@@ -78,6 +78,15 @@ html[data-site='docs'] body {
   right: 15px;
 }
 
+/* layouts/docs.vue: the blueprint canvas (RegistryTechField) over the top of the docs home only,
+   fading out before the topic list. Overrides the canvas's own full-height classes. */
+html[data-site='docs'] .docs-backdrop {
+  bottom: auto;
+  height: 44rem;
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent);
+  mask-image: linear-gradient(to bottom, #000 50%, transparent);
+}
+
 /* Page content fading in. */
 .docs-in {
   animation: docsIn 0.4s ease both;

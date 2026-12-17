@@ -12,9 +12,13 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
  *   - a 24px grid with a major line every 4 cells and a "+" where major lines cross (30% strength)
  *   - marks within 150px of the pointer brighten; dashed crosshairs and an "X 0000 · Y 0000" readout follow it
  *   - short streaks run along the major lines, and cells on those lines flash briefly
- *   - numbered rulers down both sides and along the top
+ *   - numbered rulers down both sides and along the top (`:rulers="false"` leaves them out, for a
+ *     layout that draws its own, like the docs site)
  * About 30fps, only while on screen and while the tab is visible; still under reduced motion.
+ * The pointer is tracked over the parent element; outside the canvas it counts as gone.
  */
+const props = withDefaults(defineProps<{ rulers?: boolean }>(), { rulers: true })
+
 const CELL = 24
 const MAJOR = CELL * 4
 const REACH = 150
@@ -131,30 +135,32 @@ const draw = (now: number) => {
   }
 
   // Rulers: a tick every 24px, a longer one with a 4-digit label every 96px
-  ctx.fillStyle = rgba(ink, 0.45)
-  ctx.strokeStyle = rgba(ink, 0.3)
-  ctx.font = '9px "JetBrains Mono", ui-monospace, monospace'
-  ctx.beginPath()
-  for (let y = CELL; y < height; y += CELL) {
-    const long = y % MAJOR === 0
-    ctx.moveTo(0, y + 0.5); ctx.lineTo(long ? 12 : 6, y + 0.5)
-    ctx.moveTo(width, y + 0.5); ctx.lineTo(width - (long ? 12 : 6), y + 0.5)
-  }
-  for (let x = CELL; x < width; x += CELL) {
-    const long = x % MAJOR === 0
-    ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, long ? 12 : 6)
-  }
-  ctx.stroke()
-  if (width >= 768) {
-    ctx.textBaseline = 'middle'
-    for (let y = MAJOR; y < height - 8; y += MAJOR) {
-      const label = String(y).padStart(4, '0')
-      ctx.textAlign = 'left'; ctx.fillText(label, 15, y)
-      ctx.textAlign = 'right'; ctx.fillText(label, width - 15, y)
+  if (props.rulers) {
+    ctx.fillStyle = rgba(ink, 0.45)
+    ctx.strokeStyle = rgba(ink, 0.3)
+    ctx.font = '9px "JetBrains Mono", ui-monospace, monospace'
+    ctx.beginPath()
+    for (let y = CELL; y < height; y += CELL) {
+      const long = y % MAJOR === 0
+      ctx.moveTo(0, y + 0.5); ctx.lineTo(long ? 12 : 6, y + 0.5)
+      ctx.moveTo(width, y + 0.5); ctx.lineTo(width - (long ? 12 : 6), y + 0.5)
     }
-    ctx.textBaseline = 'top'
-    ctx.textAlign = 'center'
-    for (let x = MAJOR; x < width - 24; x += MAJOR) ctx.fillText(String(x).padStart(4, '0'), x, 15)
+    for (let x = CELL; x < width; x += CELL) {
+      const long = x % MAJOR === 0
+      ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, long ? 12 : 6)
+    }
+    ctx.stroke()
+    if (width >= 768) {
+      ctx.textBaseline = 'middle'
+      for (let y = MAJOR; y < height - 8; y += MAJOR) {
+        const label = String(y).padStart(4, '0')
+        ctx.textAlign = 'left'; ctx.fillText(label, 15, y)
+        ctx.textAlign = 'right'; ctx.fillText(label, width - 15, y)
+      }
+      ctx.textBaseline = 'top'
+      ctx.textAlign = 'center'
+      for (let x = MAJOR; x < width - 24; x += MAJOR) ctx.fillText(String(x).padStart(4, '0'), x, 15)
+    }
   }
 
   // Crosshair and readout
@@ -213,7 +219,10 @@ const host = () => canvas.value?.parentElement ?? null
 const onMove = (e: PointerEvent) => {
   const rect = canvas.value?.getBoundingClientRect()
   if (!rect) return
-  pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+  const x = e.clientX - rect.left
+  const y = e.clientY - rect.top
+  // The parent can be bigger than the canvas (the docs layout draws it over the top of the page only).
+  pointer = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height ? { x, y } : null
   if (still) draw(performance.now())
 }
 const onLeave = () => {

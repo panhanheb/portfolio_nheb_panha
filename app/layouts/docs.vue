@@ -5,7 +5,9 @@
   </a>
   <Header site="docs" />
 
-  <div class="relative flex min-h-screen flex-col pt-16">
+  <div class="relative isolate flex min-h-screen flex-col pt-16">
+    <!-- Docs home: the skills site's blueprint backdrop over the top of the page, fading out (the rulers below stay) -->
+    <RegistryTechField v-if="isHome" :rulers="false" class="docs-backdrop -z-10" />
     <!-- Rulers down both edges, from md up (decoration) -->
     <DocsRuler class="left-0 hidden md:block" />
     <DocsRuler side="right" class="right-0 hidden md:block" />
@@ -92,6 +94,9 @@ const { index, pageCount, searchOpen, findTopic, portfolioUrl, loadIndex } = use
 const route = useRoute()
 const contentsOpen = ref(false)
 watch(() => route.fullPath, () => { contentsOpen.value = false })
+
+/** The overview (pages/docs/index.vue): no topic, and not the "not found" catch-all. */
+const isHome = computed(() => !route.params.topic && !route.params.rest)
 
 /** The mobile bar shows where you are: "Flutter / Installation". */
 const currentLabel = computed(() => {
