@@ -79,7 +79,10 @@ WITH CHECK (true);
 -- 1. Create your login in Supabase: Authentication -> Users -> Add user
 --    (email + password, tick "Auto confirm user").
 -- 2. Make sure that same email is listed in admin_users below.
--- 3. Recommended: Authentication -> Sign In / Providers -> turn OFF "Allow new users to sign up".
+-- 3. Authentication -> Sign In / Providers -> "Allow new users to sign up": keep it OFF unless
+--    you want developer accounts on the skills site (SKILLS_REGISTRY.md, 4.4). is_admin() trusts
+--    the signed-in email, so if you turn it on, keep "Confirm email" on, and only add an email to
+--    admin_users once its account exists (else someone else could sign up with it first).
 -- =====================================================================
 
 CREATE TABLE IF NOT EXISTS public.admin_users (

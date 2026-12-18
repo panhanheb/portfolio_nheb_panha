@@ -97,7 +97,7 @@
           <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">{{ copied === 'file' ? 'check' : 'content_copy' }}</span>
           <span class="truncate">{{ copied === 'file' ? 'Copied' : 'Copy SKILL.md' }}</span>
         </button>
-        <a :href="downloadHref" download="SKILL.md" class="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2.5 font-mono text-[12px] text-on-surface transition-colors hover:bg-fill">
+        <a :href="downloadHref" download="SKILL.md" rel="nofollow" class="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2.5 font-mono text-[12px] text-on-surface transition-colors hover:bg-fill">
           <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">download</span>
           <span class="truncate">Download</span>
         </a>

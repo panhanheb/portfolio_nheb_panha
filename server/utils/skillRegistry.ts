@@ -547,9 +547,3 @@ export const recordInstall = async (event: H3Event, skill: RegistrySkill, source
     if (error && !isMissingTable(error)) console.error('[skills] could not count an install:', error.message)
   }
 }
-
-/** Count a download from the site (Download button, install command). */
-export const recordDownload = async (event: H3Event, slug: string) => {
-  const skill = await findSkill(event, slug)
-  if (skill) await recordInstall(event, skill, 'web')
-}

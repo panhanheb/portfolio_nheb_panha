@@ -44,28 +44,31 @@ const slugify = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '') || 'section'
 
-/** Inline Markdown: code spans first (their content is never formatted), then links, bold, italic. */
+/**
+ * Inline Markdown: code spans first (their content is never formatted), then links, bold, italic.
+ * Code spans, images and link tags wait in placeholders until the end, so bold and italic never
+ * reach inside them: a "_" or "*" in a URL stays as it is. A link's label is still formatted.
+ */
 const inline = (text: string, doc = false): string => {
-  const codes: string[] = []
-  let s = text.replace(/`([^`]+)`/g, (_, code: string) => {
-    codes.push(`<code>${escapeHtml(code)}</code>`)
-    return `\u0000${codes.length - 1}\u0000`
-  })
+  const held: string[] = []
+  const hold = (html: string) => `\u0000${held.push(html) - 1}\u0000`
+  // eslint-disable-next-line no-control-regex
+  let s = text.replace(/\u0000/g, '').replace(/`([^`]+)`/g, (_, code: string) => hold(`<code>${escapeHtml(code)}</code>`))
   s = escapeHtml(s)
   // Images before links, since ![alt](url) contains [alt](url).
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, url: string) =>
-    /^https:\/\//i.test(url) ? `<img src="${url}" alt="${alt}" loading="lazy" decoding="async">` : alt,
+    /^https:\/\//i.test(url) ? hold(`<img src="${url}" alt="${alt}" loading="lazy" decoding="async">`) : alt,
   )
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
-    if (/^https?:\/\//i.test(url)) return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
-    if (/^(mailto:|#)/i.test(url)) return `<a href="${url}">${label}</a>`
-    if (doc && DOC_INTERNAL_LINK.test(url)) return `<a href="${url}" data-doc-link>${label}</a>`
+    if (/^https?:\/\//i.test(url)) return `${hold(`<a href="${url}" target="_blank" rel="noopener noreferrer">`)}${label}</a>`
+    if (/^(mailto:|#)/i.test(url)) return `${hold(`<a href="${url}">`)}${label}</a>`
+    if (doc && DOC_INTERNAL_LINK.test(url)) return `${hold(`<a href="${url}" data-doc-link>`)}${label}</a>`
     return `<span class="repo-path">${label}</span>`
   })
   s = s.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
   s = s.replace(/(^|[^\w*])\*([^*\s](?:[^*]*?[^*\s])?)\*(?![\w*])/g, '$1<em>$2</em>')
   s = s.replace(/(^|[^\w])_([^_\s](?:[^_]*?[^_\s])?)_(?!\w)/g, '$1<em>$2</em>')
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => codes[Number(i)] ?? '')
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => held[Number(i)] ?? '')
 }
 
 const FENCE = /^\s*```\s*([\w+#.-]*)\s*$/

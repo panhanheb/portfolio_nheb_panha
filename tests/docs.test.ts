@@ -61,6 +61,16 @@ describe('docs: rendering', () => {
     expect(renderMarkdown('[Install](/flutter/installation)').html).not.toContain('href')
   })
 
+  it('leaves "_" and "*" inside link and image URLs alone', () => {
+    const html = renderMarkdown('See [a](https://x.dev/_y_/*z*), ![b _c_](https://x.dev/_d_.png) and [**bold**](https://x.dev).').html
+    expect(html).toContain('<a href="https://x.dev/_y_/*z*" target="_blank" rel="noopener noreferrer">a</a>')
+    expect(html).toContain('<img src="https://x.dev/_d_.png" alt="b _c_" loading="lazy" decoding="async">')
+    expect(html).toContain('<a href="https://x.dev" target="_blank" rel="noopener noreferrer"><strong>bold</strong></a>')
+    expect(render('[Page](/flutter/setup#_x_)')).toContain('<a href="/flutter/setup#_x_" data-doc-link>Page</a>')
+    // A NUL in the text can't reach into the placeholders.
+    expect(renderMarkdown('`a` \u00000\u0000').html).toBe('<p><code>a</code> 0</p>')
+  })
+
   it('renders steps, cards and callouts', () => {
     const steps = render(':::steps\n1. **Install**\n   Get the SDK.\n\n```bash\nflutter run\n```\n:::')
     expect(steps).toMatch(/^<div class="doc-steps"><ol><li><strong>Install<\/strong> Get the SDK\.<\/li><\/ol>\n<div class="code-block is-terminal"/)

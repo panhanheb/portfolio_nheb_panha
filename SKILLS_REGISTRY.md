@@ -199,6 +199,7 @@ Favorites and the installed list work without an account, stored in the browser.
 1. **Supabase → Authentication → Providers → GitHub:** enable it. Create a GitHub OAuth app whose callback URL is `https://<project-ref>.supabase.co/auth/v1/callback`.
 2. **Authentication → URL Configuration → Redirect URLs:** add `https://skill.nhebpanha.cyou/**` (and `http://skill.localhost:3000/**` for local work).
 3. **Authentication → Providers → Email:** allow new users to sign up, so the email code creates accounts. The portfolio's /admin still uses `shouldCreateUser: false`, and admin rights still come only from `admin_users`.
+4. Because `is_admin()` matches the signed-in email against `admin_users`, keep **Confirm email** on once sign-ups are open. Add an email to `admin_users` only after its account exists; otherwise someone else could sign up with that address first.
 
 If sign-ups stay closed, the site says so, and everything keeps working in the browser.
 
@@ -315,7 +316,7 @@ Manual checks before a release:
 1. `node packages/cli/bin/panha-skills.js add flutter-development --agent claude-code` in an empty folder. Then edit the installed `SKILL.md`, run `add` again, and confirm the CLI asks before replacing it.
 2. Open `/admin`, then the Skills tab, then the GitHub registry card. The commit, token and webhook should show as set.
 3. Click **Edit** on a GitHub skill, add a file in the **Files** tab, mention it in SKILL.md, raise the version and save. **Publish to GitHub** should list exactly that file as new, SKILL.md and CHANGELOG.md as changed, and nothing deleted.
-3. Push a change to a skill. The webhook delivery shows `200` in GitHub, and the site shows the change.
+4. Push a change to a skill. The webhook delivery shows `200` in GitHub, and the site shows the change.
 
 ---
 
