@@ -42,7 +42,10 @@
           <!-- Quick start -->
           <section id="quick-start" aria-labelledby="h-quick-start">
             <ManualHead id="quick-start" title="Quick start" />
-            <p>You need Node.js 18 or newer. Nothing to install first: <code>npx</code> runs the latest CLI.</p>
+            <p>
+              You need Node.js 18 or newer, on macOS, Linux or Windows. Nothing to install first: <code>npx</code> runs the latest
+              CLI. If Windows PowerShell says running scripts is disabled, type <code>npx.cmd</code> instead of <code>npx</code>.
+            </p>
             <ol class="steps">
               <li>
                 <p>Find a skill, on this site or in your terminal:</p>

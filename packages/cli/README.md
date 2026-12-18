@@ -11,7 +11,7 @@ npx panha-skills add flutter-development
 - **Reproducible.** `panha-skills.lock.json` records versions and file hashes. Commit it, and your team gets the same skills.
 - **No dependencies, no token.** Skills come straight from the public GitHub repository.
 
-Requires Node.js 18.17 or newer.
+Requires Node.js 18.17 or newer, on macOS, Linux or Windows. If Windows PowerShell says running scripts is disabled, type `npx.cmd` instead of `npx`.
 
 ## Commands
 

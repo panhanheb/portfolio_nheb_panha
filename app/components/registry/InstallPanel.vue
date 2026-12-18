@@ -34,8 +34,22 @@
         <span class="text-on-surface">01</span>
         <span>install</span>
         <span class="h-px flex-1 border-t border-dotted border-on-surface-variant/40"></span>
-        <span>{{ TAB_TOOL[tab] }}</span>
+        <span>{{ toolLabel }}</span>
       </p>
+
+      <!-- Manual only: the command differs on Windows (the npx commands are the same everywhere). -->
+      <div v-if="tab === 'manual'" role="group" aria-label="Your computer" class="sk-seg mt-3 !flex w-full">
+        <button
+          v-for="s in SYSTEMS"
+          :key="s.id"
+          type="button"
+          class="min-w-0 flex-1 truncate !px-2"
+          :aria-pressed="system === s.id"
+          @click="system = s.id"
+        >
+          {{ s.label }}
+        </button>
+      </div>
 
       <RegistryCommandLine class="mt-3" :command="command" />
 
@@ -75,12 +89,16 @@
         <code class="font-mono text-on-surface">.claude/skills</code>.
       </p>
       <p v-else class="mt-3 text-xs leading-relaxed text-on-surface-variant">
-        Saves SKILL.md to <code class="font-mono text-on-surface [overflow-wrap:anywhere]">{{ manualPath }}</code> (macOS, Linux, Git Bash).
+        Saves SKILL.md to <code class="font-mono text-on-surface [overflow-wrap:anywhere]">{{ manualPathLabel }}</code> ({{ manualShells }}).
         <template v-if="extraFiles">
           This skill has {{ extraFiles }} more file{{ extraFiles === 1 ? '' : 's' }}:
           <a v-if="skill.repoUrl" :href="skill.repoUrl" target="_blank" rel="noopener" class="text-on-surface underline decoration-on-surface/30 underline-offset-2 transition-colors hover:decoration-on-surface">get the folder on GitHub</a>
           <template v-else>use the CLI to get them</template>.
         </template>
+      </p>
+      <p v-if="tab !== 'manual' && system === 'windows'" class="mt-2 text-xs leading-relaxed text-on-surface-variant">
+        Windows PowerShell says running scripts is disabled? Type <code class="font-mono text-on-surface">npx.cmd</code> instead of
+        <code class="font-mono text-on-surface">npx</code>.
       </p>
     </div>
 
@@ -138,8 +156,8 @@ import { useClipboard } from '~/composables/useClipboard'
 
 /**
  * "Install" box of a skill page: the panha-skills command (with agent and scope options),
- * the skills.sh command (always with -a <agent>), or a manual curl per agent; plus
- * Copy / Download, GitHub and stats.
+ * the skills.sh command (always with -a <agent>), or a manual curl per agent and computer
+ * (macOS/Linux or Windows); plus Copy / Download, GitHub and stats.
  */
 const props = defineProps<{ skill: SkillDetail }>()
 const { markdownUrl, downloadUrl } = useAgentSkills()
@@ -162,8 +180,22 @@ const move = (step: number) => {
   document.getElementById(`install-tab-${tab.value}`)?.focus()
 }
 
+/** The reader's computer: picks the manual command, and shows the npx.cmd tip on Windows. */
+type System = 'unix' | 'windows'
+const SYSTEMS: { id: System; label: string }[] = [{ id: 'unix', label: 'macOS · Linux' }, { id: 'windows', label: 'Windows' }]
+const system = ref<System>('unix')
+const isWindows = () => {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } }
+  return /^win/i.test(nav.userAgentData?.platform || nav.platform || '') || /Windows/.test(nav.userAgent)
+}
+
 const origin = ref('')
-onMounted(() => { origin.value = window.location.origin })
+onMounted(() => {
+  origin.value = window.location.origin
+  if (isWindows()) system.value = 'windows'
+})
+
+const toolLabel = computed(() => (tab.value === 'manual' && system.value === 'windows' ? 'curl.exe' : TAB_TOOL[tab.value]))
 
 const downloadHref = computed(() => downloadUrl(props.skill.slug))
 const commands = computed(() => installCommands({
@@ -187,7 +219,25 @@ const manualPath = computed(() => {
   const a = AGENTS.find(x => x.id === agentFor.manual) ?? AGENTS[0]!
   return `${agentDirLabel(a, globalFor.manual ? 'global' : 'project')}/${props.skill.slug}/SKILL.md`
 })
-const curlCommand = computed(() => `curl --create-dirs -fsSL ${origin.value}${downloadHref.value} -o ${manualPath.value}`)
+/**
+ * macOS, Linux, Git Bash: plain curl, and the shell expands "~".
+ * Windows: PowerShell 5.1 turns `curl` into Invoke-WebRequest (which rejects these options), and
+ * neither PowerShell nor cmd expands "~" for a program (cmd made a folder named "~"). So name
+ * curl.exe, which comes with Windows 10 and 11, and use $HOME (PowerShell) for "All projects".
+ */
+const curlCommand = computed(() => {
+  const url = `${origin.value}${downloadHref.value}`
+  if (system.value === 'unix') return `curl --create-dirs -fsSL ${url} -o ${manualPath.value}`
+  const target = manualPath.value.startsWith('~/') ? `"$HOME/${manualPath.value.slice(2)}"` : manualPath.value
+  return `curl.exe --create-dirs -fsSL ${url} -o ${target}`
+})
+const manualPathLabel = computed(() => (system.value === 'windows'
+  ? manualPath.value.replace(/^~\//, '%USERPROFILE%/').replace(/\//g, '\\')
+  : manualPath.value))
+/** Where the manual command runs ($HOME is PowerShell only). */
+const manualShells = computed(() => (system.value === 'unix'
+  ? 'macOS, Linux, Git Bash'
+  : `${globalFor.manual ? 'PowerShell' : 'PowerShell or Command Prompt'}; curl.exe comes with Windows 10 and 11`))
 const extraFiles = computed(() => Math.max(0, props.skill.files.length - 1))
 
 const command = computed(() => (tab.value === 'panha' ? panhaCommand.value : tab.value === 'skills' ? skillsCommand.value : curlCommand.value))
