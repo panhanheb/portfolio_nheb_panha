@@ -72,8 +72,11 @@ export default defineNuxtConfig({
       script: [
         {
           // Apply the saved/system theme before first paint to avoid a light-mode flash.
+          // "?og-capture" is the link-preview screenshot (server/routes/_og.jpg.ts): dark theme, and every
+          // matchMedia('(prefers-reduced-motion: reduce)') check answers yes, so the capture is the settled
+          // page with the portrait clear (main.css stills the CSS motion under html.og-capture).
           innerHTML:
-            "try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}",
+            "try{var d=document.documentElement;if(/[?&]og-capture(?:[=&]|$)/.test(location.search)){d.classList.add('dark','og-capture');var m=window.matchMedia.bind(window);window.matchMedia=function(q){var r=m(q);if(/prefers-reduced-motion:\\s*reduce/.test(q))Object.defineProperty(r,'matches',{value:true});return r}}else{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))d.classList.add('dark')}}catch(e){}",
           tagPosition: 'head'
         }
       ]

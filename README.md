@@ -105,6 +105,14 @@ The English and Khmer portfolio routes use the same Person and WebSite IDs. The 
 
 Canonical URLs and English/Khmer `hreflang` continue to come from `server/plugins/localeHead.ts`. The portfolio sitemap includes both language versions of `/`, `/about` and `/services`; the skills and docs hosts publish their own sitemaps. `robots.txt` allows Googlebot, Bingbot and OAI-SearchBot to crawl public pages and blocks `/admin` (and the skills dashboard).
 
+### Link previews
+
+When a link is shared (Telegram, Facebook, LinkedIn, X, WhatsApp), the preview image is a live screenshot of that page. Each public page's `og:image` is `/_og.jpg?path=<page>` on its own domain. `server/routes/_og.jpg.ts` takes a 1200×630 screenshot of the page with [Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/) (the `BROWSER` binding in `wrangler.jsonc`) and caches it for a day. The page is loaded with `?og-capture`, which the head script in `nuxt.config.ts` renders dark, without motion and with the portrait clear.
+
+A skill or docs topic with a cover image set in the admin uses that image instead. Private and unknown pages use the fixed screenshots in `public/image/og/`, and so does any page whose screenshot can't be taken: under `npm run dev` (no browser binding), when the plan's browser time is used up (10 minutes a day on Workers Free), or when a screenshot takes longer than 8 seconds. A slow screenshot still finishes and is cached for the next request.
+
+Apps cache a link's preview. After a change, refresh it with Telegram's `@WebpageBot`, Facebook's [Sharing Debugger](https://developers.facebook.com/tools/debug/) or LinkedIn's [Post Inspector](https://www.linkedin.com/post-inspector/).
+
 Validate the deployment after a release:
 
 1. Open `https://nhebpanha.cyou/` and `https://km.nhebpanha.cyou/` in the [Schema.org Validator](https://validator.schema.org/) and confirm Person and WebSite are detected on both, with ProfilePage on `/about`.
@@ -156,6 +164,7 @@ npx wrangler deploy    # deploys the "panha" Worker
 Cloudflare also builds and deploys automatically on every push to `main` (build command `npm run build`, deploy command `npx wrangler deploy`).
 Add the environment variables above under **Worker → Settings → Variables and Secrets**.
 The Worker answers on every domain listed in `wrangler.jsonc` (`routes`): the portfolio, `km.`, `skill.` and `doc.`. Cloudflare creates the DNS records for custom domains on deploy, so the zone must be on the same Cloudflare account.
+The `browser` binding (link-preview screenshots) needs no setup beyond `wrangler.jsonc`, but its `quickAction()` needs a `compatibility_date` of 2026-03-24 or later. Keep the date at least there.
 
 ---
 

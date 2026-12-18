@@ -47,8 +47,7 @@ export default defineEventHandler(async event => {
   }
 
   const { origins } = getSiteLocale(event)
-  const publicPaths = ['/', '/about', '/services']
-  return xml(publicPaths.flatMap(path => {
+  return xml(PORTFOLIO_PATHS.flatMap(path => {
     const alternates = [
       ...LOCALES.map(l => `    <xhtml:link rel="alternate" hreflang="${SEO[l].hreflang}" href="${origins[l]}${path}"/>`),
       `    <xhtml:link rel="alternate" hreflang="x-default" href="${origins[DEFAULT_LOCALE]}${path}"/>`

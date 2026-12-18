@@ -2,67 +2,23 @@ import { DEFAULT_LOCALE, LOCALES, SEO, docsOrigin, isDocsHost, isSkillsHost, ski
 import { SKILLS_SEO } from '#shared/skills'
 import { DOCS_SEO } from '#shared/docs'
 import { serializeJsonLd } from '#shared/structuredData'
+import { SHARE_IMAGE, normalizeSharePath, shareImageUrl } from '#shared/shareImage'
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
 
-/** Title (before the site suffix), description, share image and indexing for a skills-site path. */
-const skillsPageHead = async (
-  event: Parameters<typeof getQuery>[0],
-  path: string
-): Promise<{ title?: string; description?: string; image?: string; index: boolean }> => {
-  const decode = (p: string) => { try { return decodeURIComponent(p) } catch { return p } }
-  const parts = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean).map(decode)
-  if (!parts.length) return { index: true }
-  if (parts.length === 1 && parts[0] === 'docs') {
-    return { title: 'Docs', description: 'Install Agent Skills with npx panha-skills: CLI reference, where each agent reads skills, the SKILL.md format and the public API.', index: true }
-  }
-  if (parts.length === 1 && parts[0] === 'about') {
-    return { title: 'About', description: 'An open registry of Agent Skills from real projects, for Claude Code, Codex, Cursor, OpenCode, Copilot and Gemini CLI.', index: true }
-  }
-  if (parts[0] === 'dashboard' && parts.length <= 2) {
-    const title = parts[1] === 'installed' ? 'Installed skills' : parts[1] === 'favorites' ? 'Favorites' : 'Dashboard'
-    return { title, index: false }
-  }
-  const registry = await loadRegistry(event).catch(() => null)
-  if (!registry) return { index: false }
-
-  if (parts.length === 1 && parts[0] === 'search') {
-    const q = getQuery(event)
-    return { title: 'Search skills', description: 'Search the agent skills by keyword.', index: !q.q }
-  }
-  if (parts.length === 1) {
-    const skill = registry.skills.find(s => s.summary.slug === parts[0])
-    if (skill) return { title: skill.summary.title, description: skill.summary.description, image: skill.summary.coverImage ?? undefined, index: skill.listed }
-  }
-  return { title: 'Not found', index: false }
-}
-
-/** Title, description, canonical path and indexing for a docs-site path ("/", "/flutter", "/flutter/widgets"). */
-const docsPageHead = async (
-  event: Parameters<typeof getQuery>[0],
-  path: string
-): Promise<{ title?: string; description?: string; image?: string; canonical?: string; index: boolean }> => {
-  const parts = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
-  if (!parts.length) return { canonical: '/', index: true }
-  if (parts.length > 2) return { title: 'Not found', index: false }
-  const data = await loadDocs(event).catch(() => null)
-  const topic = data?.topics.find(t => t.slug === parts[0] && t.pages.length)
-  if (!topic) return { title: 'Not found', index: false }
-  // "/flutter" opens the topic's first page.
-  const page = parts[1] ? topic.pages.find(p => p.slug === parts[1]) : topic.pages[0]
-  if (!page) return { title: 'Not found', index: false }
-  const overview = topic.pages[0] === page
-  return {
-    title: overview ? topic.title : `${page.title} - ${topic.title}`,
-    description: page.summary || topic.description,
-    image: topic.coverImage ?? undefined,
-    canonical: `/${topic.slug}/${page.slug}`,
-    index: true,
-  }
-}
+/**
+ * Link-preview image (Telegram, Facebook, LinkedIn, X...): a live screenshot of the page
+ * (server/routes/_og.jpg.ts), or the cover image set for it in the admin.
+ */
+const shareImageTags = (url: string, alt: string, screenshot: boolean) => [
+  `<meta property="og:image" content="${esc(url)}">`,
+  // Only the screenshots' size is known; with it, apps can draw the preview on the first share.
+  ...(screenshot ? [`<meta property="og:image:width" content="${SHARE_IMAGE.width}">`, `<meta property="og:image:height" content="${SHARE_IMAGE.height}">`] : []),
+  `<meta property="og:image:alt" content="${esc(alt)}">`
+]
 
 /**
  * The site is a client-rendered SPA, so the HTML shell is the only thing crawlers see before JS runs.
@@ -84,7 +40,6 @@ export default defineNitroPlugin(nitroApp => {
       const page = await skillsPageHead(event, path)
       const title = page.title ? `${page.title} · ${SKILLS_SEO.suffix}` : SKILLS_SEO.title
       const description = clip(page.description ?? SKILLS_SEO.description, 300)
-      const image = page.image ?? `${origin}/image/panha_portrait.jpg`
       lang = 'en'
       tags = [
         `<title>${esc(title)}</title>`,
@@ -92,7 +47,9 @@ export default defineNitroPlugin(nitroApp => {
         `<meta property="og:title" content="${esc(title)}">`,
         `<meta property="og:description" content="${esc(description)}">`,
         `<meta property="og:url" content="${origin}${path}">`,
-        `<meta property="og:image" content="${esc(image)}">`,
+        ...(page.image
+          ? shareImageTags(page.image, title, false)
+          : shareImageTags(page.index ? shareImageUrl(origin, path) : `${origin}/image/og/skills.jpg`, title, true)),
         `<meta property="og:locale" content="en_US">`,
         // Unknown and unlisted pages stay out of search results.
         page.index ? `<link rel="canonical" href="${origin}${path}">` : `<meta name="robots" content="noindex">`
@@ -104,7 +61,6 @@ export default defineNitroPlugin(nitroApp => {
       const page = await docsPageHead(event, path)
       const title = page.title ? `${page.title} · ${DOCS_SEO.suffix}` : DOCS_SEO.title
       const description = clip(page.description ?? DOCS_SEO.description, 300)
-      const image = page.image ?? `${origin}/image/panha_portrait.jpg`
       lang = 'en'
       tags = [
         `<title>${esc(title)}</title>`,
@@ -112,7 +68,9 @@ export default defineNitroPlugin(nitroApp => {
         `<meta property="og:title" content="${esc(title)}">`,
         `<meta property="og:description" content="${esc(description)}">`,
         `<meta property="og:url" content="${origin}${page.canonical ?? path}">`,
-        `<meta property="og:image" content="${esc(image)}">`,
+        ...(page.image
+          ? shareImageTags(page.image, title, false)
+          : shareImageTags(page.index ? shareImageUrl(origin, page.canonical ?? path) : `${origin}/image/og/docs.jpg`, title, true)),
         `<meta property="og:locale" content="en_US">`,
         page.index ? `<link rel="canonical" href="${origin}${page.canonical ?? path}">` : `<meta name="robots" content="noindex">`
       ]
@@ -127,7 +85,11 @@ export default defineNitroPlugin(nitroApp => {
         `<meta property="og:title" content="${esc(seo.title)}">`,
         `<meta property="og:description" content="${esc(seo.description)}">`,
         `<meta property="og:url" content="${origins[locale]}${path}">`,
-        `<meta property="og:image" content="${origins[locale]}/image/panha_portrait.jpg">`,
+        ...shareImageTags(
+          PORTFOLIO_PATHS.includes(normalizeSharePath(path)) ? shareImageUrl(origins[locale], path) : `${origins[locale]}/image/og/home-${locale}.jpg`,
+          seo.title,
+          true
+        ),
         `<meta property="og:locale" content="${seo.ogLocale}">`,
         ...LOCALES.filter(l => l !== locale).map(l => `<meta property="og:locale:alternate" content="${SEO[l].ogLocale}">`)
       ]

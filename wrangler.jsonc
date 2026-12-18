@@ -3,12 +3,18 @@
   "name": "panha",
   // `worker-entry.js` redirects www before forwarding requests to Nuxt's generated Worker.
   "main": "./worker-entry.js",
-  "compatibility_date": "2025-09-01",
+  // 2026-03-24 or later: the BROWSER binding's quickAction() needs it.
+  "compatibility_date": "2026-03-24",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./.output/public",
     "binding": "ASSETS",
     "run_worker_first": true
+  },
+  // Cloudflare Browser Run: screenshots of each page for its link preview (server/routes/_og.jpg.ts).
+  // The Workers Free plan includes 10 minutes of browser time a day; each screenshot is cached for a day.
+  "browser": {
+    "binding": "BROWSER"
   },
   "observability": {
     "enabled": true

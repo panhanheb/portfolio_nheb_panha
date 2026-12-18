@@ -402,6 +402,17 @@
   }
 }
 
+/* Link-preview screenshots (?og-capture, see nuxt.config.ts): the same stillness, and no scrollbar. */
+html.og-capture { scrollbar-width: none; }
+html.og-capture::-webkit-scrollbar { display: none; }
+html.og-capture *, html.og-capture *::before, html.og-capture *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+}
+
 /* ---------------------------------------------------------------------------
  * Khmer (ខ្មែរ): taller lines for stacked vowels/subscripts and no negative
  * letter-spacing, which breaks Khmer clusters.
