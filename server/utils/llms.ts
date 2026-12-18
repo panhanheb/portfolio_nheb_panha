@@ -44,7 +44,7 @@ export const collectLlmsInput = async (event: H3Event): Promise<LlmsBuildInput> 
     .filter(s => s.listed)
     .map(s => ({
       slug: s.summary.slug,
-      name: s.summary.name,
+      name: s.summary.title,
       description: s.summary.description,
       category: s.summary.category,
     }))
@@ -56,7 +56,7 @@ export const collectLlmsInput = async (event: H3Event): Promise<LlmsBuildInput> 
             title: page.title,
             topicSlug: topic.slug,
             pageSlug: page.slug,
-            description: page.summary || section.title,
+            description: page.summary || section.name,
           }))
         )
       )
