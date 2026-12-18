@@ -1,8 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "panha",
-  // `worker-entry.js` redirects www before forwarding requests to Nuxt's generated Worker.
-  "main": "./worker-entry.js",
+  // Nuxt's generated Worker. Cloudflare's builds always deploy this one (Nitro sets `main` itself),
+  // so www -> nhebpanha.cyou and http -> https live in server/middleware/canonicalHost.ts.
+  "main": "./.output/server/index.mjs",
   // 2026-03-24 or later: the BROWSER binding's quickAction() needs it.
   "compatibility_date": "2026-03-24",
   "compatibility_flags": ["nodejs_compat"],
@@ -26,6 +27,7 @@
   // Set NUXT_PUBLIC_SITE_URL=https://nhebpanha.cyou so canonical/hreflang URLs always use the real domain.
   "routes": [
     { "pattern": "nhebpanha.cyou", "custom_domain": true },
+    // Only so www requests reach the Worker, which redirects them to nhebpanha.cyou.
     { "pattern": "www.nhebpanha.cyou/*", "zone_name": "nhebpanha.cyou" },
     { "pattern": "km.nhebpanha.cyou", "custom_domain": true },
     { "pattern": "skill.nhebpanha.cyou", "custom_domain": true },

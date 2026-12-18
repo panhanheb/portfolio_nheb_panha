@@ -164,6 +164,7 @@ npx wrangler deploy    # deploys the "panha" Worker
 Cloudflare also builds and deploys automatically on every push to `main` (build command `npm run build`, deploy command `npx wrangler deploy`).
 Add the environment variables above under **Worker → Settings → Variables and Secrets**.
 The Worker answers on every domain listed in `wrangler.jsonc` (`routes`): the portfolio, `km.`, `skill.` and `doc.`. Cloudflare creates the DNS records for custom domains on deploy, so the zone must be on the same Cloudflare account.
+Each page has one address: `www.nhebpanha.cyou` and plain `http://` requests get a permanent redirect (301) to `https://nhebpanha.cyou` or the same subdomain over https (`server/middleware/canonicalHost.ts`). The `www` route in `wrangler.jsonc` only brings www requests to the Worker. Static files (images, `/_nuxt/`) are served before that middleware and stay reachable on www; a Cloudflare Redirect Rule would cover them too.
 The `browser` binding (link-preview screenshots) needs no setup beyond `wrangler.jsonc`, but its `quickAction()` needs a `compatibility_date` of 2026-03-24 or later. Keep the date at least there.
 
 ---
