@@ -78,7 +78,7 @@ const en = {
     sourceCode: 'Source code',
     close: 'Close'
   },
-  skills: { eyebrow: 'Skills', howIWork: 'How I work' },
+  skills: { eyebrow: 'Skills', howIWork: 'How I work', mapLabel: "Map of {name}'s skills: {groups}" },
   agentSkills: {
     eyebrow: 'Agent skills',
     title: 'Skills I wrote for AI coding agents',
@@ -241,7 +241,7 @@ const km: Messages = {
     sourceCode: 'កូដប្រភព',
     close: 'បិទ'
   },
-  skills: { eyebrow: 'ជំនាញ', howIWork: 'របៀបដែលខ្ញុំធ្វើការ' },
+  skills: { eyebrow: 'ជំនាញ', howIWork: 'របៀបដែលខ្ញុំធ្វើការ', mapLabel: 'ផែនទីជំនាញរបស់ {name}: {groups}' },
   agentSkills: {
     eyebrow: 'ជំនាញ AI Agent',
     title: 'ជំនាញដែលខ្ញុំបានសរសេរសម្រាប់ AI Agent សរសេរកូដ',

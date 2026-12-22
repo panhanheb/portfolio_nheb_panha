@@ -7,6 +7,9 @@
         :lead="c.skills.lead"
       />
 
+      <!-- Live "me -> skills" map; the cards below list the same skills in detail. -->
+      <SkillMap class="mt-12" />
+
       <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <article
           v-for="(group, i) in c.skills.groups"
