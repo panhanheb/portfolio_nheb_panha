@@ -29,7 +29,8 @@ export default defineEventHandler(async (event): Promise<GitHubImportResult> => 
   const skill = gh.skills.find(s => s.slug === slug)
   if (!skill) throw createError({ statusCode: 404, statusMessage: 'Not found', message: `skills/${slug} is not in ${gh.repo} (or has errors: see the GitHub registry panel).` })
 
-  const existing = await firstRow<any>(ctx.db, 'SELECT * FROM skills WHERE slug = ?', slug).catch(e => failWith(e))
+  const { data: existing, error } = await ctx.client.from('skills').select('*').eq('slug', slug).maybeSingle()
+  if (error) failWith(error)
   if (existing && body.replace !== true) {
     throw createError({
       statusCode: 409,
@@ -77,13 +78,13 @@ export default defineEventHandler(async (event): Promise<GitHubImportResult> => 
     title: skill.title,
     slug,
     description: skill.description,
-    categoryId: skill.category ? await ensureCategory(ctx.db, skill.category) : existing?.category_id ?? null,
+    categoryId: skill.category ? await ensureCategory(ctx.client, skill.category) : existing?.category_id ?? null,
     content,
     files,
     version: skill.version,
     tags: skill.tags,
     coverImage: existing?.cover_image || null,
-    isPublic: existing ? toBool(existing.is_public) !== false : true,
+    isPublic: existing ? existing.is_public !== false : true,
     featured: skill.featured,
     author: skill.author || 'Nheb Panha',
     changeNotes: `Imported from GitHub${commit}.`,

@@ -112,12 +112,11 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
-import { usePortfolioData } from '~/composables/usePortfolioData'
-import type { BlogPost } from '#shared/portfolio'
+import { useSupabase, type BlogPost } from '~/composables/useSupabase'
 import { useI18n } from '~/composables/useI18n'
 
 const { sectionRef, isVisible } = useScrollAnimate(0.05)
-const { fetchBlogPosts } = usePortfolioData()
+const { fetchBlogPosts } = useSupabase()
 const { t } = useI18n()
 
 const posts = ref<BlogPost[]>([])

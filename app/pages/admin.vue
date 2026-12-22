@@ -5,6 +5,17 @@
       <Icon name="mdi:loading" class="mr-2 animate-spin text-lg" /> Loading…
     </div>
 
+    <!-- Supabase not set up -->
+    <div v-else-if="!isConfigured" class="flex min-h-screen items-center justify-center p-4">
+      <div class="card max-w-md p-8 text-center">
+        <span class="material-symbols-outlined text-4xl text-amber-500">database_off</span>
+        <h1 class="mt-3 text-lg font-semibold">Supabase isn't connected</h1>
+        <p class="mt-2 text-sm text-on-surface-variant">
+          Set <code class="font-mono">NUXT_PUBLIC_SUPABASE_URL</code> and <code class="font-mono">NUXT_PUBLIC_SUPABASE_ANON_KEY</code>, then reload.
+        </p>
+      </div>
+    </div>
+
     <!-- ============================== SIGN IN ============================== -->
     <div v-else-if="!session" class="grid min-h-screen lg:grid-cols-2">
       <!-- Brand panel -->
@@ -33,7 +44,7 @@
           </ul>
         </div>
 
-        <p class="relative text-xs text-zinc-500">&copy; {{ year }} Nheb Panha · Secured by Cloudflare</p>
+        <p class="relative text-xs text-zinc-500">&copy; {{ year }} Nheb Panha · Secured by Supabase Auth</p>
       </aside>
 
       <!-- Form -->
@@ -52,19 +63,24 @@
             </div>
           </div>
 
-          <!-- GitHub (when the OAuth app is set up): admin when a verified email is in admin_users -->
-          <template v-if="githubEnabled">
-            <button type="button" class="btn-secondary mt-8 h-11 w-full" :disabled="signingIn" @click="signInWithGitHub()">
-              <Icon name="mdi:github" class="text-lg" />
-              Continue with GitHub
+          <!-- Method switch -->
+          <div class="mt-8 grid grid-cols-2 rounded-lg border border-line bg-surface p-1 text-sm" role="tablist" aria-label="Sign-in method">
+            <button
+              v-for="m in methods"
+              :key="m.value"
+              type="button"
+              role="tab"
+              :aria-selected="mode === m.value"
+              class="flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors"
+              :class="mode === m.value ? 'bg-background text-on-surface shadow-sm ring-1 ring-line' : 'text-on-surface-variant hover:text-on-surface'"
+              @click="setMode(m.value)"
+            >
+              <span class="material-symbols-outlined text-[17px]">{{ m.icon }}</span>{{ m.label }}
             </button>
-            <div class="mt-6 flex items-center gap-3 text-xs text-on-surface-variant" aria-hidden="true">
-              <span class="h-px flex-1 bg-line"></span>or use your password<span class="h-px flex-1 bg-line"></span>
-            </div>
-          </template>
+          </div>
 
           <!-- Email -->
-          <div :class="githubEnabled ? 'mt-6' : 'mt-8'">
+          <div v-if="step === 'email' || mode === 'password'" class="mt-6">
             <label for="admin-email" class="label">Email address</label>
             <div class="relative">
               <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant">mail</span>
@@ -72,8 +88,42 @@
             </div>
           </div>
 
+          <!-- Code -->
+          <div v-if="mode === 'code' && step === 'code'" class="mt-6">
+            <div class="flex items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm">
+              <span class="material-symbols-outlined text-[20px] text-primary">mark_email_read</span>
+              <p class="text-on-surface-variant">
+                Email sent to <strong class="font-medium text-on-surface">{{ email }}</strong>.
+                Enter the code from it below, <span class="text-on-surface">or just click the sign-in link</span> in the email.
+                Check spam if you don't see it.
+              </p>
+            </div>
+            <label for="admin-code" class="label mt-5">Verification code</label>
+            <input
+              id="admin-code"
+              ref="codeInput"
+              v-model="code"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6,10}"
+              maxlength="10"
+              required
+              placeholder="000000"
+              class="input text-center font-mono !text-2xl !tracking-[0.45em]"
+              @input="code = code.replace(/\D/g, '')"
+            />
+            <div class="mt-3 flex items-center justify-between text-sm">
+              <button type="button" class="inline-flex items-center gap-1 text-on-surface-variant hover:text-on-surface" @click="changeEmail">
+                <span class="material-symbols-outlined text-[16px]">arrow_back</span>Change email
+              </button>
+              <button type="button" class="font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-on-surface-variant disabled:no-underline" :disabled="resendIn > 0 || signingIn" @click="requestCode">
+                {{ resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code' }}
+              </button>
+            </div>
+          </div>
+
           <!-- Password -->
-          <div class="mt-4">
+          <div v-if="mode === 'password'" class="mt-4">
             <label for="admin-password" class="label">Password</label>
             <div class="relative">
               <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-on-surface-variant">lock</span>
@@ -103,11 +153,11 @@
 
           <button type="submit" class="btn-primary mt-6 h-11 w-full" :disabled="signingIn">
             <Icon v-if="signingIn" name="mdi:loading" class="animate-spin" />
-            {{ signingIn ? 'Signing in…' : 'Sign in' }}
+            {{ submitLabel }}
           </button>
 
           <p class="mt-6 text-center text-xs text-on-surface-variant">
-            {{ githubEnabled ? 'Forgot your password? Continue with GitHub, then set a new one.' : 'Forgot your password? Set a new one with npm run admin:password.' }}
+            {{ mode === 'code' ? "We'll email you a one-time code. No password needed." : 'Forgot it? Switch to Email code to sign in.' }}
           </p>
 
           <div class="mt-8 border-t border-line pt-6 text-center">
@@ -125,8 +175,8 @@
         <span class="material-symbols-outlined text-4xl text-rose-500">lock</span>
         <h1 class="mt-3 text-lg font-semibold">No admin access</h1>
         <p class="mt-2 text-sm text-on-surface-variant">
-          <strong class="text-on-surface">{{ session.user.email || 'This account' }}</strong> isn't in the <code class="font-mono">admin_users</code> table.
-          Add it with <code class="font-mono">npm run admin:password</code>, then sign in again.
+          <strong class="text-on-surface">{{ session.user.email }}</strong> isn't in the <code class="font-mono">admin_users</code> table.
+          Add it in Supabase, then sign in again.
         </p>
         <button class="btn-secondary mt-6" @click="signOut">Sign out</button>
       </div>
@@ -335,8 +385,8 @@
       <AdminModal :open="passwordDialog" title="Change password" @close="passwordDialog = false">
         <form class="space-y-4" @submit.prevent="handleChangePassword">
           <p class="rounded-lg bg-surface px-4 py-3 text-sm text-on-surface-variant">
-            Your current password is stored only as a one-way hash, so it can't be shown.
-            Set a new one here; it takes effect immediately and signs out your other devices.
+            For security, Supabase never stores your current password in a readable form, so it can't be shown.
+            Set a new one here; it takes effect immediately.
           </p>
 
           <div v-for="field in passwordFields" :key="field.key">
@@ -379,10 +429,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAdmin, type AdminTable } from '~/composables/useAdmin'
-import { authErrorText } from '~/composables/useAuth'
-import type { ContactSubmission } from '#shared/portfolio'
+import type { ContactSubmission } from '~/composables/useSupabase'
 
 definePageMeta({ layout: false })
 useHead({
@@ -390,7 +439,7 @@ useHead({
   meta: [{ name: 'robots', content: 'noindex, nofollow' }]
 })
 
-const { session, isAdmin, ready, githubEnabled, init, signIn, signInWithGitHub, signOut, changePassword, count, list } = useAdmin()
+const { isConfigured, session, isAdmin, ready, init, signIn, sendCode, verifyCode, signOut, changePassword, count, list } = useAdmin()
 
 const year = new Date().getFullYear()
 
@@ -497,34 +546,99 @@ const features = [
   { icon: 'work', title: 'Projects, blog & experience', body: 'Create, update and reorder everything you show.' },
   { icon: 'mail', title: 'Inbox', body: 'Read and reply to messages and AI chat logs.' }
 ]
+const methods = [
+  { value: 'code', label: 'Email code', icon: 'pin' },
+  { value: 'password', label: 'Password', icon: 'password' }
+] as const
+
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
 const authError = ref('')
 const signingIn = ref(false)
 
-const handleSignIn = async () => {
+// Sign-in method: an emailed one-time code (default) or email + password.
+const mode = ref<'code' | 'password'>('code')
+const step = ref<'email' | 'code'>('email')
+const code = ref('')
+const codeInput = ref<HTMLInputElement | null>(null)
+const resendIn = ref(0)
+let resendTimer: ReturnType<typeof setInterval> | undefined
+
+const submitLabel = computed(() => {
+  if (signingIn.value) return mode.value === 'code' && step.value === 'email' ? 'Sending code…' : 'Signing in…'
+  if (mode.value === 'password') return 'Sign in'
+  return step.value === 'email' ? 'Send sign-in code' : 'Verify & sign in'
+})
+
+const friendlyAuthError = (e: any): string => {
+  const msg: string = e?.message || 'Something went wrong. Please try again.'
+  if (msg === 'Invalid login credentials') return 'Wrong email or password.'
+  if (/signups not allowed|user not found/i.test(msg)) return "There's no admin account for this email."
+  if (/expired|invalid/i.test(msg) && mode.value === 'code') return 'That code is wrong or has expired. Request a new one.'
+  if (/rate limit|security purposes|seconds/i.test(msg)) return 'Too many requests. Please wait a minute and try again.'
+  if (/failed to fetch/i.test(msg)) return "Can't reach Supabase. Check the URL and key in .env, then restart the dev server."
+  return msg
+}
+
+const startResendTimer = () => {
+  resendIn.value = 60
+  clearInterval(resendTimer)
+  resendTimer = setInterval(() => {
+    resendIn.value -= 1
+    if (resendIn.value <= 0) clearInterval(resendTimer)
+  }, 1000)
+}
+
+const requestCode = async () => {
   authError.value = ''
   signingIn.value = true
   try {
-    await signIn(email.value, password.value)
-    password.value = ''
-    showPassword.value = false
+    await sendCode(email.value)
+    step.value = 'code'
+    code.value = ''
+    startResendTimer()
+    await nextTick()
+    codeInput.value?.focus()
   } catch (e: any) {
-    authError.value = e?.message || 'Something went wrong. Please try again.'
+    authError.value = friendlyAuthError(e)
   } finally {
     signingIn.value = false
   }
 }
 
-/** Back from GitHub with ?auth_error=<reason>: show it, then drop it from the address. */
-const readAuthError = () => {
-  const url = new URL(location.href)
-  const reason = url.searchParams.get('auth_error')
-  if (!reason) return
-  authError.value = authErrorText(reason) || "Sign-in didn't work. Try again."
-  url.searchParams.delete('auth_error')
-  history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+const handleSignIn = async () => {
+  if (mode.value === 'code' && step.value === 'email') return requestCode()
+
+  authError.value = ''
+  signingIn.value = true
+  try {
+    if (mode.value === 'code') {
+      await verifyCode(email.value, code.value)
+      code.value = ''
+      step.value = 'email'
+    } else {
+      await signIn(email.value, password.value)
+      password.value = ''
+      showPassword.value = false
+    }
+  } catch (e: any) {
+    authError.value = friendlyAuthError(e)
+  } finally {
+    signingIn.value = false
+  }
+}
+
+const changeEmail = () => {
+  step.value = 'email'
+  code.value = ''
+  authError.value = ''
+}
+
+const setMode = (m: 'code' | 'password') => {
+  mode.value = m
+  step.value = 'email'
+  authError.value = ''
 }
 
 /* ----------------------------- Change password ---------------------------- */
@@ -585,7 +699,6 @@ watch(isAdmin, (ok) => { if (ok) refreshCounts() })
 onMounted(async () => {
   isDark.value = document.documentElement.classList.contains('dark')
   readHash()
-  readAuthError()
   window.addEventListener('hashchange', readHash)
   window.addEventListener('keydown', onKey)
   await init()
@@ -593,6 +706,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  clearInterval(resendTimer)
   window.removeEventListener('hashchange', readHash)
   window.removeEventListener('keydown', onKey)
 })

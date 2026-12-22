@@ -6,10 +6,11 @@ ship with the code: until a page is published in a published topic, the site sho
 
 ## Setting up
 
-1. Create the database tables once with `npm run db:migrate` (`npm run db:migrate:local` for
-   the dev server). `doc_topics` and `doc_pages` are part of `migrations/0001_init.sql` in D1.
-   The site reads only published rows; only admins can write, through the dashboard's API.
-   Until the tables exist, **/admin → Docs** shows that command.
+1. Run section 13 ("DOCS") of `supabase_schema.sql` in the Supabase SQL editor. It creates
+   `doc_topics` and `doc_pages`; anyone can read published rows, only admins can write.
+   Until the tables exist, **/admin → Docs** shows this SQL with a Copy button and a link to
+   your project's SQL editor. The copy lives in `app/assets/sql/docs.sql`, and a test keeps it
+   identical to section 13, so change both together.
 2. Open **/admin → Docs** (on the docs site, `/admin` takes you there) and click **New topic**:
    title, slug, section (the sidebar group, e.g. "Frameworks"), icon, description, tags (up to 8),
    related docs (up to 6) and an optional cover image.

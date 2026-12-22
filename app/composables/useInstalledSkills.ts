@@ -3,11 +3,12 @@ import { AGENT_IDS } from '#shared/agents'
 import type { InstalledLinkItem } from '#shared/installedLink'
 import { SKILL_NAME_PATTERN } from '#shared/skillPath'
 import { useSkillsAuth } from '~/composables/useSkillsAuth'
+import { useSupabase } from '~/composables/useSupabase'
 
 /**
  * The developer dashboard's "installed skills": what `npx panha-skills dashboard` reported
  * (imported from its link), one row per skill, agent and scope. Kept in this browser, and in
- * the account (user_installed_skills, through /api/me/installed) when signed in. The website can't see your
+ * the account (public.user_installed_skills) when signed in. The website can't see your
  * disk: this list is only as fresh as the last import.
  */
 
@@ -51,6 +52,7 @@ export const rowsFromLink = (items: InstalledLinkItem[]): InstalledSkill[] => {
 }
 
 export const useInstalledSkills = () => {
+  const { getClient } = useSupabase()
   const auth = useSkillsAuth()
   const items = useState<InstalledSkill[]>('installed-skills', () => [])
   const ready = useState('installed-skills-ready', () => false)
@@ -67,23 +69,22 @@ export const useInstalledSkills = () => {
   const toRow = (i: InstalledSkill) => ({ slug: i.slug, agent: i.agent, scope: i.scope, version: i.version ?? '', installed_at: i.installedAt })
 
   const sync = async () => {
-    if (!auth.user.value) {
+    const client = getClient()
+    if (!client || !auth.user.value) {
       synced.value = false
       return
     }
-    try {
-      if (items.value.length) await $fetch('/api/me/installed', { method: 'PUT', body: { rows: items.value.map(toRow) } })
-      const data = await $fetch<ReturnType<typeof toRow>[]>('/api/me/installed')
-      set(data.map(r => ({ slug: r.slug, agent: r.agent, scope: r.scope, version: r.version || null, installedAt: r.installed_at })))
-      synced.value = true
-    } catch {
-      synced.value = false
+    if (items.value.length) {
+      await client.from('user_installed_skills').upsert(items.value.map(toRow), { onConflict: 'user_id,slug,agent,scope' })
     }
+    const { data, error } = await client.from('user_installed_skills').select('slug, agent, scope, version, installed_at').limit(MAX)
+    if (error) {
+      synced.value = false
+      return
+    }
+    set((data ?? []).map(r => ({ slug: r.slug, agent: r.agent, scope: r.scope, version: r.version || null, installedAt: r.installed_at })))
+    synced.value = true
   }
-
-  /** Delete rows from the account (server/api/me/installed/remove.post.ts). */
-  const removeRemote = (rows: InstalledSkill[]) =>
-    $fetch('/api/me/installed/remove', { method: 'POST', body: { items: rows.map(r => ({ slug: r.slug, agent: r.agent, scope: r.scope })) } })
 
   const init = async () => {
     if (started.value || !import.meta.client) return
@@ -107,20 +108,29 @@ export const useInstalledSkills = () => {
     const kept = items.value.filter(i => !scopes.has(i.scope))
     const removed = items.value.filter(i => scopes.has(i.scope) && !rows.some(r => key(r) === key(i)))
     set([...kept, ...rows])
-    if (auth.user.value) {
-      if (removed.length) await removeRemote(removed).catch(() => { synced.value = false })
+    const client = getClient()
+    if (client && auth.user.value) {
+      for (const r of removed) {
+        await client.from('user_installed_skills').delete().match({ slug: r.slug, agent: r.agent, scope: r.scope })
+      }
       await sync()
     }
   }
 
   const remove = async (item: InstalledSkill) => {
     set(items.value.filter(i => key(i) !== key(item)))
-    if (auth.user.value) await removeRemote([item]).catch(() => { synced.value = false })
+    const client = getClient()
+    if (client && auth.user.value) {
+      const { error } = await client.from('user_installed_skills').delete().match({ slug: item.slug, agent: item.agent, scope: item.scope })
+      if (error) synced.value = false
+    }
   }
 
   const clear = async () => {
     set([])
-    if (auth.user.value) await $fetch('/api/me/installed/remove', { method: 'POST', body: { all: true } }).catch(() => { synced.value = false })
+    const client = getClient()
+    // Row-level security limits the delete to this user's rows; the filter is required by the API.
+    if (client && auth.user.value) await client.from('user_installed_skills').delete().neq('slug', '')
   }
 
   return { items, ready, synced, init, importRows, remove, clear }

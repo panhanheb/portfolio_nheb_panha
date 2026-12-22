@@ -253,7 +253,9 @@ const sendReply = async () => {
     await load()
     scrollThread()
   } catch (e: any) {
-    error.value = e.message
+    error.value = /chat_replies/.test(e.message)
+      ? 'Replies need the chat_replies table. Run the latest supabase_schema.sql in Supabase.'
+      : e.message
   } finally {
     sending.value = false
   }

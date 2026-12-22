@@ -1,11 +1,13 @@
+import { createClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import { DOC_SLUG_PATTERN, checkDocPage, checkDocTopic, cleanDocList } from '#shared/docs'
 import type { DocsData, DocsTopicData } from './docsCore'
 
 /*
  * The docs site (doc.<domain>) shows what is written in /admin -> Docs: the doc_topics and
- * doc_pages tables (migrations/0001_init.sql), published rows only. Nothing ships with the code:
- * until a page is published in a published topic, the site is empty.
+ * doc_pages tables (supabase_schema.sql, section 13). They are read with the anon key, so row
+ * level security only ever returns published rows. Nothing ships with the code: until a page is
+ * published in a published topic, or while the tables don't exist yet, the site is empty.
  */
 
 const CACHE_MS = import.meta.dev ? 0 : 30_000
@@ -19,28 +21,41 @@ export const invalidateDocs = () => {
 const NO_DOCS: DocsData = { topics: [] }
 
 const fromDatabase = async (event: H3Event): Promise<DocsData> => {
-  const db = getDB(event)
-  if (!db) return NO_DOCS
-  const [topics = [], pages = []] = (await db.batch([
-    sql(db, `SELECT id, slug, title, description, section, icon, tags, related, cover_image, sort, updated_at
-             FROM doc_topics WHERE status = 'published' ORDER BY sort, title`),
-    // Published pages of published topics only.
-    sql(db, `SELECT p.topic_id, p.slug, p.title, p.summary, p.body, p.sort, p.updated_at
-             FROM doc_pages p JOIN doc_topics t ON t.id = p.topic_id
-             WHERE p.status = 'published' AND t.status = 'published' ORDER BY p.sort, p.title`),
-  ])).map(r => (r.results ?? []) as Record<string, any>[])
+  const settings = supabaseSettings(event)
+  if (!settings) return NO_DOCS
+  const client = createClient(settings.url, settings.anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const [topics, pages] = await Promise.all([
+    client
+      .from('doc_topics')
+      .select('id, slug, title, description, section, icon, tags, related, cover_image, sort, updated_at')
+      .eq('status', 'published')
+      .order('sort')
+      .order('title'),
+    client
+      .from('doc_pages')
+      .select('topic_id, slug, title, summary, body, sort, updated_at')
+      .eq('status', 'published')
+      .order('sort')
+      .order('title'),
+  ])
+  const error = topics.error ?? pages.error
+  if (error) {
+    // Tables not created yet: nothing to show. Anything else is an outage, not "no docs".
+    if (isMissingTable(error)) return NO_DOCS
+    throw new Error(error.message)
+  }
 
   const byId = new Map<string, DocsTopicData>()
   const result: DocsTopicData[] = []
-  for (const row of topics) {
+  for (const row of topics.data ?? []) {
     const topic: DocsTopicData = {
       slug: String(row.slug ?? ''),
       title: String(row.title ?? ''),
       description: String(row.description ?? ''),
       section: String(row.section ?? '') || 'General',
       icon: String(row.icon ?? '') || 'description',
-      tags: cleanDocList(jsonArray(row.tags)),
-      related: cleanDocList(jsonArray(row.related)),
+      tags: cleanDocList(row.tags),
+      related: cleanDocList(row.related),
       coverImage: typeof row.cover_image === 'string' && row.cover_image ? row.cover_image : null,
       pages: [],
     }
@@ -52,7 +67,7 @@ const fromDatabase = async (event: H3Event): Promise<DocsData> => {
     byId.set(String(row.id), topic)
     result.push(topic)
   }
-  for (const row of pages) {
+  for (const row of pages.data ?? []) {
     const topic = byId.get(String(row.topic_id))
     if (!topic) continue
     const page = {
@@ -75,14 +90,14 @@ const fromDatabase = async (event: H3Event): Promise<DocsData> => {
 }
 
 /**
- * The published docs. Cached for 30 s. When the database can't be read the request fails
+ * The published docs. Cached for 30 s. When Supabase can't be reached the request fails
  * (503, the details stay in the server log), so the site offers "Try again" instead of
  * looking empty; failures aren't cached.
  */
 export const loadDocs = (event: H3Event): Promise<DocsData> => {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.data
   const data = fromDatabase(event).catch((e: unknown) => {
-    console.warn(`[docs] database: ${e instanceof Error ? e.message : e}`)
+    console.warn(`[docs] Supabase: ${e instanceof Error ? e.message : e}`)
     throw createError({ statusCode: 503, statusMessage: 'Service Unavailable', message: 'The docs are unavailable right now. Try again in a moment.' })
   })
   cache = { at: Date.now(), data }

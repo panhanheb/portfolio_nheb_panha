@@ -6,7 +6,7 @@ import type { SkillFile } from './skillFiles'
  *
  * Sources, merged by slug (server/utils/skillRegistry.ts):
  *   github    the public skills repository (shared/registry.ts): installable with the CLI
- *   database  skills written in /admin (D1 `skills` tables, migrations/0001_init.sql)
+ *   database  skills written in /admin (Supabase `skills` tables, supabase_schema.sql section 10)
  *   bundled   the repo's agent/*.md files, served when the database isn't set up
  */
 
@@ -246,7 +246,7 @@ export interface RegistryStatus {
     issues: RegistryIssue[]
     unindexed: string[]
   }
-  /** The D1 skills tables answered. */
+  /** The Supabase skills tables answered. */
   databaseReady: boolean
   skills: RegistryStatusSkill[]
 }

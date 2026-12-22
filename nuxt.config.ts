@@ -10,7 +10,7 @@ export default defineNuxtConfig({
   nitro: {
     preset: 'cloudflare_module',
     // The agent skills (agent/*.md) ship inside the server bundle and are served on
-    // skill.<domain> when the database has no skills: see server/utils/skillRegistry.ts.
+    // skill.<domain> when the database isn't set up: see server/utils/skillRegistry.ts.
     // (The docs on doc.<domain> come only from /admin -> Docs: see server/utils/docs.ts.)
     serverAssets: [
       { baseName: 'agent', dir: fileURLToPath(new URL('./agent', import.meta.url)) },
@@ -26,17 +26,15 @@ export default defineNuxtConfig({
     openaiApiKey: '',
     openaiModel: '',
     geminiApiKey: '',
-    // "Continue with GitHub" (skills site accounts, and /admin for emails listed in admin_users):
-    // a GitHub OAuth app whose callback URL is https://<your domain>/api/auth/github/callback.
-    // Without it, only the admin password sign-in works. See server/utils/auth.ts.
-    githubClientId: '',
-    githubClientSecret: '',
+    supabaseServiceRoleKey: '',
     // Skills registry (SKILLS_REGISTRY.md). Optional GitHub token: read access avoids the anonymous
     // API limit for update checks; "Contents: read and write" lets /admin publish skills to the repo.
     githubToken: '',
     // Secret of the skills repository's push webhook (POST /api/github/webhook).
     githubWebhookSecret: '',
     public: {
+      supabaseUrl: '',
+      supabaseAnonKey: '',
       // Canonical English origin, e.g. https://example.com (Khmer is then https://km.example.com).
       // Optional: without it the request's own host is used. Set NUXT_PUBLIC_SITE_URL in production.
       siteUrl: '',

@@ -9,6 +9,36 @@
         Continue with GitHub
       </button>
 
+      <div class="docs-label my-4 flex items-center gap-3" aria-hidden="true">
+        <span class="h-px flex-1 border-t border-dashed border-line"></span>or<span class="h-px flex-1 border-t border-dashed border-line"></span>
+      </div>
+
+      <form v-if="step === 'email'" class="grid gap-2" @submit.prevent="send">
+        <div class="field">
+          <label for="signin-email" class="docs-label shrink-0">Email</label>
+          <input id="signin-email" v-model.trim="email" type="email" required autocomplete="email" placeholder="you@example.com" class="field-input" />
+        </div>
+        <button type="submit" class="btn-secondary rounded-none" :disabled="busy || !email">Email me a sign-in code</button>
+      </form>
+      <form v-else class="grid gap-2" @submit.prevent="verify">
+        <p class="text-sm text-on-surface-variant">We sent a code to <strong class="font-mono text-[13px] font-medium text-on-surface">{{ email }}</strong>.</p>
+        <div class="field">
+          <label for="signin-code" class="docs-label shrink-0"><span aria-hidden="true">Code</span><span class="sr-only">Code from the email</span></label>
+          <input
+            id="signin-code"
+            v-model.trim="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="10"
+            required
+            placeholder="000000"
+            class="field-input tracking-[0.3em]"
+          />
+        </div>
+        <button type="submit" class="btn-primary rounded-none" :disabled="busy || code.length < 6">Sign in</button>
+        <button type="button" class="docs-label justify-self-start py-1 transition-colors hover:text-on-surface" @click="step = 'email'; code = ''">← Use another email</button>
+      </form>
+
       <p v-if="error" class="mt-3 border border-red-500/30 bg-red-500/5 px-3 py-2 font-mono text-[12px] leading-relaxed text-red-700 dark:text-red-300" role="alert">
         <span aria-hidden="true">× </span>{{ error }}
       </p>
@@ -20,27 +50,48 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { authErrorText } from '~/composables/useAuth'
+import { ref } from 'vue'
 import { useSkillsAuth } from '~/composables/useSkillsAuth'
 
-/** Sign in to the skills site with GitHub (it leaves the page and comes back signed in). */
-defineEmits<{ done: [] }>()
-const { available, signInWithGitHub } = useSkillsAuth()
-const route = useRoute()
+/** Sign in to the skills site: GitHub, or a one-time code by email. */
+const emit = defineEmits<{ done: [] }>()
+const { available, signInWithGitHub, sendCode, verifyCode } = useSkillsAuth()
 
+const step = ref<'email' | 'code'>('email')
+const email = ref('')
+const code = ref('')
 const busy = ref(false)
 const error = ref('')
 
-// Back from GitHub with ?auth_error=<reason> when it didn't work.
-onMounted(() => {
-  const reason = route.query.auth_error
-  if (typeof reason === 'string') error.value = authErrorText(reason) || 'Sign-in didn\'t work. Try again.'
-})
-
-const github = async () => {
+const run = async (fn: () => Promise<void>) => {
   busy.value = true
   error.value = ''
-  await signInWithGitHub()
+  try {
+    await fn()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Something went wrong. Try again.'
+  } finally {
+    busy.value = false
+  }
 }
+
+const github = () => run(signInWithGitHub)
+const send = () => run(async () => {
+  await sendCode(email.value)
+  step.value = 'code'
+})
+const verify = () => run(async () => {
+  await verifyCode(email.value, code.value)
+  emit('done')
+})
 </script>
+
+<style scoped>
+/* A square field with its label inside, like the home page's search: "EMAIL  you@example.com" */
+.field {
+  @apply flex h-10 items-center gap-3 border border-line bg-background px-3 transition-colors focus-within:border-primary;
+}
+.field-input {
+  @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-0;
+}
+</style>

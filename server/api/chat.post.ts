@@ -1,9 +1,10 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import { createClient } from '@supabase/supabase-js'
 import { getPortfolioContext, buildSystemPrompt, builtInAnswer } from '../utils/portfolio'
 
 /**
  * Portfolio chatbot.
- * Knowledge comes live from the database (profile, about, skills, experience, projects, blog,
+ * Knowledge comes live from Supabase (profile, about, skills, experience, projects, blog,
  * chatbot settings) via getPortfolioContext, so edits made in /admin reach the bot.
  * Answer order: OpenAI -> Gemini -> built-in answers (always replies).
  */
@@ -100,12 +101,18 @@ export default defineEventHandler(async (event) => {
     aiError = 'No AI configured. Set NUXT_OPENAI_API_KEY or NUXT_GEMINI_API_KEY, then restart the dev server.'
   }
 
-  // 4. Log the conversation for /admin -> Chatbot inbox (after the reply is sent)
-  const db = getDB(event)
-  if (db) {
-    const log = runSql(db, 'INSERT INTO chat_logs (id, user_prompt, bot_response, session_id) VALUES (?, ?, ?, ?)', newId(), prompt, finalResponse, sessionId)
-      .catch((e: unknown) => console.warn('chat_logs insert:', e instanceof Error ? e.message : e))
-    event.waitUntil(log)
+  // 4. Log the conversation for /admin -> Chat logs (fire and forget)
+  const supabaseUrl = config.public.supabaseUrl as string
+  const supabaseKey = (config.supabaseServiceRoleKey || config.public.supabaseAnonKey) as string
+  if (supabaseUrl?.startsWith('http') && supabaseKey) {
+    try {
+      createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } })
+        .from('chat_logs')
+        .insert([{ user_prompt: prompt, bot_response: finalResponse, session_id: sessionId }])
+        .then(({ error }) => { if (error) console.warn('Supabase chat_logs insert:', error.message) })
+    } catch {
+      /* ignore logging errors */
+    }
   }
 
   // In development only, report which AI answered and why it fell back. Never sent in production.

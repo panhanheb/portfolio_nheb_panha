@@ -86,6 +86,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useSupabase } from '~/composables/useSupabase'
 import { useI18n } from '~/composables/useI18n'
 
 interface ResearchItem {
@@ -107,6 +108,7 @@ interface ResearchItem {
 
 const ALL = '__all__'
 
+const { getClient } = useSupabase()
 const { t, locale } = useI18n()
 
 const items = ref<ResearchItem[]>([])
@@ -164,13 +166,15 @@ const selectCategory = async (cat: string) => {
 }
 
 const load = async () => {
+  const client = getClient()
+  if (!client) return
   try {
-    const data = await $fetch<ResearchItem[]>('/api/site/research')
-    if (!Array.isArray(data)) return
-    items.value = data.filter(i => i.featured !== false)
+    const { data, error } = await client.from('research').select('*').order('sort_order', { ascending: true })
+    if (error || !data) return
+    items.value = (data as ResearchItem[]).filter(i => i.featured !== false)
     await nextTick()
     updateArrows()
-  } catch { /* offline or no database: the section stays hidden */ }
+  } catch { /* table not created yet: section stays hidden */ }
 }
 
 onMounted(() => {

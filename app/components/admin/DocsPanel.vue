@@ -43,7 +43,7 @@
         <div class="min-w-0 flex-1 text-sm text-on-surface-variant">
           <p class="text-base font-semibold text-on-surface">One step before you can add docs here</p>
           <p class="mt-1">
-            The D1 database doesn't have the docs tables yet. Create them once, and then you can write and publish docs from this page.
+            Your Supabase project doesn't have the docs tables yet. Create them once, and then you can write and publish docs from this page.
             Until then the docs site is empty.
           </p>
 
@@ -51,15 +51,31 @@
             <li class="flex gap-3">
               <span class="step-no">1</span>
               <div class="min-w-0 flex-1">
-                <p class="font-medium text-on-surface">Apply the database migrations</p>
-                <p class="mt-0.5">
-                  In the project folder, run <code class="font-mono">npm run db:migrate</code> (or <code class="font-mono">npm run db:migrate:local</code> for the dev server).
-                  It creates every table in <code class="font-mono">migrations/</code>, including <code class="font-mono">doc_topics</code> and <code class="font-mono">doc_pages</code>, and is safe to run again.
-                </p>
+                <p class="font-medium text-on-surface">Copy the setup SQL</p>
+                <p class="mt-0.5">It creates <code class="font-mono">doc_topics</code> and <code class="font-mono">doc_pages</code>, readable by everyone when published and writable by admins only. It is section 13 of <code class="font-mono">supabase_schema.sql</code>, safe to run again.</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  <button class="btn-secondary" @click="copySetupSql">
+                    <span class="material-symbols-outlined text-[18px]">{{ sqlCopied ? 'check' : 'content_copy' }}</span>{{ sqlCopied ? 'Copied' : 'Copy SQL' }}
+                  </button>
+                  <button class="btn-secondary" :aria-expanded="showSql" @click="showSql = !showSql">
+                    <span class="material-symbols-outlined text-[18px]">{{ showSql ? 'visibility_off' : 'code' }}</span>{{ showSql ? 'Hide SQL' : 'Show SQL' }}
+                  </button>
+                </div>
+                <pre v-if="showSql" class="mt-3 max-h-72 overflow-auto rounded-lg border border-outline-variant/40 bg-surface p-3 font-mono text-[12px] leading-relaxed text-on-surface">{{ docsSetupSql }}</pre>
               </div>
             </li>
             <li class="flex gap-3">
               <span class="step-no">2</span>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-on-surface">Run it in the Supabase SQL Editor</p>
+                <p class="mt-0.5">Paste it into a new query and press <strong class="text-on-surface">Run</strong>.</p>
+                <a :href="sqlEditorUrl" target="_blank" rel="noopener" class="btn-secondary mt-2 inline-flex">
+                  <span class="material-symbols-outlined text-[18px]">open_in_new</span>Open SQL Editor
+                </a>
+              </div>
+            </li>
+            <li class="flex gap-3">
+              <span class="step-no">3</span>
               <div class="min-w-0 flex-1">
                 <p class="font-medium text-on-surface">Come back and check</p>
                 <p class="mt-0.5">Then start your first topic.</p>
@@ -287,6 +303,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { DOC_LIMITS, checkDocTopic, cleanDocList, type DocStatus, type DocsIndex } from '#shared/docs'
 import { useDocs } from '~/composables/useDocs'
+// Section 13 of supabase_schema.sql (tests/docs.test.ts keeps the two identical).
+import docsSetupSql from '~/assets/sql/docs.sql?raw'
 import {
   docsErrorMessage,
   isMissingDocsTables,
@@ -376,10 +394,28 @@ const load = async () => {
 }
 
 /* ------------------------- First-time table setup ------------------------- */
+const showSql = ref(false)
+const sqlCopied = ref(false)
+const copySetupSql = async () => {
+  try {
+    await navigator.clipboard.writeText(docsSetupSql)
+    sqlCopied.value = true
+    setTimeout(() => { sqlCopied.value = false }, 2500)
+  } catch {
+    showSql.value = true
+    flash(false, 'Copying was blocked by the browser. Select the SQL below and copy it.')
+  }
+}
+/** The project's SQL Editor when the URL is a standard <ref>.supabase.co one. */
+const supabaseUrl = String(useRuntimeConfig().public.supabaseUrl || '')
+const sqlEditorUrl = computed(() => {
+  const project = supabaseUrl.match(/^https:\/\/([a-z0-9]+)\.supabase\.co\/?$/i)?.[1]
+  return project ? `https://supabase.com/dashboard/project/${project}/sql/new` : 'https://supabase.com/dashboard/projects'
+})
 const recheck = async () => {
   notice.value = null
   await load()
-  if (missingTables.value) flash(false, 'The docs tables are still missing. Apply the migrations, then check again.')
+  if (missingTables.value) flash(false, 'The docs tables are still missing. Run the SQL, wait a few seconds, then check again.')
   else if (!notice.value) flash(true, 'Docs tables found. Start your first topic with "New topic".')
 }
 

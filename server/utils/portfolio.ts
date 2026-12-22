@@ -1,5 +1,6 @@
+import { createClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
-import { FALLBACK_BLOG_POSTS, FALLBACK_PROJECTS } from '#shared/portfolio'
+import { FALLBACK_BLOG_POSTS, FALLBACK_PROJECTS } from '~/composables/useSupabase'
 import {
   DEFAULT_CONTENT,
   DEFAULT_EXPERIENCES,
@@ -12,7 +13,7 @@ import {
 
 /**
  * Live portfolio knowledge for the chatbot.
- * Pulled from the same database tables the website and /admin use, so whatever
+ * Pulled from the same Supabase tables the website and /admin use, so whatever
  * you edit in the dashboard is what the bot knows (cached for a minute).
  */
 
@@ -73,11 +74,6 @@ const fallbackPosts = (): PortfolioPost[] => FALLBACK_BLOG_POSTS.map(p => ({
 const CACHE_MS = 60_000
 let cache: { at: number; data: PortfolioContext } | null = null
 
-/** Forget the cached knowledge (after an edit in /admin). */
-export const invalidatePortfolio = () => {
-  cache = null
-}
-
 export const getPortfolioContext = async (event: H3Event): Promise<PortfolioContext> => {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.data
 
@@ -89,30 +85,34 @@ export const getPortfolioContext = async (event: H3Event): Promise<PortfolioCont
     research: []
   }
 
-  const db = getDB(event)
-  if (db) {
-    try {
-      const [content = [], exp = [], projects = [], posts = [], research = []] = (await db.batch([
-        sql(db, 'SELECT key, value FROM site_content'),
-        sql(db, 'SELECT * FROM experiences ORDER BY sort_order ASC'),
-        sql(db, 'SELECT id, title, category, description, tags, demo_url, logo, featured FROM projects'),
-        sql(db, 'SELECT id, title, category, summary, slug, author, published_at, tags, cover_image FROM blog_posts ORDER BY published_at DESC LIMIT 50'),
-        sql(db, 'SELECT title, category, summary, authors, venue, year, status, link, featured FROM research ORDER BY sort_order ASC'),
-      ])).map(r => (r.results ?? []) as any[])
+  const config = useRuntimeConfig(event)
+  const url = config.public.supabaseUrl as string
+  const key = config.public.supabaseAnonKey as string // public read access is enough
 
-      for (const row of content) {
-        if (row.key in ctx.content) (ctx.content as any)[row.key] = mergeSection(row.key as SiteSection, parseJson(row.value, {}))
+  if (url?.startsWith('http') && key) {
+    try {
+      const supabase = createClient(url, key, { auth: { persistSession: false } })
+      const [content, exp, projects, posts, research] = await Promise.all([
+        supabase.from('site_content').select('key, value'),
+        supabase.from('experiences').select('*').order('sort_order', { ascending: true }),
+        supabase.from('projects').select('id, title, category, description, tags, demo_url, logo, featured'),
+        supabase.from('blog_posts').select('id, title, category, summary, slug, author, published_at, tags, cover_image').order('published_at', { ascending: false }).limit(50),
+        supabase.from('research').select('title, category, summary, authors, venue, year, status, link, featured').order('sort_order', { ascending: true })
+      ])
+
+      for (const row of content.data ?? []) {
+        if (row.key in ctx.content) (ctx.content as any)[row.key] = mergeSection(row.key as SiteSection, row.value)
       }
-      if (exp.length) {
-        ctx.experiences = exp.map((e: any) => ({
+      if (exp.data?.length) {
+        ctx.experiences = exp.data.map((e: any) => ({
           ...e,
-          highlights: jsonArray(e.highlights),
-          tech_stack: jsonArray(e.tech_stack)
+          highlights: Array.isArray(e.highlights) ? e.highlights : [],
+          tech_stack: Array.isArray(e.tech_stack) ? e.tech_stack : []
         }))
       }
-      if (projects.length) {
-        ctx.projects = projects
-          .filter((p: any) => toBool(p.featured) !== false)
+      if (projects.data?.length) {
+        ctx.projects = projects.data
+          .filter((p: any) => p.featured !== false)
           .map((p: any) => ({
             id: String(p.id ?? ''),
             title: p.title,
@@ -120,11 +120,11 @@ export const getPortfolioContext = async (event: H3Event): Promise<PortfolioCont
             description: p.description,
             demo_url: p.demo_url || undefined,
             image: p.logo || undefined,
-            tags: jsonArray<any>(p.tags).map((t: any) => (typeof t === 'string' ? t : t?.name)).filter(Boolean)
+            tags: (Array.isArray(p.tags) ? p.tags : []).map((t: any) => (typeof t === 'string' ? t : t?.name)).filter(Boolean)
           }))
       }
-      if (posts.length) {
-        ctx.posts = posts.map((p: any) => ({
+      if (posts.data?.length) {
+        ctx.posts = posts.data.map((p: any) => ({
           id: String(p.id ?? ''),
           title: String(p.title ?? ''),
           category: String(p.category ?? ''),
@@ -132,17 +132,17 @@ export const getPortfolioContext = async (event: H3Event): Promise<PortfolioCont
           slug: String(p.slug ?? ''),
           author: String(p.author || DEFAULT_CONTENT.profile.name),
           published_at: typeof p.published_at === 'string' ? p.published_at : undefined,
-          tags: jsonArray(p.tags).filter((tag: unknown): tag is string => typeof tag === 'string'),
+          tags: Array.isArray(p.tags) ? p.tags.filter((tag: unknown): tag is string => typeof tag === 'string') : [],
           cover_image: typeof p.cover_image === 'string' ? p.cover_image : undefined,
         }))
       }
-      if (research.length) {
-        ctx.research = research
-          .filter((r: any) => toBool(r.featured) !== false)
+      if (research.data?.length) {
+        ctx.research = research.data
+          .filter((r: any) => r.featured !== false)
           .map((r: any) => ({ title: r.title, category: r.category || '', summary: r.summary || '', authors: r.authors || '', venue: r.venue || '', year: r.year || '', status: r.status || '', link: r.link || undefined }))
       }
     } catch (err: any) {
-      console.warn('Chatbot: could not load portfolio from the database, using defaults:', err?.message || err)
+      console.warn('Chatbot: could not load portfolio from Supabase, using defaults:', err?.message || err)
     }
   }
 

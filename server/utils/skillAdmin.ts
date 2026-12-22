@@ -1,29 +1,72 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import type { AdminSkill, AdminSkillCategory, AdminSkillVersion, SkillInput, SkillStatus } from '#shared/skills'
 import { SKILL_SLUG_PATTERN, buildSkillFile, cleanTags, slugify, validateSkill, type SkillIssue } from '#shared/skillFormat'
 import { checkSkillFiles, readSkillFiles } from '#shared/skillFiles'
-import type { AdminIdentity } from './auth'
-import type { D1Database } from './db'
 
 /*
  * Admin side of the skills registry: every write goes through these helpers, called by the
- * /api/skills endpoints after requireSkillAdmin() checked the signed-in admin
- * (server/utils/auth.ts). The tables are in migrations/0001_init.sql.
+ * /api/skills endpoints. The caller sends their Supabase session token; the server checks
+ * public.is_admin() for it and then queries as that user, so the database's row level
+ * security applies to every write as well. The service-role key is never used here.
  */
 
 export interface AdminContext {
-  db: D1Database
-  admin: AdminIdentity
+  client: SupabaseClient
+  token: string
 }
 
-/** Check the request comes from a signed-in admin; returns the database to write to. */
+/** Check the request comes from a signed-in admin; returns a Supabase client acting as them. */
 export const requireSkillAdmin = async (event: H3Event): Promise<AdminContext> => {
-  const admin = await requireAdmin(event)
-  return { db: useDB(event), admin }
+  const settings = supabaseSettings(event)
+  if (!settings) {
+    throw createError({ statusCode: 503, statusMessage: 'Supabase is not configured', message: 'Supabase is not configured on the server (NUXT_PUBLIC_SUPABASE_URL, NUXT_PUBLIC_SUPABASE_ANON_KEY).' })
+  }
+  const token = getHeader(event, 'authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1]
+  if (!token) throw createError({ statusCode: 401, statusMessage: 'Unauthorized', message: 'Sign in to /admin first.' })
+
+  const client = createClient(settings.url, settings.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const { data, error } = await client.rpc('is_admin')
+  if (error) {
+    const badToken = /jwt|token|unauthori/i.test(error.message) || (error.code ?? '').startsWith('PGRST3')
+    throw createError(badToken
+      ? { statusCode: 401, statusMessage: 'Unauthorized', message: 'Your session has ended. Sign in again.' }
+      : { statusCode: 503, statusMessage: 'Supabase error', message: `Supabase: ${error.message}` })
+  }
+  if (data !== true) throw createError({ statusCode: 403, statusMessage: 'Forbidden', message: 'This account is not an admin.' })
+  return { client, token }
 }
 
-/** Turn a D1 error into an HTTP error the admin can act on. */
-export const failWith = (error: unknown, duplicate = 'Another skill already uses this slug.'): never => failWithDb(error, duplicate)
+/** Turn a Supabase error into an HTTP error the admin can act on. */
+export const failWith = (error: { code?: string; message: string }, duplicate = 'Another skill already uses this slug.'): never => {
+  if (isMissingTable(error)) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Registry not set up',
+      message: 'The skills tables are missing. Run section 10 of supabase_schema.sql in the Supabase SQL editor.',
+      data: { code: 'registry_missing' },
+    })
+  }
+  if (error.code === '23505') throw createError({ statusCode: 409, statusMessage: 'Conflict', message: duplicate })
+  if (error.code === '42501') throw createError({ statusCode: 403, statusMessage: 'Forbidden', message: 'The database refused the change (row level security). Is this account in admin_users?' })
+  throw createError({ statusCode: 500, statusMessage: 'Database error', message: error.message })
+}
+
+/** skills.files / skill_versions.files don't exist yet (section 12 of supabase_schema.sql not run). */
+export const isMissingFilesColumn = (error: { code?: string; message?: string } | null | undefined) =>
+  !!error && (error.code === 'PGRST204' || error.code === '42703') && /\bfiles\b/.test(error.message ?? '')
+
+const filesMissing = (): never => {
+  throw createError({
+    statusCode: 503,
+    statusMessage: 'Skill files not set up',
+    message: 'Storing files with a skill needs section 12 of supabase_schema.sql. Run it in the Supabase SQL editor, then save again.',
+    data: { code: 'files_missing' },
+  })
+}
 
 const invalid = (issues: SkillIssue[]): never => {
   throw createError({ statusCode: 422, statusMessage: 'Invalid skill', message: issues[0]!.message, data: { code: 'invalid', issues } })
@@ -45,13 +88,13 @@ export const toAdminSkill = (row: any, downloads = 0): AdminSkill => ({
   description: row.description ?? '',
   categoryId: row.category_id ?? null,
   content: row.content ?? '',
-  files: readSkillFiles(parseJson(row.files, [])),
+  files: readSkillFiles(row.files),
   version: row.version ?? '1.0.0',
-  tags: jsonArray(row.tags).map(String),
+  tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
   coverImage: row.cover_image || null,
   status: row.status as SkillStatus,
-  isPublic: toBool(row.is_public) !== false,
-  featured: !!toBool(row.featured),
+  isPublic: row.is_public !== false,
+  featured: !!row.featured,
   author: row.author ?? '',
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -72,7 +115,7 @@ export const toAdminVersion = (row: any): AdminSkillVersion => ({
   id: row.id,
   version: row.version,
   content: row.content,
-  files: readSkillFiles(parseJson(row.files, [])),
+  files: readSkillFiles(row.files),
   changeNotes: row.change_notes ?? '',
   createdAt: row.created_at,
 })
@@ -103,27 +146,29 @@ export const readSkillInput = async (event: H3Event): Promise<SkillInput> => {
 }
 
 /** Keep one spelling per tag: reuse the first spelling ever saved, and record new tags. */
-const canonicalTags = async (db: D1Database, tags: string[]) => {
-  const slugs = tags.map(slugify).filter(Boolean)
-  if (!slugs.length) return tags
-  const rows = await allRows<{ name: string; slug: string }>(db, `SELECT name, slug FROM skill_tags WHERE slug IN (${placeholders(slugs.length)})`, ...slugs)
-  const known = new Map(rows.map(t => [t.slug, t.name]))
-  const fresh = tags.filter(t => slugify(t) && !known.has(slugify(t)))
+const canonicalTags = async (client: SupabaseClient, tags: string[]) => {
+  if (!tags.length) return []
+  const { data, error } = await client.from('skill_tags').select('name, slug').in('slug', tags.map(slugify))
+  if (error) failWith(error)
+  const known = new Map((data ?? []).map((t: any) => [t.slug as string, t.name as string]))
+  const fresh = tags.filter(t => !known.has(slugify(t))).map(t => ({ name: t, slug: slugify(t) }))
   if (fresh.length) {
-    await db.batch(fresh.map(t => sql(db, 'INSERT INTO skill_tags (id, name, slug) VALUES (?, ?, ?) ON CONFLICT (slug) DO NOTHING', newId(), t, slugify(t))))
+    const { error: insertError } = await client.from('skill_tags').upsert(fresh, { onConflict: 'slug', ignoreDuplicates: true })
+    if (insertError) failWith(insertError)
   }
   return tags.map(t => known.get(slugify(t)) ?? t)
 }
 
-const categoryName = async (db: D1Database, categoryId: string | null) => {
+const categoryName = async (client: SupabaseClient, categoryId: string | null) => {
   if (!categoryId) return ''
-  const row = await firstRow<{ name: string }>(db, 'SELECT name FROM skill_categories WHERE id = ?', categoryId)
-  if (!row) throw createError({ statusCode: 400, statusMessage: 'Bad request', message: 'That category no longer exists. Pick another one.' })
-  return row.name
+  const { data, error } = await client.from('skill_categories').select('name').eq('id', categoryId).maybeSingle()
+  if (error) failWith(error)
+  if (!data) throw createError({ statusCode: 400, statusMessage: 'Bad request', message: 'That category no longer exists. Pick another one.' })
+  return (data as any).name as string
 }
 
-/** Save the version snapshot: the whole SKILL.md and its files, one per version (saving again replaces it). */
-const snapshot = async (db: D1Database, row: any, category: string, changeNotes: string) => {
+/** Save the version snapshot: the whole SKILL.md, one per version (saving again replaces it). */
+const snapshot = async (client: SupabaseClient, row: any, category: string, changeNotes: string) => {
   const file = buildSkillFile({
     slug: row.slug,
     title: row.title,
@@ -131,19 +176,22 @@ const snapshot = async (db: D1Database, row: any, category: string, changeNotes:
     version: row.version,
     author: row.author,
     category: category || undefined,
-    tags: jsonArray(row.tags).map(String),
-    featured: !!toBool(row.featured),
+    tags: row.tags ?? [],
+    featured: row.featured,
     body: row.content,
   })
-  const notes = changeNotes.trim()
   // Saving the same version again replaces its copy and dates it now; its notes stay unless new ones are given.
-  await runSql(
-    db,
-    `INSERT INTO skill_versions (id, skill_id, version, content, files, change_notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (skill_id, version) DO UPDATE SET content = excluded.content, files = excluded.files, created_at = excluded.created_at
-     ${notes ? ', change_notes = excluded.change_notes' : ''}`,
-    newId(), row.id, row.version, file, readSkillFiles(parseJson(row.files, [])), notes, nowIso(),
-  )
+  const snap: Record<string, unknown> = { skill_id: row.id, version: row.version, content: file, created_at: new Date().toISOString() }
+  if (changeNotes.trim()) snap.change_notes = changeNotes.trim()
+  // The skill's extra files go into the snapshot too, once section 12 has added the column.
+  if ('files' in row) snap.files = readSkillFiles(row.files)
+  let { error } = await client.from('skill_versions').upsert(snap, { onConflict: 'skill_id,version' })
+  if (isMissingFilesColumn(error) && !readSkillFiles(row.files).length) {
+    delete snap.files
+    ;({ error } = await client.from('skill_versions').upsert(snap, { onConflict: 'skill_id,version' }))
+  }
+  if (isMissingFilesColumn(error)) filesMissing()
+  if (error) failWith(error)
 }
 
 /**
@@ -151,103 +199,104 @@ const snapshot = async (db: D1Database, row: any, category: string, changeNotes:
  * that is already published, also need a complete body and a category.
  */
 export const saveSkill = async (ctx: AdminContext, input: SkillInput, id?: string): Promise<AdminSkill> => {
-  const { db } = ctx
-  try {
-    let existing: any = null
-    if (id) {
-      existing = await firstRow(db, 'SELECT * FROM skills WHERE id = ?', id)
-      if (!existing) throw createError({ statusCode: 404, statusMessage: 'Not found', message: 'That skill no longer exists.' })
-    }
-
-    const category = await categoryName(db, input.categoryId)
-    const willBePublished = input.publish || existing?.status === 'published'
-    const check = validateSkill({ ...input, category })
-    const fileErrors: SkillIssue[] = checkSkillFiles(input.files).map(i => ({ field: 'files', message: i.message }))
-    const blockers = [...check.errors, ...fileErrors, ...(willBePublished ? check.publishErrors : [])]
-    if (blockers.length) invalid(blockers)
-
-    const row: Record<string, unknown> = {
-      title: input.title,
-      slug: input.slug,
-      description: input.description,
-      category_id: input.categoryId,
-      content: input.content,
-      files: input.files,
-      version: input.version,
-      tags: await canonicalTags(db, input.tags),
-      cover_image: input.coverImage,
-      is_public: input.isPublic,
-      featured: input.featured,
-      author: input.author,
-    }
-    if (input.publish) {
-      row.status = 'published'
-      row.published_at = existing?.published_at ?? nowIso()
-    }
-
-    let saved: any
-    if (existing) {
-      row.updated_at = nowIso()
-      const cols = Object.keys(row)
-      saved = await firstRow(db, `UPDATE skills SET ${cols.map(c => `${c} = ?`).join(', ')} WHERE id = ? RETURNING *`, ...cols.map(c => row[c]), id)
-    } else {
-      const full: Record<string, unknown> = { id: newId(), ...row, status: row.status ?? 'draft', author_id: ctx.admin.email }
-      const cols = Object.keys(full)
-      saved = await firstRow(db, `INSERT INTO skills (${cols.join(', ')}) VALUES (${placeholders(cols.length)}) RETURNING *`, ...cols.map(c => full[c]))
-    }
-
-    await snapshot(db, saved, category, input.changeNotes)
-    invalidateRegistry()
-    return toAdminSkill(saved)
-  } catch (e) {
-    return failWith(e)
+  const { client } = ctx
+  let existing: any = null
+  if (id) {
+    const { data, error } = await client.from('skills').select('*').eq('id', id).maybeSingle()
+    if (error) failWith(error)
+    if (!data) throw createError({ statusCode: 404, statusMessage: 'Not found', message: 'That skill no longer exists.' })
+    existing = data
   }
+
+  const category = await categoryName(client, input.categoryId)
+  const willBePublished = input.publish || existing?.status === 'published'
+  const check = validateSkill({ ...input, category })
+  const fileErrors: SkillIssue[] = checkSkillFiles(input.files).map(i => ({ field: 'files', message: i.message }))
+  const blockers = [...check.errors, ...fileErrors, ...(willBePublished ? check.publishErrors : [])]
+  if (blockers.length) invalid(blockers)
+
+  const row: Record<string, unknown> = {
+    title: input.title,
+    slug: input.slug,
+    description: input.description,
+    category_id: input.categoryId,
+    content: input.content,
+    version: input.version,
+    tags: await canonicalTags(client, input.tags),
+    cover_image: input.coverImage,
+    is_public: input.isPublic,
+    featured: input.featured,
+    author: input.author,
+  }
+  if (input.publish) {
+    row.status = 'published'
+    row.published_at = existing?.published_at ?? new Date().toISOString()
+  }
+  // Before section 12 runs there is no files column: leave it out unless there are files to store.
+  if (input.files.length || (existing && 'files' in existing)) row.files = input.files
+
+  let saved: any
+  if (id) {
+    const { data, error } = await client.from('skills').update(row).eq('id', id).select('*').single()
+    if (isMissingFilesColumn(error)) filesMissing()
+    if (error) failWith(error)
+    saved = data
+  } else {
+    const { data: user } = await client.auth.getUser(ctx.token)
+    const { data, error } = await client
+      .from('skills')
+      .insert({ ...row, status: row.status ?? 'draft', author_id: user?.user?.id ?? null })
+      .select('*')
+      .single()
+    if (isMissingFilesColumn(error)) filesMissing()
+    if (error) failWith(error)
+    saved = data
+  }
+
+  await snapshot(client, saved, category, input.changeNotes)
+  invalidateRegistry()
+  return toAdminSkill(saved)
 }
 
 /** Publish (after a full check), unpublish (back to draft) or archive a skill. */
 export const setSkillStatus = async (ctx: AdminContext, id: string, status: SkillStatus): Promise<AdminSkill> => {
-  const { db } = ctx
-  try {
-    const row = await firstRow<any>(
-      db,
-      'SELECT s.*, c.name AS category_name FROM skills s LEFT JOIN skill_categories c ON c.id = s.category_id WHERE s.id = ?',
-      id,
-    )
-    if (!row) throw createError({ statusCode: 404, statusMessage: 'Not found', message: 'That skill no longer exists.' })
+  const { client } = ctx
+  const { data: row, error } = await client.from('skills').select('*, category:skill_categories(name)').eq('id', id).maybeSingle()
+  if (error) failWith(error)
+  if (!row) throw createError({ statusCode: 404, statusMessage: 'Not found', message: 'That skill no longer exists.' })
 
-    if (status === 'published') {
-      const check = validateSkill({
-        title: row.title,
-        slug: row.slug,
-        description: row.description,
-        version: row.version,
-        category: row.category_name ?? '',
-        tags: jsonArray(row.tags).map(String),
-        content: row.content,
-      })
-      const blockers = [...check.errors, ...check.publishErrors]
-      if (blockers.length) invalid(blockers)
-    }
-
-    const publishedAt = status === 'published' && !row.published_at ? nowIso() : row.published_at
-    const saved = await firstRow(db, 'UPDATE skills SET status = ?, published_at = ?, updated_at = ? WHERE id = ? RETURNING *', status, publishedAt, nowIso(), id)
-    invalidateRegistry()
-    return toAdminSkill(saved)
-  } catch (e) {
-    return failWith(e)
+  if (status === 'published') {
+    const check = validateSkill({
+      title: row.title,
+      slug: row.slug,
+      description: row.description,
+      version: row.version,
+      category: row.category?.name ?? '',
+      tags: row.tags ?? [],
+      content: row.content,
+    })
+    const blockers = [...check.errors, ...check.publishErrors]
+    if (blockers.length) invalid(blockers)
   }
+
+  const patch: Record<string, unknown> = { status }
+  if (status === 'published' && !row.published_at) patch.published_at = new Date().toISOString()
+  const { data, error: updateError } = await client.from('skills').update(patch).eq('id', id).select('*').single()
+  if (updateError) failWith(updateError)
+  invalidateRegistry()
+  return toAdminSkill(data)
 }
 
 /** Category name -> id, creating the category when it doesn't exist yet. */
-export const ensureCategory = async (db: D1Database, name: string): Promise<string | null> => {
+export const ensureCategory = async (client: SupabaseClient, name: string): Promise<string | null> => {
   const slug = slugify(name)
   if (!slug) return null
-  try {
-    await runSql(db, 'INSERT INTO skill_categories (id, name, slug) VALUES (?, ?, ?) ON CONFLICT (slug) DO NOTHING', newId(), name.trim(), slug)
-    return (await firstRow<{ id: string }>(db, 'SELECT id FROM skill_categories WHERE slug = ?', slug))?.id ?? null
-  } catch (e) {
-    return failWith(e, 'A category with this name already exists.')
-  }
+  const { data, error } = await client.from('skill_categories').select('id').eq('slug', slug).maybeSingle()
+  if (error) failWith(error)
+  if (data) return (data as any).id
+  const { data: created, error: insertError } = await client.from('skill_categories').insert({ name: name.trim(), slug }).select('id').single()
+  if (insertError) failWith(insertError)
+  return (created as any).id
 }
 
 /** Validate a category's name and turn it into a slug. */

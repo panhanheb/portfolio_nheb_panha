@@ -9,7 +9,7 @@ The skills registry is part of this Nuxt app. It is served on `skill.<domain>` (
 | API | `server/api/skills/**`, `server/api/registry/**` | Public read API, admin curation and publishing, GitHub webhook, install counts |
 | CLI | `packages/cli/` (npm: `panha-skills`) | `npx panha-skills search / list / info / add / update / remove / agents / dashboard` |
 | Shared code | `shared/*.ts` | Validators and formats used by the site, the API and the CLI alike |
-| Database | Cloudflare D1 `panha` (`migrations/0001_init.sql`) | Dashboard-authored skills, categories, curation, accounts, favorites, installed lists, install counts |
+| Database | Supabase (`supabase_schema.sql`, sections 10 and 11) | Dashboard-authored skills, categories, curation, favorites, installed lists, install counts |
 
 GitHub stores the skill files. The database stores only what GitHub can't: who favorited what, install counts, curation switches, and skills written in /admin before they are published to GitHub.
 
@@ -27,15 +27,14 @@ flowchart LR
 
   subgraph Worker["Cloudflare Worker (Nuxt / Nitro)"]
     Snap["Repo snapshot<br/>(codeload tarball, in memory)"]
-    Reg["Merged registry<br/>GitHub > database > bundled"]
+    Reg["Merged registry<br/>GitHub > Supabase > bundled"]
     API["/api/skills, /api/registry"]
-    Me["/api/me (signed in)"]
     Hook["/api/github/webhook"]
     Tele["/api/telemetry/install"]
   end
 
-  subgraph D1["Cloudflare D1"]
-    DB[("skills, categories,<br/>skill_curation, skill_installs,<br/>users, skill_favorites, user_installed_skills")]
+  subgraph Supabase
+    DB[("skills, categories,<br/>skill_curation, skill_installs,<br/>skill_favorites, user_installed_skills")]
   end
 
   Site["skill.nhebpanha.cyou<br/>(Vue SPA)"]
@@ -46,7 +45,7 @@ flowchart LR
   Repo -- "push" --> Hook --> Snap
   Repo -- "tar.gz" --> Snap --> Reg
   DB --> Reg --> API --> Site
-  Site -- "favorites, installed" --> Me --> DB
+  Site -- "favorites, installed (RLS)" --> DB
   CLI -- "raw index + tar.gz" --> GitHub
   CLI -- "anonymous count" --> Tele --> DB
   CLI --> Agents
@@ -76,9 +75,9 @@ Invalid skills are left out and listed in /admin.
 `server/utils/skillRegistry.ts` builds the registry with a 30 s cache. The cache is cleared when the snapshot changes.
 
 1. **GitHub skills** come first. They are `installable`: the CLI can install them.
-2. **Database skills** (written in /admin) are added for slugs GitHub doesn't have. If the database isn't set up, the bundled `agent/*.md` files are used instead.
+2. **Supabase skills** (written in /admin) are added for slugs GitHub doesn't have. If the database isn't set up, the bundled `agent/*.md` files are used instead.
 3. **`skill_curation`** applies the admin's *featured* override and *hidden* switch.
-4. **Stats** come from one query over `skill_installs` and `skill_favorites`: installs, installs in the last 7 days, and favorites. All four reads go to D1 in one batch.
+4. **Stats** come from `skill_public_stats()`: installs, installs in the last 7 days, and favorites.
 
 ### The CLI
 
@@ -119,14 +118,11 @@ shared/
 server/
   utils/github.ts          snapshot download/cache, Git Data API commits, webhook signature check
   utils/githubRegistry.ts  snapshot -> validated skills + issues for /admin
-  utils/skillRegistry.ts   merge GitHub + database + curation + stats; search, sort, related
-  utils/auth.ts            sessions, admin passwords, GitHub sign-in (requireAdmin, requireUser)
+  utils/skillRegistry.ts   merge GitHub + Supabase + curation + stats; search, sort, related
   utils/rateLimit.ts       per-IP sliding window (+ optional Cloudflare rate-limit binding)
   middleware/rateLimit.ts  limits per route group
-  api/skills/              public list/detail/download (+ admin CRUD)
-  api/skills/[slug]/github.post.ts   admin: publish a dashboard skill to GitHub
-  api/auth/                sign-in (password, GitHub), session, sign-out
-  api/me/                  a signed-in user's favorites and installed skills
+  api/skills/              public list/detail/download (+ admin CRUD from section 10)
+  api/skills/[slug]/github.post.ts   admin: publish a Supabase skill to GitHub
   api/registry/            public registry JSON; admin status, refresh, curation, delete-from-GitHub
   api/github/webhook.post.ts         push webhook (HMAC-verified)
   api/telemetry/install.post.ts      anonymous CLI install counts
@@ -146,18 +142,20 @@ tests/                     unit tests (shared validators, GitHub reader, skills 
 
 ## 3. Database
 
-The tables are in Cloudflare D1 (binding `DB`), created by `migrations/0001_init.sql`: `npm run db:migrate` for production, `npm run db:migrate:local` for the dev server. The browser never talks to D1. Every read and write goes through the Worker, which checks the session first:
+Run `supabase_schema.sql` in the Supabase SQL editor. The whole file is idempotent and safe to re-run. Section 10 creates the dashboard skills tables; section 11 adds the registry tables:
 
-| Table | Purpose | Who can change it (checked in the Worker) |
+| Table / function | Purpose | Access (RLS) |
 | --- | --- | --- |
-| `skills`, `skill_versions`, `skill_categories`, `skill_tags` | Skills written in the dashboard, with their versions; `files` holds a skill's extra text files as JSON `{ path, content }` | Admins (`requireAdmin`) |
-| `skill_curation (slug, featured, hidden)` | Admin overrides for any skill, including GitHub ones | Admins |
-| `skill_installs (slug, source, agents, created_at)` | One row per CLI install or site download | Validated insert by `/api/telemetry/install` and downloads |
-| `users` | GitHub accounts that signed in on the skills site | Created by the GitHub sign-in |
-| `skill_favorites (user_id, slug)` | A signed-in user's favorites, at most 500 | That user (`/api/me/favorites`) |
-| `user_installed_skills (user_id, slug, agent, scope, version)` | A user's imported installed list, at most 300 rows | That user (`/api/me/installed`) |
+| `skill_curation (slug, featured, hidden)` | Admin overrides for any skill, including GitHub ones | Public read; admins write |
+| `skill_installs (slug, source, agents, created_at)` | One row per CLI install or site download | Admins read; written only by `record_skill_install()` |
+| `skill_favorites (user_id, slug)` | A signed-in user's favorites | Own rows only |
+| `user_installed_skills (user_id, slug, agent, scope, version)` | A user's imported installed list | Own rows only |
+| `record_skill_install(slug, agents[], source)` | Validated insert (SECURITY DEFINER), callable with the anon key | anon, authenticated |
+| `skill_public_stats()` | Installs (all time and 7 days) and favorites per slug | anon, authenticated |
 
-Admin rights come only from `admin_users`: an admin signs in with its email and password, or with a GitHub account whose verified email is listed there. Any GitHub account can sign in to the skills site, and gets nothing beyond its own favorites and installed rows.
+Section 12 adds a `files` column (JSON array of `{ path, content }`) to `skills` and `skill_versions`: the reference documents and other text files of a skill written in the dashboard, and the copy kept with each version. The existing policies cover it: anyone can read the files of a published skill, and only admins can write them. Until section 12 runs, skills without files save as before; adding a file asks you to run it.
+
+Admin rights come only from `public.admin_users` through `is_admin()`. Every admin policy checks it, so opening sign-ups for the developer dashboard gives new users nothing beyond their own favorites and installed rows.
 
 ---
 
@@ -181,7 +179,7 @@ Set these in `.env` locally and under **Worker → Settings → Variables and Se
 | `NUXT_PUBLIC_SKILLS_BRANCH` | no | Branch to serve (default `main`) |
 | `NUXT_GITHUB_TOKEN` | recommended | Fine-grained token for **only** the skills repository. *Contents: Read* gives cheap update checks; *Contents: Read and write* enables /admin's "Publish to GitHub" and "Remove from GitHub". Server-only, never sent to the browser |
 | `NUXT_GITHUB_WEBHOOK_SECRET` | recommended | Secret shared with the repository's push webhook. Without it the webhook route answers 404 |
-| `NUXT_GITHUB_CLIENT_ID`, `NUXT_GITHUB_CLIENT_SECRET` | for accounts | The GitHub OAuth app for "Continue with GitHub" (4.4). Mark the secret as *Secret* |
+| `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Already used by the portfolio |
 
 ### 4.3 Webhook (instant updates)
 
@@ -198,10 +196,12 @@ GitHub sends a `ping` first, and the route answers `pong`. The signature is veri
 
 Favorites and the installed list work without an account, stored in the browser. To sync them across devices:
 
-1. **GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.** Homepage URL `https://nhebpanha.cyou`, callback URL `https://nhebpanha.cyou/api/auth/github/callback`. GitHub accepts the same path on subdomains, so this one app serves `skill.`, `doc.`, `km.` and `/admin`. For local work, make a second app with `http://localhost:3000/api/auth/github/callback`.
-2. Put its client id and a new client secret in `NUXT_GITHUB_CLIENT_ID` and `NUXT_GITHUB_CLIENT_SECRET` (4.2).
+1. **Supabase → Authentication → Providers → GitHub:** enable it. Create a GitHub OAuth app whose callback URL is `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. **Authentication → URL Configuration → Redirect URLs:** add `https://skill.nhebpanha.cyou/**` (and `http://skill.localhost:3000/**` for local work).
+3. **Authentication → Providers → Email:** allow new users to sign up, so the email code creates accounts. The portfolio's /admin still uses `shouldCreateUser: false`, and admin rights still come only from `admin_users`.
+4. Because `is_admin()` matches the signed-in email against `admin_users`, keep **Confirm email** on once sign-ups are open. Add an email to `admin_users` only after its account exists; otherwise someone else could sign up with that address first.
 
-The sign-in asks GitHub for `read:user` and `user:email` and keeps only the login, name, avatar and verified emails. Each site has its own session cookie (HttpOnly, 30 days). Without the OAuth app the site says accounts aren't available, and everything keeps working in the browser.
+If sign-ups stay closed, the site says so, and everything keeps working in the browser.
 
 ### 4.5 Optional: Cloudflare rate-limit binding
 
@@ -230,7 +230,7 @@ For each skill you can:
 - **Edit** (pencil), which copies the skill and its text files into the dashboard as a draft, so you can change it there (see below)
 - **Remove from GitHub**, which deletes the folder in one commit; people who installed the skill keep their copy
 
-The **Written in the dashboard** list is the database editor: drafts, versions, categories. **Publish to GitHub** commits the skill's `SKILL.md`, its files and a new `CHANGELOG.md` entry, taken from the version's change notes, to `skills/<slug>/` in one commit. The commit fails cleanly if the branch moved meanwhile. The skill becomes installable at once, and CI adds it to the index.
+The **Written in the dashboard** list is the Supabase editor from section 10: drafts, versions, categories. **Publish to GitHub** commits the skill's `SKILL.md`, its files and a new `CHANGELOG.md` entry, taken from the version's change notes, to `skills/<slug>/` in one commit. The commit fails cleanly if the branch moved meanwhile. The skill becomes installable at once, and CI adds it to the index.
 
 ### Reference files
 
@@ -282,9 +282,8 @@ The site shows the new version within a minute, and `npx panha-skills update` pi
 | Files written in /admin | The same path rules as the CLI (`shared/skillFiles.ts`, checked in the editor and again on the server). Text types only, size and count limits. Served from `/api/skills/<slug>/files/...` as `text/plain` with `nosniff` and a sandboxing CSP, so a stored `.html` or `.svg` can't run |
 | Validate YAML frontmatter | The parser reports duplicate keys, tabs, bad indentation and non key-value lines as errors |
 | No arbitrary shell | The server has no shell access. The CLI never runs a shell. The skills repo's index builder calls `git` with `execFileSync` (no shell) |
-| Protect admin endpoints | `requireSkillAdmin()` and `requireAdmin()` check the session cookie (only its SHA-256 is stored) against `admin_users`. Every SQL value is bound; table and column names come from fixed lists (`server/utils/adminTables.ts`). Writes from another site's page are refused (`server/middleware/sameOrigin.ts`) |
-| Passwords | PBKDF2-SHA256, 100,000 iterations (the Workers maximum), random salt; compared in constant time. A wrong email and a wrong password take the same time and get the same answer |
-| Rate limiting | `server/middleware/rateLimit.ts`, per IP: 10/min for password sign-in and changes; 20/min for chat and contact; 30/min for telemetry, uploads and admin GitHub actions; 60/min for other sign-in routes, chat replies, account writes, skill writes and the webhook; 300/min for everything else. Over the limit: `429` with `Retry-After` |
+| Protect admin endpoints | `requireSkillAdmin()` checks the Supabase session and `is_admin()`. RLS enforces the same in the database |
+| Rate limiting | `server/middleware/rateLimit.ts`, per IP: 20/min for chat and contact; 30/min for telemetry and admin GitHub actions; 60/min for skill writes and the webhook; 300/min for everything else. Over the limit: `429` with `Retry-After` |
 | Never expose secrets | The GitHub token and webhook secret live in server-only `runtimeConfig`, never under `public`, and are never logged. GitHub authentication failures come back as a plain `502` |
 | Live view (`add --live`) | A read-only page served by the CLI on `127.0.0.1` and a free port, nowhere else. Every URL starts with a random 128-bit token; the `Host` header must be `127.0.0.1` or `localhost` (no DNS rebinding); GET only; a CSP of `default-src 'none'` plus its own script and styles; event text is written with `textContent`. It stops when the command ends |
 | Live install preview (skills home page) | Runs in the visitor's browser on this site's own API (`/api/registry`, `/api/skills/<slug>` and its `.md`), read-only, with the same checks as the CLI (`checkSkillFile`, safe paths). Downloaded files are only parsed: never run, never rendered as HTML. It can't write to the visitor's computer, so Install and Agents show the folders the CLI will write ("planned"). Drawn from `shared/liveFlow.ts`, like the CLI's live view |
@@ -325,7 +324,7 @@ Manual checks before a release:
 
 Nothing changes from the portfolio's deployment: Cloudflare builds and deploys on every push to `main`.
 
-1. Run `npm run db:migrate` (once per new file in `migrations/`).
+1. Run sections 11 and 12 of `supabase_schema.sql`.
 2. Add the variables from section 4.2 to the Worker.
 3. Make sure `skill.nhebpanha.cyou` is in the `routes` of `wrangler.jsonc` (it is).
 4. After deploying, open `https://skill.nhebpanha.cyou/api/registry` and check that `repository.commit` is set.

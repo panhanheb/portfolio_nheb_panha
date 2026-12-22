@@ -2,13 +2,13 @@ import type { RegistryStatus } from '#shared/skills'
 
 /** GET /api/registry/status (admin) -> the GitHub connection, repository problems and every skill's source. */
 export default defineEventHandler(async (event): Promise<RegistryStatus> => {
-  const { db } = await requireSkillAdmin(event)
+  const { client } = await requireSkillAdmin(event)
   const settings = githubSettings(event)
-  const [registry, curationRows] = await Promise.all([
+  const [registry, curationRes] = await Promise.all([
     loadRegistry(event),
-    allRows<{ slug: string; featured: number | null; hidden: number }>(db, 'SELECT slug, featured, hidden FROM skill_curation').catch(() => []),
+    client.from('skill_curation').select('slug, featured, hidden'),
   ])
-  const curation = new Map(curationRows.map(c => [c.slug, { featured: toBool(c.featured), hidden: !!toBool(c.hidden) }]))
+  const curation = new Map(((curationRes.error ? [] : curationRes.data) ?? []).map((c: any) => [c.slug as string, { featured: c.featured ?? null, hidden: !!c.hidden }]))
   const snap = repoSnapshotStatus()
   const gh = registry.github
 

@@ -1,116 +1,174 @@
-import { computed } from 'vue'
-import { apiErrorMessage, useAuth } from '~/composables/useAuth'
+import type { Session } from '@supabase/supabase-js'
+import { useSupabase } from '~/composables/useSupabase'
 
 export type AdminTable = 'projects' | 'blog_posts' | 'contact_submissions' | 'chat_logs' | 'chat_replies' | 'experiences' | 'research' | 'skills' | 'doc_topics' | 'doc_pages'
 
-/** A failed admin API call: the server's message, its HTTP status and error code when it sent one. */
-export class AdminApiError extends Error {
-  constructor(message: string, readonly status: number, readonly code?: string) {
-    super(message)
-  }
-}
-
-const call = async <T>(url: string, options: Parameters<typeof $fetch>[1] = {}): Promise<T> => {
-  try {
-    return (await $fetch(url, options as any)) as T
-  } catch (e: any) {
-    throw new AdminApiError(apiErrorMessage(e), e?.statusCode ?? e?.status ?? 0, e?.data?.data?.code)
-  }
-}
-
 /**
- * Admin dashboard helpers: sign-in plus simple CRUD on the dashboard's tables, through the
- * Worker's admin API (server/api/admin). Every call is checked on the server against the
- * signed-in session and admin_users, so hiding the page is not the security.
+ * Admin dashboard helpers: Supabase Auth sign-in plus simple CRUD.
+ * Writes are only allowed by the database when the signed-in email is listed in
+ * public.admin_users (see supabase_schema.sql), so hiding the page is not the security.
  */
 export const useAdmin = () => {
-  const auth = useAuth()
+  const { getClient, isConfigured } = useSupabase()
 
-  /** Signed in with any account (password or GitHub). */
-  const session = computed(() => {
-    const email = auth.admin.value?.email ?? auth.user.value?.email ?? auth.user.value?.login
-    return auth.admin.value || auth.user.value ? { user: { email: email ?? '' } } : null
-  })
-  const isAdmin = computed(() => !!auth.admin.value)
+  const session = useState<Session | null>('admin-session', () => null)
+  const isAdmin = useState<boolean>('admin-is-admin', () => false)
+  const ready = useState<boolean>('admin-ready', () => false)
 
-  const init = () => auth.init()
+  const client = () => {
+    const c = getClient()
+    if (!c) throw new Error('Supabase is not configured. Set NUXT_PUBLIC_SUPABASE_URL and NUXT_PUBLIC_SUPABASE_ANON_KEY.')
+    return c
+  }
 
-  const signIn = async (email: string, password: string) => {
-    try {
-      await auth.signInWithPassword(email, password)
-    } catch (e: any) {
-      throw new AdminApiError(apiErrorMessage(e), e?.statusCode ?? 0)
+  const checkAdmin = async () => {
+    const { data, error } = await client().rpc('is_admin')
+    isAdmin.value = !error && data === true
+  }
+
+  let listening = false
+  const init = async () => {
+    if (!isConfigured) {
+      ready.value = true
+      return
+    }
+    const { data } = await client().auth.getSession()
+    session.value = data.session
+    if (data.session) await checkAdmin()
+    ready.value = true
+
+    if (!listening) {
+      listening = true
+      client().auth.onAuthStateChange(async (_event, s) => {
+        session.value = s
+        if (s) await checkAdmin()
+        else isAdmin.value = false
+      })
     }
   }
 
-  /** Replace the signed-in admin's password (the old one is never readable, only replaceable). */
+  const signIn = async (email: string, password: string) => {
+    const { data, error } = await client().auth.signInWithPassword({ email, password })
+    if (error) throw error
+    session.value = data.session
+    await checkAdmin()
+  }
+
+  /**
+   * Passwordless sign-in, step 1: email a one-time code.
+   * shouldCreateUser: false -> only existing users (added in Supabase -> Authentication) get a code,
+   * so nobody can create an account from the login page.
+   */
+  const sendCode = async (email: string) => {
+    const { error } = await client().auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: false,
+        // If the email contains a link instead of a code, clicking it signs in and lands on /admin.
+        emailRedirectTo: `${window.location.origin}/admin`
+      }
+    })
+    if (error) throw error
+  }
+
+  /** Passwordless sign-in, step 2: check the code from the email. */
+  const verifyCode = async (email: string, token: string) => {
+    const { data, error } = await client().auth.verifyOtp({ email, token, type: 'email' })
+    if (error) throw error
+    session.value = data.session
+    await checkAdmin()
+  }
+
+  /** Replace the signed-in user's password (the old one is never readable, only replaceable). */
   const changePassword = async (newPassword: string) => {
     if (newPassword.length < 8) throw new Error('Use at least 8 characters.')
-    try {
-      await auth.changePassword(newPassword)
-    } catch (e: any) {
-      throw new AdminApiError(apiErrorMessage(e), e?.statusCode ?? 0)
-    }
+    const { error } = await client().auth.updateUser({ password: newPassword })
+    if (error) throw error
+  }
+
+  const signOut = async () => {
+    await client().auth.signOut()
+    session.value = null
+    isAdmin.value = false
   }
 
   /* ---------------------------------- CRUD --------------------------------- */
 
-  const list = <T>(table: AdminTable, orderBy = 'created_at'): Promise<T[]> =>
-    call<T[]>(`/api/admin/db/${table}`, { query: { order: `${orderBy}.desc` } })
+  const list = async <T>(table: AdminTable, orderBy = 'created_at'): Promise<T[]> => {
+    const { data, error } = await client().from(table).select('*').order(orderBy, { ascending: false })
+    if (error) throw error
+    return (data ?? []) as T[]
+  }
 
-  /** Insert when there is no id, otherwise update that row. Returns the saved row. */
-  const save = <T = Record<string, any>>(table: AdminTable, row: Record<string, any>) =>
-    call<T>(`/api/admin/db/${table}`, { method: 'POST', body: row })
+  /** Insert when there is no id, otherwise update that row. */
+  const save = async (table: AdminTable, row: Record<string, any>) => {
+    const { id, created_at, ...fields } = row
+    const query = id
+      ? client().from(table).update(fields).eq('id', id)
+      : client().from(table).insert([fields])
+    const { error } = await query
+    if (error) throw error
+  }
 
-  const update = <T = Record<string, any>>(table: AdminTable, id: string, patch: Record<string, any>) =>
-    call<T>(`/api/admin/db/${table}/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch })
+  const update = async (table: AdminTable, id: string, patch: Record<string, any>) => {
+    const { error } = await client().from(table).update(patch).eq('id', id)
+    if (error) throw error
+  }
 
-  const remove = (table: AdminTable, id: string) =>
-    call<{ deleted: string }>(`/api/admin/db/${table}/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  const remove = async (table: AdminTable, id: string) => {
+    const { error } = await client().from(table).delete().eq('id', id)
+    if (error) throw error
+  }
 
   /** Delete every row where column = value (e.g. a whole chat conversation). */
-  const removeWhere = (table: AdminTable, column: string, value: string) =>
-    call<{ deleted: number }>(`/api/admin/db/${table}`, { method: 'DELETE', query: { eq: `${column}:${value}` } })
-
-  const count = async (table: AdminTable, filter?: { column: string; value: string }) =>
-    (await call<{ count: number }>(`/api/admin/db/${table}`, { query: { count: 1, ...(filter ? { eq: `${filter.column}:${filter.value}` } : {}) } })).count
+  const removeWhere = async (table: AdminTable, column: string, value: string) => {
+    const { error } = await client().from(table).delete().eq(column, value)
+    if (error) throw error
+  }
 
   /**
-   * Upload an image and return its public URL (/media/...).
+   * Upload an image to the public "media" bucket and return its public URL.
    * folder: e.g. 'blog', 'blog/content', 'projects'.
    */
   const uploadImage = async (file: File, folder = 'uploads'): Promise<string> => {
     const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif']
     if (!allowed.includes(file.type)) throw new Error('Please choose a PNG, JPG, WebP, GIF or AVIF image.')
     if (file.size > 5 * 1024 * 1024) throw new Error(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 5 MB.`)
-    const form = new FormData()
-    form.append('folder', folder)
-    form.append('file', file)
-    return (await call<{ url: string }>('/api/admin/upload', { method: 'POST', body: form })).url
+
+    const ext = (file.name.split('.').pop() || file.type.split('/')[1] || 'jpg').toLowerCase()
+    const base = file.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'image'
+    const path = `${folder}/${Date.now()}-${base}.${ext}`
+
+    const storage = client().storage.from('media')
+    const { error } = await storage.upload(path, file, { cacheControl: '31536000', contentType: file.type, upsert: false })
+    if (error) {
+      if (/bucket not found/i.test(error.message)) throw new Error('The "media" storage bucket is missing. Run the latest supabase_schema.sql in Supabase.')
+      if (/row-level security|unauthorized|not allowed/i.test(error.message)) throw new Error('Upload blocked: only admins can upload. Run the latest supabase_schema.sql and sign in again.')
+      throw error
+    }
+    return storage.getPublicUrl(path).data.publicUrl
   }
 
-  /** Website sections (site_content): read all saved sections, or save one. */
-  const getContent = () => call<{ key: string; value: any; updated_at: string }[]>('/api/admin/content')
-  const saveContent = (key: string, value: unknown) => call('/api/admin/content', { method: 'PUT', body: { key, value } })
-
-  return {
-    session,
-    isAdmin,
-    ready: auth.ready,
-    githubEnabled: auth.githubEnabled,
-    init,
-    signIn,
-    signInWithGitHub: auth.signInWithGitHub,
-    signOut: auth.signOut,
-    changePassword,
-    getContent,
-    saveContent,
-    uploadImage,
-    list,
-    save,
-    update,
-    remove,
-    removeWhere,
-    count,
+  /** Website sections (site_content table): read all saved sections, or save one. */
+  const getContent = async () => {
+    const { data, error } = await client().from('site_content').select('key, value, updated_at')
+    if (error) throw error
+    return data ?? []
   }
+  const saveContent = async (key: string, value: unknown) => {
+    const { error } = await client()
+      .from('site_content')
+      .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+    if (error) throw error
+  }
+
+  const count = async (table: AdminTable, filter?: { column: string; value: string }) => {
+    let q = client().from(table).select('id', { count: 'exact', head: true })
+    if (filter) q = q.eq(filter.column, filter.value)
+    const { count: n, error } = await q
+    if (error) throw error
+    return n ?? 0
+  }
+
+  return { isConfigured, session, isAdmin, ready, init, signIn, sendCode, verifyCode, signOut, changePassword, getContent, saveContent, uploadImage, list, save, update, remove, removeWhere, count }
 }

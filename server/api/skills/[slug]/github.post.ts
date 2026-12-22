@@ -14,7 +14,7 @@ import { checkSkillFiles, readSkillFiles } from '#shared/skillFiles'
  * Unchanged files aren't rewritten, and nothing is committed when nothing changed.
  */
 export default defineEventHandler(async (event): Promise<GitHubPublishResult> => {
-  const { db } = await requireSkillAdmin(event)
+  const { client } = await requireSkillAdmin(event)
   const id = idParam(event)
   const body = ((await readBody(event).catch(() => null)) ?? {}) as { dryRun?: unknown }
   const dryRun = body.dryRun === true
@@ -24,18 +24,14 @@ export default defineEventHandler(async (event): Promise<GitHubPublishResult> =>
     throw createError({ statusCode: 503, statusMessage: 'GitHub not configured', message: 'Publishing to GitHub needs NUXT_GITHUB_TOKEN (a fine-grained token with "Contents: read and write" on the skills repository).' })
   }
 
-  const row = await firstRow<any>(
-    db,
-    'SELECT s.*, c.name AS category_name FROM skills s LEFT JOIN skill_categories c ON c.id = s.category_id WHERE s.id = ?',
-    id,
-  ).catch(e => failWith(e))
+  const { data: row, error } = await client.from('skills').select('*, category:skill_categories(name)').eq('id', id).maybeSingle()
+  if (error) failWith(error)
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Not found', message: 'That skill no longer exists.' })
   if (row.status === 'archived') throw createError({ statusCode: 409, statusMessage: 'Archived', message: 'Restore the skill before publishing it to GitHub.' })
 
-  const category: string = row.category_name ?? ''
-  const files = readSkillFiles(parseJson(row.files, []))
-  const tags = jsonArray(row.tags).map(String)
-  const check = validateSkill({ title: row.title, slug: row.slug, description: row.description, version: row.version, category, tags, content: row.content })
+  const category = row.category?.name ?? ''
+  const files = readSkillFiles(row.files)
+  const check = validateSkill({ title: row.title, slug: row.slug, description: row.description, version: row.version, category, tags: row.tags ?? [], content: row.content })
   const blockers = [
     ...check.errors,
     ...check.publishErrors,
@@ -45,7 +41,7 @@ export default defineEventHandler(async (event): Promise<GitHubPublishResult> =>
     throw createError({ statusCode: 422, statusMessage: 'Invalid skill', message: blockers[0]!.message, data: { code: 'invalid', issues: blockers } })
   }
 
-  const version = await firstRow<{ change_notes: string }>(db, 'SELECT change_notes FROM skill_versions WHERE skill_id = ? AND version = ?', id, row.version).catch(() => null)
+  const { data: version } = await client.from('skill_versions').select('change_notes').eq('skill_id', id).eq('version', row.version).maybeSingle()
   const today = new Date().toISOString().slice(0, 10)
   const folder = `skills/${row.slug}/`
 
@@ -62,8 +58,8 @@ export default defineEventHandler(async (event): Promise<GitHubPublishResult> =>
       version: row.version,
       author: row.author || undefined,
       category: category || undefined,
-      tags,
-      featured: !!toBool(row.featured),
+      tags: row.tags ?? [],
+      featured: !!row.featured,
       license: current.license,
       compatibility: current.compatibility,
       body: row.content,

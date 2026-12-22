@@ -101,8 +101,6 @@ const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') open.value = false
 
 onMounted(() => {
   init()
-  // Back from a GitHub sign-in that failed: open the menu so its message shows.
-  if (typeof route.query.auth_error === 'string') open.value = true
   document.addEventListener('click', onDocClick)
   document.addEventListener('keydown', onKey)
 })
