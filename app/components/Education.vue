@@ -40,7 +40,7 @@
             <p class="mt-1.5 text-[15px] text-on-surface-variant">{{ item.school }}</p>
             <p v-if="item.location" class="mt-2 inline-flex items-center gap-1 text-sm text-on-surface-variant">
               <span class="material-symbols-outlined text-[16px]">location_on</span>{{ item.location }}
-            </p>
+            </p>  
             <p v-if="item.description" class="mt-3 whitespace-pre-line text-sm leading-relaxed text-on-surface-variant">{{ item.description }}</p>
           </div>
         </article>

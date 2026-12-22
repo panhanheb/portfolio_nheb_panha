@@ -5,6 +5,8 @@
     Always running: sparks flow along every wire, rings pulse around your photo, and the groups
     light up one after another (a comet runs down the wire, then the group's icons pop).
     Hovering a group holds it. Wide screens show a ring; phones (and more than 8 groups) a list.
+    Behind it all sits a framed panel: a dot grid fading out from you, a breathing glow and, on
+    the ring, two dotted orbits drifting around you.
     Animations stop while the map is off screen, and for visitors who ask their system for less
     motion (no sparks, no cycling; CSS motion is stilled by main.css).
     The skills are listed as text in the cards below, so this map is one image for screen readers.
@@ -16,6 +18,12 @@
     role="img"
     :aria-label="label"
   >
+    <!-- Backdrop: a framed panel with a dot grid fading out from you and a soft glow behind you. -->
+    <div class="map-backdrop" aria-hidden="true">
+      <span class="bd-glow" />
+      <span class="bd-grid" />
+    </div>
+
     <svg
       v-if="layout.radial && wide"
       ref="svg"
@@ -24,6 +32,11 @@
       aria-hidden="true"
       focusable="false"
     >
+      <!-- Faint orbits drift around you; the outer one runs through the cards. -->
+      <g class="orbits">
+        <ellipse class="orbit" :cx="SKILL_MAP_BOX.width / 2" :cy="SKILL_MAP_BOX.height / 2" rx="370" ry="215" />
+        <ellipse class="orbit orbit-inner" :cx="SKILL_MAP_BOX.width / 2" :cy="SKILL_MAP_BOX.height / 2" rx="205" ry="120" />
+      </g>
       <g v-for="(node, i) in layout.nodes" :key="i" :class="{ 'is-active': i === active }" :style="{ '--i': i }">
         <path class="wire" :d="node.path" pathLength="1" />
         <path class="wire-comet" :d="node.path" pathLength="1" />
@@ -190,6 +203,74 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* ---------- Backdrop ---------- */
+/*
+ * The panel reaches a little past the map (into the page margins), so nothing inside moves.
+ * --hub-x / --hub-y: where your photo sits in the panel; the glow and the grid centre there.
+ */
+.skill-map {
+  position: relative;
+  isolation: isolate;
+  padding: 1.25rem 0.25rem;
+  --bd-inset: 0 -0.75rem;
+  --hub-x: 3rem;
+  --hub-y: 3.25rem;
+  --grid-fade: 120% 90%;
+}
+.map-backdrop {
+  position: absolute;
+  inset: var(--bd-inset);
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid rgb(var(--border-rgb) / 0.7);
+  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.55), rgb(var(--bg-rgb) / 0.35));
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.is-shown .map-backdrop {
+  opacity: 1;
+}
+.bd-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(var(--text-rgb) / 0.16) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse var(--grid-fade) at var(--hub-x) var(--hub-y), #000 15%, transparent 75%);
+  mask-image: radial-gradient(ellipse var(--grid-fade) at var(--hub-x) var(--hub-y), #000 15%, transparent 75%);
+}
+/* A soft accent glow behind you that slowly breathes. */
+.bd-glow {
+  position: absolute;
+  left: var(--hub-x);
+  top: var(--hub-y);
+  width: 30rem;
+  height: 30rem;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.16), transparent 65%);
+  animation: glow-breathe 7s ease-in-out infinite;
+}
+/* Ring orbits: dashed, drifting in opposite directions. */
+.orbit {
+  fill: none;
+  stroke: rgb(var(--accent-rgb) / 0.3);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 7;
+  opacity: 0;
+  transition: opacity 1.2s ease 0.4s;
+  animation: orbit-drift 14s linear infinite;
+}
+.orbit-inner {
+  stroke: rgb(var(--accent-rgb) / 0.22);
+  stroke-dasharray: 1 9;
+  animation-direction: reverse;
+}
+.is-shown .orbit {
+  opacity: 0.9;
+}
+
 /* ---------- Shared: the photo and the cards ---------- */
 .me-photo {
   position: relative;
@@ -323,9 +404,14 @@ onBeforeUnmount(() => {
   display: none;
 }
 @media (min-width: 1024px) {
+  /* The panel frames the whole ring, with the glow and the grid centred on you. */
   .skill-map.is-radial {
-    position: relative;
+    padding: 0;
     aspect-ratio: 1000 / 620;
+    --bd-inset: -2rem -1.5rem;
+    --hub-x: 50%;
+    --hub-y: 50%;
+    --grid-fade: 65% 80%;
   }
   .is-radial .map-wires {
     display: block;
@@ -428,6 +514,13 @@ onBeforeUnmount(() => {
   animation-play-state: paused !important;
 }
 
+@keyframes glow-breathe {
+  0%, 100% { opacity: 0.75; scale: 1; }
+  50% { opacity: 1; scale: 1.08; }
+}
+@keyframes orbit-drift {
+  to { stroke-dashoffset: -180; }
+}
 @keyframes ring-pulse {
   0% { scale: 1; opacity: 0.7; }
   100% { scale: 1.7; opacity: 0; }
