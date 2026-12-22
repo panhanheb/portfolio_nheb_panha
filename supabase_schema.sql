@@ -814,3 +814,28 @@ CREATE POLICY "Admins manage doc pages" ON public.doc_pages
 FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 14. SIZE LIMITS ON PUBLIC WRITES
+-- Anyone holding the public anon key can insert contact messages and chat logs
+-- (the policies in sections 2 and 3), bypassing the server's rate limits and checks.
+-- These limits stop a single row from being megabytes of junk. They sit above what
+-- the site itself sends (server/api/contact.post.ts, server/api/chat.post.ts), so
+-- normal use never hits them. NOT VALID: existing rows are left alone, new ones checked.
+-- Safe to run again.
+-- =====================================================================
+ALTER TABLE public.contact_submissions DROP CONSTRAINT IF EXISTS contact_submissions_size_limits;
+ALTER TABLE public.contact_submissions ADD CONSTRAINT contact_submissions_size_limits CHECK (
+    length(name) <= 200
+    AND length(email) <= 320
+    AND length(message) <= 6000
+    AND (type IS NULL OR length(type) <= 120)
+    AND (status IS NULL OR length(status) <= 20)
+) NOT VALID;
+
+ALTER TABLE public.chat_logs DROP CONSTRAINT IF EXISTS chat_logs_size_limits;
+ALTER TABLE public.chat_logs ADD CONSTRAINT chat_logs_size_limits CHECK (
+    length(user_prompt) <= 2000
+    AND length(bot_response) <= 8000
+    AND (session_id IS NULL OR length(session_id) <= 64)
+) NOT VALID;

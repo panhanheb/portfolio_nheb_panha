@@ -17,6 +17,21 @@ export default defineNuxtConfig({
     ],
   },
   routeRules: {
+    // Security headers on every page and API response (static files in /_nuxt and public/ are
+    // served before Nitro and don't get them). The CSP only limits framing, plugins, <base> and
+    // form targets: scripts, styles and images are not restricted, so nothing on the site breaks.
+    //   frame-ancestors / X-Frame-Options: no other site can load /admin in a hidden frame (clickjacking).
+    //   HSTS: browsers use https only (every host is served by this Worker over https).
+    '/**': {
+      headers: {
+        'content-security-policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+        'x-frame-options': 'SAMEORIGIN',
+        'strict-transport-security': 'max-age=31536000',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'strict-origin-when-cross-origin',
+        'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+      },
+    },
     // The registry's public JSON can be read by other tools and sites.
     '/api/registry': { cors: true, headers: { 'access-control-allow-methods': 'GET' } },
     '/api/**': { headers: { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' } },

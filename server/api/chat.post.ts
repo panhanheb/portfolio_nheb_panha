@@ -10,9 +10,16 @@ import { WORKERS_AI_MODELS, askWorkersAi, workersAiBinding, type AiChatMessage }
  * Answer order: OpenAI -> Gemini (each only with a key) -> Cloudflare Workers AI (no key,
  * only on Cloudflare) -> built-in answers (always replies).
  */
+// A full request (12 history messages + the prompt, 1,000 characters each, Khmer at 3 bytes
+// a character) is under 40 KB; refuse anything far bigger before parsing it.
+const MAX_BODY_BYTES = 64 * 1024
+
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
-  const body = await readBody(event)
+  if (Number(getRequestHeader(event, 'content-length') || 0) > MAX_BODY_BYTES) {
+    throw createError({ statusCode: 413, statusMessage: 'Payload too large' })
+  }
+  const body = await readBody(event).catch(() => null)
   const rawPrompt = body?.prompt
   const history = body?.history
   // Anonymous per-browser chat id, so admin replies reach the right visitor.
@@ -85,7 +92,8 @@ export default defineEventHandler(async (event) => {
 
     for (const modelName of ['gemini-2.5-flash', 'gemini-flash-latest']) {
       try {
-        const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt })
+        // Same reply cap as OpenAI and Workers AI, so one request can't run up a long, costly answer.
+        const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt, generationConfig: { maxOutputTokens: 300, temperature: 0.5 } })
         const result = await model.startChat({ history: geminiHistory }).sendMessage(prompt)
         finalResponse = result.response.text()?.trim() || ''
         if (finalResponse) { source = 'gemini'; break }
