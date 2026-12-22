@@ -1,12 +1,14 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { createClient } from '@supabase/supabase-js'
 import { getPortfolioContext, buildSystemPrompt, builtInAnswer } from '../utils/portfolio'
+import { WORKERS_AI_MODELS, askWorkersAi, workersAiBinding, type AiChatMessage } from '../utils/workersAi'
 
 /**
  * Portfolio chatbot.
  * Knowledge comes live from Supabase (profile, about, skills, experience, projects, blog,
  * chatbot settings) via getPortfolioContext, so edits made in /admin reach the bot.
- * Answer order: OpenAI -> Gemini -> built-in answers (always replies).
+ * Answer order: OpenAI -> Gemini (each only with a key) -> Cloudflare Workers AI (no key,
+ * only on Cloudflare) -> built-in answers (always replies).
  */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
@@ -28,7 +30,7 @@ export default defineEventHandler(async (event) => {
   const aiEnabled = ctx.content.chatbot.ai_enabled !== false
 
   let finalResponse = ''
-  let source: 'openai' | 'gemini' | 'built-in' = 'built-in'
+  let source: 'openai' | 'gemini' | 'workers-ai' | 'built-in' = 'built-in'
   let aiError = aiEnabled ? '' : 'AI replies are turned off in /admin -> Website -> Chatbot'
 
   // Shared, trimmed conversation history (the client sends Gemini-style { role, parts }).
@@ -36,9 +38,9 @@ export default defineEventHandler(async (event) => {
     .filter((m: any) => (m?.role === 'user' || m?.role === 'model') && typeof m?.parts?.[0]?.text === 'string')
     .map((m: any) => ({ role: m.role as 'user' | 'model', text: String(m.parts[0].text).slice(0, 1000) }))
 
-  const chatMessages = [
+  const chatMessages: AiChatMessage[] = [
     { role: 'system', content: systemPrompt },
-    ...safeHistory.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text })),
+    ...safeHistory.map(m => ({ role: m.role === 'model' ? 'assistant' as const : 'user' as const, content: m.text })),
     { role: 'user', content: prompt }
   ]
 
@@ -94,14 +96,27 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // 3. Built-in answers from the live portfolio (no AI needed)
-  if (!finalResponse) finalResponse = builtInAnswer(prompt, ctx)
-
-  if (aiEnabled && !openaiKey && !geminiKey && !aiError) {
-    aiError = 'No AI configured. Set NUXT_OPENAI_API_KEY or NUXT_GEMINI_API_KEY, then restart the dev server.'
+  // 3. Cloudflare Workers AI: needs no key, only the AI binding in wrangler.jsonc (absent in `nuxt dev`)
+  const workersAi = workersAiBinding(event)
+  if (aiEnabled && !finalResponse && workersAi) {
+    const configured = ((config.workersAiModel as string) || '').trim()
+    const result = await askWorkersAi(workersAi, chatMessages, [...new Set([configured, ...WORKERS_AI_MODELS].filter(Boolean))])
+    if (result.text) {
+      finalResponse = result.text
+      source = 'workers-ai'
+    } else {
+      aiError = result.error
+    }
   }
 
-  // 4. Log the conversation for /admin -> Chat logs (fire and forget)
+  // 4. Built-in answers from the live portfolio (no AI needed)
+  if (!finalResponse) finalResponse = builtInAnswer(prompt, ctx)
+
+  if (aiEnabled && !openaiKey && !geminiKey && !workersAi && !aiError) {
+    aiError = 'No AI here: Workers AI only runs on Cloudflare. For `nuxt dev`, set NUXT_OPENAI_API_KEY or NUXT_GEMINI_API_KEY, then restart the dev server.'
+  }
+
+  // 5. Log the conversation for /admin -> Chat logs (fire and forget)
   const supabaseUrl = config.public.supabaseUrl as string
   const supabaseKey = (config.supabaseServiceRoleKey || config.public.supabaseAnonKey) as string
   if (supabaseUrl?.startsWith('http') && supabaseKey) {

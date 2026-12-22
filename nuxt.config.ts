@@ -26,6 +26,9 @@ export default defineNuxtConfig({
     openaiApiKey: '',
     openaiModel: '',
     geminiApiKey: '',
+    // Cloudflare Workers AI model for the chat, e.g. @cf/google/gemma-4-26b-a4b-it (cheaper).
+    // Optional: defaults in server/utils/workersAi.ts. Not a secret (no key needed).
+    workersAiModel: '',
     supabaseServiceRoleKey: '',
     // Skills registry (SKILLS_REGISTRY.md). Optional GitHub token: read access avoids the anonymous
     // API limit for update checks; "Contents: read and write" lets /admin publish skills to the repo.

@@ -16,3 +16,4 @@ useHead({
   title: ownTitles ? undefined : () => SEO[locale.value].title
 })
 </script>
+

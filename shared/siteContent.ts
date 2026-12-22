@@ -55,7 +55,7 @@ export interface SiteContent {
     suggestions: { label: string; question: string }[]
     /** Extra rules/knowledge for the AI, written by the admin */
     instructions: string
-    /** Use the AI model when a key is configured (off = built-in answers only) */
+    /** Use AI replies: Workers AI on Cloudflare, or OpenAI/Gemini with a key (off = built-in answers only) */
     ai_enabled: boolean
   }
 }

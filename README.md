@@ -63,7 +63,7 @@ I build cross-platform mobile apps and web platforms end to end, from the databa
 This repository is my portfolio website.
 
 * ⚡ **Nuxt 4 + Vue 3 + Tailwind CSS**, clean light/dark design
-* 🤖 **AI assistant** chat powered by Google Gemini (with built-in fallback answers)
+* 🤖 **AI assistant** chat that answers from the live portfolio (Supabase, edited in Admin), with Cloudflare Workers AI and no API key needed; OpenAI or Gemini answer first when their key is set, and built-in answers are the last fallback
 * 📬 **Contact form** that saves to Supabase (read it in Admin → Messages)
 * ☁️ Deployed on **Cloudflare Workers** (static assets + server API)
 * 🧩 **Skills Registry** on `skill.` + domain: browse, search and install Agent Skills for Claude Code, Codex, Cursor and more, with the [`panha-skills`](packages/cli/README.md) CLI (`npx panha-skills add nuxt-development`). Skills live in a GitHub repository ([packages/nhebpanha-skills](packages/nhebpanha-skills/README.md)); architecture, setup and deployment are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md)
@@ -80,7 +80,7 @@ app/
   pages/skills/      # Skills Registry pages (served at the root of skill.<domain>)
   pages/docs/        # docs site pages (served at the root of doc.<domain>; content from Admin → Docs)
 server/api/
-  chat.post.ts       # AI chat endpoint (Gemini)
+  chat.post.ts       # AI chat endpoint (OpenAI -> Gemini -> Workers AI -> built-in answers)
   contact.post.ts    # contact form endpoint (saves to Supabase)
   skills/ registry/  # Skills Registry API (see SKILLS_REGISTRY.md)
   docs/              # docs site API: index, pages, search
@@ -136,7 +136,9 @@ npm run dev            # http://localhost:3000
 
 | Variable | Purpose |
 | --- | --- |
-| `NUXT_GEMINI_API_KEY` | Google Gemini key for the AI chat (optional, falls back to built-in answers) |
+| `NUXT_GEMINI_API_KEY` | Google Gemini key for the AI chat (optional; on Cloudflare the chat uses Workers AI without a key) |
+| `NUXT_OPENAI_API_KEY`, `NUXT_OPENAI_MODEL` | OpenAI key and model for the AI chat (optional, answers first when set) |
+| `NUXT_WORKERS_AI_MODEL` | Workers AI model for the chat (optional; default SEA-LION v4, `@cf/google/gemma-4-26b-a4b-it` is about 3× cheaper). Workers AI runs only on Cloudflare, not under `npm run dev` |
 | `NUXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NUXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon) key |
 | `NUXT_SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (server only) |
