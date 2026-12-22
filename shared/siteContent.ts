@@ -28,7 +28,10 @@ export interface SiteContent {
     location: string
     timezone: string
     email: string
+    /** Telegram username ("panhanheb"); a @name or t.me link also works */
     telegram: string
+    /** Facebook profile link; the footer's Messenger button is made from it */
+    facebook_url: string
     github_url: string
     linkedin_url: string
     portrait_url: string
@@ -81,6 +84,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     timezone: 'UTC+7',
     email: 'nhebpanha78@gmail.com',
     telegram: 'panhanheb',
+    facebook_url: '',
     github_url: PERSONAL_IDENTITY.github,
     linkedin_url: 'https://kh.linkedin.com/in/nheb-panha-8a7283326',
     portrait_url: '/image/panha_portrait.jpg'

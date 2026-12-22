@@ -77,6 +77,8 @@
         <label><span class="label">Email</span><input v-model="f.profile.email" type="email" class="input" /></label>
         <label><span class="label">GitHub URL</span><input v-model="f.profile.github_url" type="url" class="input" /></label>
         <label><span class="label">LinkedIn URL</span><input v-model="f.profile.linkedin_url" type="url" class="input" /></label>
+        <label><span class="label">Facebook URL <span class="font-normal text-on-surface-variant">(also used for the Messenger button)</span></span><input v-model="f.profile.facebook_url" type="url" class="input" placeholder="https://www.facebook.com/your.name" /></label>
+        <label><span class="label">Telegram username</span><input v-model="f.profile.telegram" class="input" placeholder="panhanheb" /></label>
         </template>
         <div v-if="lang === 'en'" class="sm:col-span-2">
           <span class="label">Portrait photo <span class="font-normal text-on-surface-variant">(square works best, shown in the hero)</span></span>

@@ -20,14 +20,14 @@
         <p class="mt-5 max-w-xs text-[15px] leading-relaxed text-on-surface-variant">
           {{ c.footer.tagline }}
         </p>
-        <ul class="mt-6 flex flex-wrap gap-3">
+        <ul class="mt-6 flex flex-wrap gap-2">
           <li v-for="social in socialLinks" :key="social.name">
             <a
               :href="social.href"
               :target="social.href.startsWith('http') ? '_blank' : undefined"
               rel="noopener noreferrer"
               :aria-label="social.name"
-              class="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-background text-on-surface-variant transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary"
+              class="flex h-11 w-11 items-center justify-center lg:h-10 lg:w-10 rounded-full border border-line bg-background text-on-surface-variant transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary"
             >
               <Icon :name="social.icon" class="text-xl" />
             </a>
@@ -103,6 +103,7 @@ import { computed } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
 import { useAgentSkills } from '~/composables/useAgentSkills'
+import { facebookUrl, messengerUrl, telegramUrl } from '#shared/socialLinks'
 
 const year = new Date().getFullYear()
 const { content: c } = useSiteContent()
@@ -124,6 +125,9 @@ const socialLinks = computed(() => {
   return [
     { name: 'GitHub', href: p.github_url, icon: 'mdi:github' },
     { name: 'LinkedIn', href: p.linkedin_url, icon: 'mdi:linkedin' },
+    { name: 'Facebook', href: facebookUrl(p.facebook_url), icon: 'ri:facebook-fill' },
+    { name: 'Telegram', href: telegramUrl(p.telegram), icon: 'ri:telegram-2-fill' },
+    { name: 'Messenger', href: messengerUrl(p.facebook_url), icon: 'ri:messenger-line' },
     { name: 'Email', href: p.email ? `mailto:${p.email}` : '', icon: 'mdi:email-outline' }
   ].filter(s => s.href)
 })
