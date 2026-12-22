@@ -1,12 +1,12 @@
 <template>
   <!--
-    "Me -> skills" map at the top of the Skills section. You sit in the centre; your skill
-    groups (edited in /admin -> Website -> Skills) sit around you, joined by wires.
-    Always running: sparks flow along every wire, rings pulse around your photo, and the groups
-    light up one after another (a comet runs down the wire, then the group's icons pop).
-    Hovering a group holds it. Wide screens show a ring; phones (and more than 8 groups) a list.
-    Behind it all sits a framed panel: a dot grid fading out from you, a breathing glow and, on
-    the ring, two dotted orbits drifting around you.
+    "Me -> skills" map at the top of the Skills section, drawn like a circuit diagram. You sit in
+    the middle inside a hub of rings; your skill groups (edited in /admin -> Website -> Skills)
+    sit in two columns of numbered panels, each wired to your hub. Wires leave the hub sideways,
+    turn once and plug into a port on the panel's edge.
+    Always running: sparks flow out along every wire, the hub's rings turn, and the groups light
+    up one after another (a comet runs down the wire, the port glows, the group's icons pop).
+    Hovering a group holds it. Phones get a list on a branch line under your photo.
     Animations stop while the map is off screen, and for visitors who ask their system for less
     motion (no sparks, no cycling; CSS motion is stilled by main.css).
     The skills are listed as text in the cards below, so this map is one image for screen readers.
@@ -14,106 +14,124 @@
   <div
     ref="root"
     class="skill-map"
-    :class="{ 'is-radial': layout.radial, 'is-shown': shown, 'is-paused': !inView }"
+    :class="{ 'is-wide': wide, 'is-shown': shown, 'is-paused': !inView }"
     role="img"
     :aria-label="label"
   >
-    <!-- Backdrop: a framed panel with a dot grid fading out from you and a soft glow behind you. -->
     <div class="map-backdrop" aria-hidden="true">
       <span class="bd-glow" />
-      <span class="bd-grid" />
     </div>
 
     <svg
-      v-if="layout.radial && wide"
+      v-if="wide && hub"
       ref="svg"
       class="map-wires"
-      :viewBox="`0 0 ${SKILL_MAP_BOX.width} ${SKILL_MAP_BOX.height}`"
+      :viewBox="`0 0 ${box.width} ${box.height}`"
       aria-hidden="true"
       focusable="false"
     >
-      <!-- Faint orbits drift around you; the outer one runs through the cards. -->
-      <g class="orbits">
-        <ellipse class="orbit" :cx="SKILL_MAP_BOX.width / 2" :cy="SKILL_MAP_BOX.height / 2" rx="370" ry="215" />
-        <ellipse class="orbit orbit-inner" :cx="SKILL_MAP_BOX.width / 2" :cy="SKILL_MAP_BOX.height / 2" rx="205" ry="120" />
+      <!-- Your hub: a dotted outer ring and a dashed ring turning slowly, a ripple, and the ring the wires plug into. -->
+      <g class="hub">
+        <line class="hub-tick" :x1="hub.x" :x2="hub.x" :y1="hub.y - hub.r - 78" :y2="hub.y - hub.r - 54" />
+        <circle class="hub-halo" :cx="hub.x" :cy="hub.y" :r="hub.r + 44" />
+        <circle class="hub-dash" :cx="hub.x" :cy="hub.y" :r="hub.r + 18" />
+        <circle class="hub-ripple" :cx="hub.x" :cy="hub.y" :r="hub.r" />
+        <circle class="hub-ring" :cx="hub.x" :cy="hub.y" :r="hub.r" />
       </g>
-      <g v-for="(node, i) in layout.nodes" :key="i" :class="{ 'is-active': i === active }" :style="{ '--i': i }">
-        <path class="wire" :d="node.path" pathLength="1" />
-        <path class="wire-comet" :d="node.path" pathLength="1" />
+      <g v-for="(wire, i) in wires" :key="i" class="circuit" :class="{ 'is-active': i === active }" :style="{ '--i': i }">
+        <path class="wire" :d="wire.path" pathLength="1" />
+        <path class="wire-comet" :d="wire.path" pathLength="1" />
         <template v-if="flowing">
-          <circle v-for="k in 2" :key="k" class="spark" r="3.5" opacity="0">
-            <!-- Only along the visible stretch: from the edge of your photo to the edge of the card. -->
+          <circle v-for="k in 2" :key="k" class="spark" r="3" opacity="0">
             <animateMotion
-              :path="node.path"
-              :keyPoints="`${node.sparkFrom};${node.sparkTo}`"
+              :path="wire.path"
+              keyPoints="0;1"
               keyTimes="0;1"
               calcMode="linear"
-              :dur="`${FLOW_S}s`"
-              :begin="sparkBegin(i, k)"
+              :dur="`${wire.dur}s`"
+              :begin="sparkBegin(i, k, wire.dur)"
               repeatCount="indefinite"
             />
-            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.85;1" :dur="`${FLOW_S}s`" :begin="sparkBegin(i, k)" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.85;1" :dur="`${wire.dur}s`" :begin="sparkBegin(i, k, wire.dur)" repeatCount="indefinite" />
           </circle>
         </template>
+        <circle class="wire-entry" :cx="wire.entry.x" :cy="wire.entry.y" r="3.5" />
       </g>
     </svg>
 
-    <div class="map-me">
-      <div class="me-photo">
-        <span class="me-ring" />
-        <span class="me-ring me-ring-late" />
-        <img v-if="photo" :src="photo" alt="" class="me-img" loading="lazy" decoding="async">
-        <span v-else class="me-initials">{{ initials }}</span>
+    <div class="map-body">
+      <div class="map-me">
+        <div ref="photoEl" class="me-photo">
+          <span class="me-ring" />
+          <span class="me-ring me-ring-late" />
+          <img v-if="photo" :src="photo" alt="" class="me-img" loading="lazy" decoding="async">
+          <span v-else class="me-initials">{{ initials }}</span>
+        </div>
+        <div class="me-text">
+          <p class="me-name">{{ c.profile.name }}</p>
+          <p class="me-role">{{ c.profile.role }}</p>
+        </div>
       </div>
-      <div class="me-text">
-        <p class="text-sm font-semibold text-on-surface">{{ c.profile.name }}</p>
-        <p class="mt-0.5 text-xs text-on-surface-variant">{{ c.profile.role }}</p>
+
+      <!-- Phones: one branch line down both columns. Wide screens: the columns sit either side of you. -->
+      <div class="map-trunk">
+        <ol v-for="col in columns" :key="col.side" class="map-side" :class="`is-${col.side}`">
+          <li
+            v-for="{ group, i } in col.items"
+            :key="`${i}-${group.title}`"
+            :ref="el => setNode(el, i)"
+            class="map-node"
+            :class="{ 'is-active': i === active }"
+            :style="{ '--i': i }"
+            @pointerenter="onEnter($event, i)"
+            @pointerleave="release"
+          >
+            <div class="map-card">
+              <div class="card-head">
+                <span class="card-no">{{ String(i + 1).padStart(2, '0') }}</span>
+                <span class="material-symbols-outlined card-icon">{{ group.icon }}</span>
+                <span class="card-title">{{ group.title }}</span>
+                <span class="card-count">{{ group.items.length }}</span>
+              </div>
+              <ul class="card-body">
+                <li v-for="(skill, s) in group.items" :key="skill.name" class="map-chip" :title="skill.name" :style="{ '--s': s }">
+                  <Icon :name="skill.icon" class="text-[18px]" />
+                </li>
+              </ul>
+            </div>
+            <span class="map-port" />
+          </li>
+        </ol>
       </div>
     </div>
-
-    <ol class="map-groups">
-      <li
-        v-for="(group, i) in groups"
-        :key="`${i}-${group.title}`"
-        class="map-node"
-        :class="{ 'is-active': i === active }"
-        :style="nodeStyle(i)"
-        @pointerenter="onEnter($event, i)"
-        @pointerleave="release"
-      >
-        <div class="map-card">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[18px] text-primary">{{ group.icon }}</span>
-            <span class="truncate text-sm font-semibold text-on-surface">{{ group.title }}</span>
-            <span class="ml-auto text-[11px] tabular-nums text-on-surface-variant">{{ group.items.length }}</span>
-          </div>
-          <ul class="mt-2.5 flex flex-wrap gap-1.5">
-            <li v-for="(skill, s) in group.items" :key="skill.name" class="map-chip" :title="skill.name" :style="{ '--s': s }">
-              <Icon :name="skill.icon" class="text-[17px]" />
-            </li>
-          </ul>
-        </div>
-      </li>
-    </ol>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { SKILL_MAP_BOX, skillMapLayout } from '#shared/skillMap'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import { leftCount, sideWires } from '#shared/skillMap'
+import type { CircuitWire, MapHub, MapPoint } from '#shared/skillMap'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
 
-/** Seconds a spark takes to travel from you to a group. */
-const FLOW_S = 2.6
 /** How long each group stays lit before the next one. */
 const CYCLE_MS = 2400
+/** Gap between your photo and the ring the wires plug into, in px. */
+const HUB_GAP = 10
 
 const { content: c } = useSiteContent()
 const { t } = useI18n()
 
 const groups = computed(() => c.value.skills.groups.filter(g => g.title?.trim()))
-const layout = computed(() => skillMapLayout(groups.value.length))
+const columns = computed(() => {
+  const all = groups.value.map((group, i) => ({ group, i }))
+  const split = leftCount(all.length)
+  return [
+    { side: 'left' as const, items: all.slice(0, split) },
+    { side: 'right' as const, items: all.slice(split) },
+  ]
+})
 const photo = computed(() => c.value.profile.portrait_url?.trim() || '')
 const initials = computed(() =>
   c.value.profile.name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(),
@@ -124,24 +142,19 @@ const label = computed(() =>
 
 const root = ref<HTMLElement | null>(null)
 const svg = ref<SVGSVGElement | null>(null)
+const photoEl = ref<HTMLElement | null>(null)
 /** Seen once: plays the entrance (wires draw, cards appear). */
 const shown = ref(false)
 /** On screen right now: animations run only then. */
 const inView = ref(false)
 const reduced = ref(false)
-/** Wide enough for the ring (Tailwind's lg). The SVG exists only then, so phones run no sparks. */
+/** Wide enough for the two columns (Tailwind's lg). The SVG exists only then, so phones run no sparks. */
 const wide = ref(false)
 const active = ref(-1)
 const hovered = ref<number | null>(null)
 
 const flowing = computed(() => shown.value && !reduced.value)
-
-const sparkBegin = (i: number, k: number) => `${(i * 0.4 + (k - 1) * (FLOW_S / 2)).toFixed(2)}s`
-
-const nodeStyle = (i: number) => {
-  const node = layout.value.nodes[i]
-  return { '--i': i, '--x': node?.left ?? '50%', '--y': node?.top ?? '50%' }
-}
+const sparkBegin = (i: number, k: number, dur: number) => `${(i * 0.35 + (k - 1) * (dur / 2)).toFixed(2)}s`
 
 // Only a mouse holds a group: a tap has no "leave", so it would stop the cycle for good.
 const onEnter = (event: PointerEvent, i: number) => {
@@ -152,6 +165,64 @@ const onEnter = (event: PointerEvent, i: number) => {
 const release = () => {
   hovered.value = null
 }
+
+// ---------- Wires: measured from the real cards, so they fit any card size ----------
+const nodeEls: (HTMLElement | undefined)[] = []
+const setNode = (el: Element | ComponentPublicInstance | null, i: number) => {
+  nodeEls[i] = el instanceof HTMLElement ? el : undefined
+}
+const box = ref({ width: 0, height: 0 })
+const hub = ref<MapHub | null>(null)
+const wires = ref<CircuitWire[]>([])
+
+const measure = () => {
+  const base = root.value?.getBoundingClientRect()
+  const photoBox = photoEl.value
+  if (!wide.value || !base || !photoBox) {
+    hub.value = null
+    wires.value = []
+    return
+  }
+  // The photo grows in on entrance (CSS scale), so take its size from layout, not from the rect.
+  const p = photoBox.getBoundingClientRect()
+  const nextHub: MapHub = {
+    x: Math.round(p.left + p.width / 2 - base.left),
+    y: Math.round(p.top + p.height / 2 - base.top),
+    r: photoBox.offsetWidth / 2 + HUB_GAP,
+  }
+  const portsOf = (side: 'left' | 'right'): MapPoint[] =>
+    (columns.value.find(col => col.side === side)?.items ?? []).flatMap(({ i }) => {
+      const r = nodeEls[i]?.getBoundingClientRect()
+      if (!r) return []
+      return [{ x: Math.round((side === 'left' ? r.right : r.left) - base.left), y: Math.round(r.top + r.height / 2 - base.top) }]
+    })
+  const next = [...sideWires(nextHub, 'left', portsOf('left')), ...sideWires(nextHub, 'right', portsOf('right'))]
+  const nextBox = { width: Math.round(base.width), height: Math.round(base.height) }
+  // Only replace what changed, so a resize that moves nothing doesn't restart the sparks.
+  if (JSON.stringify(nextBox) !== JSON.stringify(box.value)) box.value = nextBox
+  if (JSON.stringify(nextHub) !== JSON.stringify(hub.value)) hub.value = nextHub
+  if (JSON.stringify(next) !== JSON.stringify(wires.value)) wires.value = next
+}
+
+let frame = 0
+const scheduleMeasure = () => {
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(measure)
+}
+
+let resizer: ResizeObserver | undefined
+const observeAll = () => {
+  if (!resizer) return
+  resizer.disconnect()
+  if (!wide.value) return
+  for (const el of [root.value, photoEl.value, ...nodeEls]) if (el) resizer.observe(el)
+}
+
+watch([wide, () => groups.value.length], async () => {
+  await nextTick()
+  observeAll()
+  scheduleMeasure()
+})
 
 // SVG (SMIL) animations ignore CSS, so pause them by hand while the map is off screen.
 watch([inView, svg], ([visible, el]) => {
@@ -180,6 +251,10 @@ onMounted(() => {
   onWideChange()
   wideQuery.addEventListener('change', onWideChange)
 
+  resizer = new ResizeObserver(scheduleMeasure)
+  observeAll()
+  scheduleMeasure()
+
   observer = new IntersectionObserver(([entry]) => {
     inView.value = !!entry?.isIntersecting
     if (inView.value) shown.value = true
@@ -196,6 +271,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearInterval(timer)
+  cancelAnimationFrame(frame)
+  resizer?.disconnect()
   observer?.disconnect()
   motionQuery?.removeEventListener('change', onMotionChange)
   wideQuery?.removeEventListener('change', onWideChange)
@@ -203,10 +280,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* ---------- Backdrop ---------- */
+/* ---------- Panel ---------- */
 /*
  * The panel reaches a little past the map (into the page margins), so nothing inside moves.
- * --hub-x / --hub-y: where your photo sits in the panel; the glow and the grid centre there.
+ * --hub-x / --hub-y: where your photo sits in the panel; the glow centres there.
  */
 .skill-map {
   position: relative;
@@ -215,63 +292,37 @@ onBeforeUnmount(() => {
   --bd-inset: 0 -0.75rem;
   --hub-x: 3rem;
   --hub-y: 3.25rem;
-  --grid-fade: 120% 90%;
 }
 .map-backdrop {
   position: absolute;
   inset: var(--bd-inset);
   z-index: -1;
   overflow: hidden;
-  border-radius: 1.5rem;
-  border: 1px solid rgb(var(--border-rgb) / 0.7);
-  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.55), rgb(var(--bg-rgb) / 0.35));
+  border-radius: 1.25rem;
+  border: 1px solid rgb(var(--border-rgb) / 0.8);
+  background:
+    linear-gradient(180deg, rgb(var(--surface-rgb) / 0.7), rgb(var(--bg-rgb) / 0.4) 60%),
+    rgb(var(--bg-rgb));
   opacity: 0;
   transition: opacity 0.9s ease;
 }
 .is-shown .map-backdrop {
   opacity: 1;
 }
-.bd-grid {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgb(var(--text-rgb) / 0.16) 1px, transparent 1.5px);
-  background-size: 22px 22px;
-  background-position: center;
-  -webkit-mask-image: radial-gradient(ellipse var(--grid-fade) at var(--hub-x) var(--hub-y), #000 15%, transparent 75%);
-  mask-image: radial-gradient(ellipse var(--grid-fade) at var(--hub-x) var(--hub-y), #000 15%, transparent 75%);
-}
 /* A soft accent glow behind you that slowly breathes. */
 .bd-glow {
   position: absolute;
   left: var(--hub-x);
   top: var(--hub-y);
-  width: 30rem;
-  height: 30rem;
+  width: 34rem;
+  height: 34rem;
   translate: -50% -50%;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.16), transparent 65%);
+  background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.2), rgb(var(--accent-rgb) / 0.05) 40%, transparent 68%);
   animation: glow-breathe 7s ease-in-out infinite;
 }
-/* Ring orbits: dashed, drifting in opposite directions. */
-.orbit {
-  fill: none;
-  stroke: rgb(var(--accent-rgb) / 0.3);
-  stroke-width: 1.2;
-  stroke-dasharray: 2 7;
-  opacity: 0;
-  transition: opacity 1.2s ease 0.4s;
-  animation: orbit-drift 14s linear infinite;
-}
-.orbit-inner {
-  stroke: rgb(var(--accent-rgb) / 0.22);
-  stroke-dasharray: 1 9;
-  animation-direction: reverse;
-}
-.is-shown .orbit {
-  opacity: 0.9;
-}
 
-/* ---------- Shared: the photo and the cards ---------- */
+/* ---------- You ---------- */
 .me-photo {
   position: relative;
   flex-shrink: 0;
@@ -289,15 +340,15 @@ onBeforeUnmount(() => {
   justify-content: center;
   border-radius: 9999px;
   object-fit: cover;
-  border: 2px solid rgb(var(--accent-rgb) / 0.6);
+  border: 2px solid rgb(var(--accent-rgb) / 0.7);
   background: rgb(var(--surface-rgb));
-  box-shadow: 0 0 0 4px rgb(var(--bg-rgb)), 0 12px 32px -12px rgb(var(--accent-rgb) / 0.6);
+  box-shadow: 0 0 0 4px rgb(var(--bg-rgb)), 0 0 36px -6px rgb(var(--accent-rgb) / 0.65);
 }
 .me-initials {
   font-weight: 700;
   color: rgb(var(--accent-rgb));
 }
-/* Two rings ripple out from the photo, half a beat apart. */
+/* Two rings ripple out from the photo, half a beat apart (phones; wide screens use the hub). */
 .me-ring {
   position: absolute;
   inset: 0;
@@ -308,39 +359,127 @@ onBeforeUnmount(() => {
 .me-ring-late {
   animation-delay: 1.4s;
 }
+.me-name {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(var(--accent-rgb));
+}
+.me-role {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: rgb(var(--muted-rgb));
+}
 
+/* ---------- Group panels ---------- */
 .map-card {
-  border-radius: 1rem;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 0.875rem;
   border: 1px solid rgb(var(--border-rgb));
-  background: rgb(var(--bg-rgb));
-  padding: 0.85rem 0.9rem;
+  background: linear-gradient(180deg, rgb(var(--surface-rgb)), rgb(var(--bg-rgb)));
   transition: border-color 0.35s ease, box-shadow 0.35s ease, opacity 0.6s ease, scale 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .map-node.is-active .map-card {
-  border-color: rgb(var(--accent-rgb) / 0.55);
-  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.25), 0 14px 34px -14px rgb(var(--accent-rgb) / 0.55);
+  border-color: rgb(var(--accent-rgb) / 0.75);
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.3), 0 0 32px -8px rgb(var(--accent-rgb) / 0.6);
+}
+/* Header row: number, icon, title, count, over a divider, like a spec sheet. */
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.95rem;
+  border-bottom: 1px solid rgb(var(--border-rgb));
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.card-no {
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--muted-rgb));
+  transition: color 0.35s ease;
+}
+.map-node.is-active .card-no {
+  color: rgb(var(--accent-rgb));
+}
+.card-icon {
+  font-size: 16px;
+  letter-spacing: 0;
+  color: rgb(var(--accent-rgb));
+}
+.card-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: rgb(var(--text-rgb));
+}
+.card-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: rgb(var(--muted-rgb));
+}
+.card-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.8rem 0.95rem 0.9rem;
 }
 /* Not ".chip": main.css already styles that class (tag pills), which would shrink the icons. */
 .map-chip {
   display: flex;
-  width: 2rem;
-  height: 2rem;
+  width: 2.25rem;
+  height: 2.25rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.55rem;
+  border-radius: 0.6rem;
   border: 1px solid rgb(var(--border-rgb));
-  background: rgb(var(--surface-rgb));
+  background: rgb(var(--bg-rgb) / 0.6);
 }
 /* When a group lights up, its icons pop in turn, just after the comet arrives. */
 .map-node.is-active .map-chip {
   animation: chip-pop 0.6s ease-out;
   animation-delay: calc(550ms + var(--s) * 70ms);
 }
+/* The port: a ring with a dot, where the wire plugs into the panel. */
+.map-port {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 2;
+  width: 0.875rem;
+  height: 0.875rem;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  border: 1.5px solid rgb(var(--accent-rgb) / 0.7);
+  background: rgb(var(--bg-rgb));
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, opacity 0.6s ease;
+}
+.map-port::after {
+  content: '';
+  position: absolute;
+  inset: 0.1875rem;
+  border-radius: 9999px;
+  background: rgb(var(--accent-rgb) / 0.8);
+}
+.map-node.is-active .map-port {
+  border-color: rgb(var(--accent-rgb));
+  box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.15), 0 0 14px rgb(var(--accent-rgb) / 0.7);
+}
 
-/* Entrance: the centre and cards fade and grow in when the map first scrolls into view. */
+/* Entrance: you and the panels fade and grow in when the map first scrolls into view. */
+.map-me,
+.map-card,
+.map-port {
+  opacity: 0;
+}
 .map-me,
 .map-card {
-  opacity: 0;
   scale: 0.85;
 }
 .map-me {
@@ -349,28 +488,33 @@ onBeforeUnmount(() => {
 .map-card {
   transition-delay: 0s, 0s, calc(300ms + var(--i) * 90ms), calc(300ms + var(--i) * 90ms);
 }
+.map-port {
+  transition-delay: 0s, 0s, calc(500ms + var(--i) * 90ms);
+}
+.is-shown .map-me,
+.is-shown .map-card,
+.is-shown .map-port {
+  opacity: 1;
+}
 .is-shown .map-me,
 .is-shown .map-card {
-  opacity: 1;
   scale: 1;
 }
 
-/* ---------- Phones (and more than 8 groups): you on top, groups on a branch line ---------- */
+/* ---------- Phones: you on top, the groups on a branch line ---------- */
 .map-me {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
-.map-groups {
+.map-trunk {
   position: relative;
   margin: 1.25rem 0 0 2rem;
   padding-left: 1.5rem;
   border-left: 1px solid rgb(var(--border-rgb));
-  display: grid;
-  gap: 0.75rem;
 }
 /* A glow runs down the branch line, from you to the groups. */
-.map-groups::before {
+.map-trunk::before {
   content: '';
   position: absolute;
   left: -1px;
@@ -381,10 +525,17 @@ onBeforeUnmount(() => {
   background-size: 100% 22%;
   animation: trunk-run 2.6s linear infinite;
 }
+.map-side {
+  display: grid;
+  gap: 0.75rem;
+}
+.map-side + .map-side {
+  margin-top: 0.75rem;
+}
 .map-node {
   position: relative;
 }
-/* Short branch from the line to each card; it lights with its group. */
+/* Short branch from the line to each port; it lights with its group. */
 .map-node::before {
   content: '';
   position: absolute;
@@ -399,21 +550,24 @@ onBeforeUnmount(() => {
   background: rgb(var(--accent-rgb));
 }
 
-/* ---------- Wide screens: you in the middle, groups on a ring ---------- */
+/* ---------- Wide screens: the groups in two columns, you in the middle ---------- */
 .map-wires {
   display: none;
 }
 @media (min-width: 1024px) {
-  /* The panel frames the whole ring, with the glow and the grid centred on you. */
-  .skill-map.is-radial {
-    padding: 0;
-    aspect-ratio: 1000 / 620;
-    --bd-inset: -2rem -1.5rem;
+  .skill-map.is-wide {
+    padding: 3rem 0;
+    --bd-inset: 0 -1.5rem;
     --hub-x: 50%;
     --hub-y: 50%;
-    --grid-fade: 65% 80%;
   }
-  .is-radial .map-wires {
+  .is-wide .map-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem minmax(0, 1fr);
+    grid-template-areas: 'left me right';
+    min-height: 23rem;
+  }
+  .is-wide .map-wires {
     display: block;
     position: absolute;
     inset: 0;
@@ -421,72 +575,114 @@ onBeforeUnmount(() => {
     height: 100%;
     overflow: visible;
   }
-  /* The photo's centre sits exactly where the wires meet; the name hangs below it. */
-  .is-radial .map-me {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    translate: -50% -50%;
+  /* You sit exactly in the middle; your name hangs below the hub's outer ring. */
+  .is-wide .map-me {
+    grid-area: me;
+    align-self: center;
+    justify-self: center;
+    position: relative;
     z-index: 2;
     display: block;
   }
-  .is-radial .me-photo {
+  .is-wide .me-photo {
     width: 7rem;
     height: 7rem;
   }
-  .is-radial .me-text {
+  .is-wide .me-ring {
+    display: none;
+  }
+  .is-wide .me-text {
     position: absolute;
     left: 50%;
     top: 100%;
     translate: -50% 0;
-    margin-top: 0.75rem;
+    margin-top: 4.5rem;
     white-space: nowrap;
     text-align: center;
-    border-radius: 9999px;
-    border: 1px solid rgb(var(--border-rgb));
-    background: rgb(var(--bg-rgb) / 0.85);
-    padding: 0.35rem 0.9rem;
-    backdrop-filter: blur(6px);
   }
-  .is-radial .map-groups {
-    position: static;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    display: block;
+  .is-wide .map-trunk {
+    display: contents;
   }
-  .is-radial .map-groups::before,
-  .is-radial .map-node::before {
+  .is-wide .map-trunk::before,
+  .is-wide .map-node::before {
     display: none;
   }
-  .is-radial .map-node {
-    position: absolute;
-    left: var(--x);
-    top: var(--y);
-    width: 22%;
-    translate: -50% -50%;
-    z-index: 1;
+  .is-wide .map-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25rem;
+    margin: 0;
   }
-  /* Cards bob gently, each on its own beat. */
-  .is-radial .map-card {
-    animation: card-float 6s ease-in-out infinite;
-    animation-delay: calc(var(--i) * -1.15s);
+  .is-wide .is-left {
+    grid-area: left;
+  }
+  .is-wide .is-right {
+    grid-area: right;
+  }
+  /* Ports sit on the edge that faces you. */
+  .is-wide .is-left .map-port {
+    left: 100%;
   }
 
-  /* Wires draw out from you on entrance, then stay as faint lines. */
+  /* Hub rings. */
+  .hub-ring {
+    fill: none;
+    stroke: rgb(var(--accent-rgb) / 0.85);
+    stroke-width: 1.5;
+    filter: drop-shadow(0 0 6px rgb(var(--accent-rgb) / 0.6));
+  }
+  .hub-ripple {
+    fill: none;
+    stroke: rgb(var(--accent-rgb) / 0.6);
+    stroke-width: 1.5;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hub-ripple 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .hub-dash {
+    fill: none;
+    stroke: rgb(var(--accent-rgb) / 0.4);
+    stroke-width: 1.25;
+    stroke-dasharray: 6 8;
+    animation: hub-turn 18s linear infinite;
+  }
+  .hub-halo {
+    fill: none;
+    stroke: rgb(var(--accent-rgb) / 0.35);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 0 14;
+    animation: hub-turn 26s linear infinite reverse;
+  }
+  .hub-tick {
+    stroke: rgb(var(--accent-rgb) / 0.55);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .hub {
+    opacity: 0;
+    transition: opacity 0.9s ease 0.2s;
+  }
+  .is-shown .hub {
+    opacity: 1;
+  }
+
+  /* Wires draw out from you on entrance, then stay lit faintly. */
   .wire {
     fill: none;
-    stroke: rgb(var(--border-rgb));
+    stroke: rgb(var(--accent-rgb) / 0.4);
     stroke-width: 1.5;
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    transition: stroke-dashoffset 0.9s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--i) * 90ms), stroke 0.35s ease;
+    transition: stroke-dashoffset 1s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--i) * 90ms), stroke 0.35s ease;
   }
   .is-shown .wire {
     stroke-dashoffset: 0;
   }
-  .is-active .wire {
-    stroke: rgb(var(--accent-rgb) / 0.45);
+  .circuit.is-active .wire {
+    stroke: rgb(var(--accent-rgb) / 0.9);
+    filter: drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.7));
   }
   /* The lit group's comet: a bright dash that runs from you to the group once. */
   .wire-comet {
@@ -498,12 +694,23 @@ onBeforeUnmount(() => {
     stroke-dashoffset: 0.18;
     opacity: 0;
   }
-  .is-active .wire-comet {
+  .circuit.is-active .wire-comet {
     animation: comet 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  .wire-entry {
+    fill: rgb(var(--accent-rgb) / 0.75);
+    opacity: 0;
+    transition: opacity 0.6s ease 0.6s;
+  }
+  .is-shown .wire-entry {
+    opacity: 1;
+  }
+  .circuit.is-active .wire-entry {
+    fill: rgb(var(--accent-rgb));
   }
   .spark {
     fill: rgb(var(--accent-rgb));
-    filter: drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.8));
+    filter: drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.9));
   }
 }
 
@@ -518,12 +725,16 @@ onBeforeUnmount(() => {
   0%, 100% { opacity: 0.75; scale: 1; }
   50% { opacity: 1; scale: 1.08; }
 }
-@keyframes orbit-drift {
-  to { stroke-dashoffset: -180; }
-}
 @keyframes ring-pulse {
   0% { scale: 1; opacity: 0.7; }
   100% { scale: 1.7; opacity: 0; }
+}
+@keyframes hub-ripple {
+  0% { scale: 1; opacity: 0.8; }
+  100% { scale: 1.55; opacity: 0; }
+}
+@keyframes hub-turn {
+  to { stroke-dashoffset: -140; }
 }
 /* Starts and ends at rest, so the icons never jump while they wait for the comet. */
 @keyframes chip-pop {
@@ -535,10 +746,6 @@ onBeforeUnmount(() => {
 @keyframes trunk-run {
   0% { background-position: 0 -30%; }
   100% { background-position: 0 130%; }
-}
-@keyframes card-float {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -6px; }
 }
 @keyframes comet {
   0% { stroke-dashoffset: 0.18; opacity: 1; }
