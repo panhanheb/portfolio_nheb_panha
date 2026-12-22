@@ -169,9 +169,7 @@ const load = async () => {
       }))
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
   } catch (e: any) {
-    flash(false, /research/.test(e.message)
-      ? 'The research table is missing. Run the latest supabase_schema.sql in Supabase.'
-      : e.message)
+    flash(false, e.message)
   } finally {
     loading.value = false
   }

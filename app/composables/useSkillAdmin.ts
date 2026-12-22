@@ -10,7 +10,6 @@ import type {
   SkillsManageResponse,
 } from '#shared/skills'
 import type { SkillIssue } from '#shared/skillFormat'
-import { useSupabase } from '~/composables/useSupabase'
 
 /** An API error with the server's message, plus its code and validation issues when it sent them. */
 export class SkillApiError extends Error {
@@ -20,18 +19,13 @@ export class SkillApiError extends Error {
 }
 
 /**
- * Admin calls to the skills registry API (/api/skills/...). Each request carries the signed-in
- * admin's Supabase session token; the server checks it and writes as that user.
+ * Admin calls to the skills registry API (/api/skills/...). The browser sends the admin's
+ * session cookie; the server checks it against admin_users (server/utils/auth.ts).
  */
 export const useSkillAdmin = () => {
-  const { getClient } = useSupabase()
-
   const call = async <T>(url: string, options: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown } = {}): Promise<T> => {
-    const { data } = (await getClient()?.auth.getSession()) ?? { data: { session: null } }
-    const token = data.session?.access_token
-    if (!token) throw new SkillApiError('Your session has ended. Sign in again.', 401)
     try {
-      return await $fetch<T>(url, { method: options.method ?? 'GET', body: options.body as any, headers: { authorization: `Bearer ${token}` } })
+      return await $fetch<T>(url, { method: options.method ?? 'GET', body: options.body as any })
     } catch (e: any) {
       const d = e?.data ?? {}
       throw new SkillApiError(d.message || d.statusMessage || e?.message || 'Something went wrong.', e?.statusCode ?? e?.status ?? 0, d.data?.code, d.data?.issues ?? [])

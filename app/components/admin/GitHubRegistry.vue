@@ -45,9 +45,9 @@
           <span class="material-symbols-outlined text-[14px]">speed</span>
           API {{ gh.rateLimit.remaining }}/{{ gh.rateLimit.limit }} left
         </li>
-        <li v-if="!status.databaseReady" class="chip !text-amber-700 dark:!text-amber-300" title="Run section 11 of supabase_schema.sql">
+        <li v-if="!status.databaseReady" class="chip !text-amber-700 dark:!text-amber-300" title="Run npm run db:migrate">
           <span class="material-symbols-outlined text-[14px]">database</span>
-          Curation and stats need section 11 of supabase_schema.sql
+          Curation and stats need the database tables (npm run db:migrate)
         </li>
       </ul>
       <p v-if="gh?.error" class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-200">

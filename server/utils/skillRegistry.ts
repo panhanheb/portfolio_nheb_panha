@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import type { SkillCategory, SkillChangelogEntry, SkillDetail, SkillFileInfo, SkillSort, SkillSource, SkillSummary } from '#shared/skills'
 import { renderMarkdown } from '#shared/markdown'
@@ -16,14 +15,13 @@ import { readGitHubSkills, type GitHubRegistry } from './githubRegistry'
  *
  *   1. github    the public skills repository (server/utils/github.ts). Installable with
  *                `npx panha-skills add` and `npx skills add`.
- *   2. database  skills written in /admin (Supabase `skills` tables), read with the anon key,
- *                so row level security only ever returns published ones.
+ *   2. database  skills written in /admin (the D1 `skills` table), published ones only.
  *   3. bundled   the repo's agent/*.md files (nitro.serverAssets), only when the database
- *                isn't set up or can't be reached.
+ *                isn't connected or can't be read.
  *
- * On top of that, from Supabase (supabase_schema.sql, section 11):
- *   - skill_curation       /admin's featured / hidden switches for any slug
- *   - skill_public_stats() install, weekly install and favorite counts
+ * On top of that, from the database (migrations/0001_init.sql):
+ *   - skill_curation                    /admin's featured / hidden switches for any slug
+ *   - skill_installs, skill_favorites   install, weekly install and favorite counts
  * Every source is optional: the site keeps working with whatever is available.
  */
 
@@ -51,29 +49,12 @@ export interface Registry {
   categories: SkillCategory[]
   /** The GitHub repository the installable skills come from, when connected. */
   github: GitHubRegistry | null
-  /** The Supabase skills tables answered (downloads can be counted, curation applies). */
+  /** The skills tables answered (downloads can be counted, curation applies). */
   databaseReady: boolean
 }
 
 const GENERAL = { name: 'General', slug: 'general' }
 const DEFAULT_AUTHOR = 'Nheb Panha'
-
-/** The project's Supabase URL and anon key, or null when it isn't connected. */
-export const supabaseSettings = (event: H3Event) => {
-  const config = useRuntimeConfig(event)
-  const url = config.public.supabaseUrl as string
-  const anonKey = config.public.supabaseAnonKey as string
-  return url?.startsWith('http') && anonKey ? { url, anonKey } : null
-}
-
-/** True when a Supabase error means the skills tables (or functions) haven't been created yet. */
-export const isMissingTable = (error: { code?: string; message?: string } | null | undefined) =>
-  !!error &&
-  (['PGRST202', 'PGRST205', '42P01', '42883'].includes(error.code ?? '') ||
-    /does not exist|could not find the (table|function)/i.test(error.message ?? ''))
-
-const anonClient = (settings: { url: string; anonKey: string }) =>
-  createClient(settings.url, settings.anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
 interface EntryFields {
   slug: string
@@ -238,56 +219,57 @@ const fromGitHub = (gh: GitHubRegistry): RegistrySkill[] =>
     }),
   )
 
-/* --------------------------------- Supabase ---------------------------------- */
+/* --------------------------------- Database ---------------------------------- */
 
 interface DatabaseResult {
-  /** null = the database can't be used (not configured, tables missing, or an error). */
+  /** null = the database can't be used (not connected, or an error). */
   skills: RegistrySkill[] | null
   categories: Map<string, { name: string; description: string; sortOrder: number }>
   curation: Map<string, { featured: boolean | null; hidden: boolean }>
   stats: Map<string, { installs: number; installsWeek: number; favorites: number }>
 }
 
+/** Public popularity numbers per slug: totals only, never who or when. */
+const PUBLIC_STATS_SQL = `
+  SELECT slug, sum(installs) AS installs, sum(installs_week) AS installs_week, sum(favorites) AS favorites FROM (
+    SELECT slug, count(*) AS installs, sum(created_at > ?) AS installs_week, 0 AS favorites FROM skill_installs GROUP BY slug
+    UNION ALL
+    SELECT slug, 0, 0, count(*) FROM skill_favorites GROUP BY slug
+  ) GROUP BY slug`
+
 const fromDatabase = async (event: H3Event): Promise<DatabaseResult> => {
   const result: DatabaseResult = { skills: null, categories: new Map(), curation: new Map(), stats: new Map() }
-  const settings = supabaseSettings(event)
-  if (!settings) return result
-  const client = anonClient(settings)
+  const db = getDB(event)
+  if (!db) return result
 
-  const [skillsRes, categoriesRes, curationRes, statsRes] = await Promise.all([
-    // "*" rather than a column list: skills.files only exists once section 12 has run.
-    client
-      .from('skills')
-      .select('*, category:skill_categories(name, slug)')
-      .eq('status', 'published'),
-    client.from('skill_categories').select('name, slug, description, sort_order'),
-    client.from('skill_curation').select('slug, featured, hidden'),
-    client.rpc('skill_public_stats'),
-  ])
-
-  // Curation and stats (section 11) are optional extras.
-  if (!curationRes.error) {
-    for (const c of (curationRes.data ?? []) as any[]) result.curation.set(c.slug, { featured: c.featured ?? null, hidden: !!c.hidden })
-  } else if (!isMissingTable(curationRes.error)) console.error('[skills] skill_curation:', curationRes.error.message)
-  if (!statsRes.error) {
-    for (const s of (statsRes.data ?? []) as any[]) {
-      result.stats.set(s.slug, { installs: Number(s.installs) || 0, installsWeek: Number(s.installs_week) || 0, favorites: Number(s.favorites) || 0 })
-    }
-  } else if (!isMissingTable(statsRes.error)) console.error('[skills] skill_public_stats:', statsRes.error.message)
-
-  if (isMissingTable(skillsRes.error) || isMissingTable(categoriesRes.error)) return result
-  const error = skillsRes.error ?? categoriesRes.error
-  if (error) {
-    console.error('[skills] Supabase:', error.message)
+  let rows: Record<string, any>[][]
+  try {
+    const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString()
+    // One round trip for the four reads.
+    rows = (await db.batch([
+      sql(db, `SELECT s.*, c.name AS category_name, c.slug AS category_slug
+               FROM skills s LEFT JOIN skill_categories c ON c.id = s.category_id
+               WHERE s.status = 'published'`),
+      sql(db, 'SELECT name, slug, description, sort_order FROM skill_categories'),
+      sql(db, 'SELECT slug, featured, hidden FROM skill_curation'),
+      sql(db, PUBLIC_STATS_SQL, weekAgo),
+    ])).map(r => (r.results ?? []) as Record<string, any>[])
+  } catch (e) {
+    console.error('[skills] database:', e instanceof Error ? e.message : e)
     return result
   }
+  const [skillRows = [], categoryRows = [], curationRows = [], statRows = []] = rows
 
-  for (const c of (categoriesRes.data ?? []) as any[]) {
+  for (const c of curationRows) result.curation.set(c.slug, { featured: toBool(c.featured), hidden: !!toBool(c.hidden) })
+  for (const s of statRows) {
+    result.stats.set(s.slug, { installs: Number(s.installs) || 0, installsWeek: Number(s.installs_week) || 0, favorites: Number(s.favorites) || 0 })
+  }
+  for (const c of categoryRows) {
     result.categories.set(c.slug, { name: c.name, description: c.description ?? '', sortOrder: c.sort_order ?? 0 })
   }
-  result.skills = (skillsRes.data ?? []).map((row: any) => {
-    const category = row.category?.slug ? { name: row.category.name, slug: row.category.slug } : GENERAL
-    const tags: string[] = Array.isArray(row.tags) ? row.tags.map(String) : []
+  result.skills = skillRows.map((row) => {
+    const category = row.category_slug ? { name: String(row.category_name), slug: String(row.category_slug) } : GENERAL
+    const tags: string[] = jsonArray(row.tags).map(String)
     const file = buildSkillFile({
       slug: row.slug,
       title: row.title,
@@ -300,7 +282,7 @@ const fromDatabase = async (event: H3Event): Promise<DatabaseResult> => {
       body: row.content ?? '',
     })
     // Extra files were checked when saved; serve only the ones that still pass.
-    const stored = readSkillFiles(row.files)
+    const stored = readSkillFiles(parseJson(row.files, []))
     const bad = new Set(checkSkillFiles(stored).map(i => i.path))
     const extraFiles = stored.filter(f => !bad.has(f.path)).sort((a, b) => a.path.localeCompare(b.path))
     return toEntry({
@@ -315,7 +297,7 @@ const fromDatabase = async (event: H3Event): Promise<DatabaseResult> => {
       coverImage: row.cover_image || null,
       updatedAt: row.updated_at ?? null,
       publishedAt: row.published_at ?? null,
-      listed: row.is_public !== false,
+      listed: toBool(row.is_public) !== false,
       body: row.content ?? '',
       file,
       source: 'database',
@@ -535,15 +517,18 @@ export const listTags = (skills: RegistrySkill[]) => {
  * install command, "cli" for the panha-skills CLI. Best effort: never fails the request.
  */
 export const recordInstall = async (event: H3Event, skill: RegistrySkill, source: 'web' | 'cli', agents: string[] = []) => {
-  const settings = supabaseSettings(event)
-  if (!settings) return
-  const client = anonClient(settings)
-  const calls: PromiseLike<{ error: { message: string; code?: string } | null }>[] = [
-    client.rpc('record_skill_install', { p_slug: skill.summary.slug, p_agents: agents, p_source: source }),
-  ]
-  // The admin's per-skill download count for skills written in /admin (section 10).
-  if (source === 'web' && skill.summary.source === 'database') calls.push(client.rpc('record_skill_download', { p_slug: skill.summary.slug }))
-  for (const { error } of await Promise.all(calls)) {
-    if (error && !isMissingTable(error)) console.error('[skills] could not count an install:', error.message)
+  const db = getDB(event)
+  const slug = skill.summary.slug
+  if (!db || !SKILL_SLUG_PATTERN.test(slug) || slug.length > 64) return
+  const agentIds = [...new Set(agents)].filter(a => /^[a-z0-9-]{1,32}$/.test(a)).slice(0, 10)
+  const statements = [sql(db, 'INSERT INTO skill_installs (id, slug, source, agents) VALUES (?, ?, ?, ?)', newId(), slug, source, agentIds)]
+  // The admin's per-skill download count for skills written in /admin.
+  if (source === 'web' && skill.summary.source === 'database') {
+    statements.push(sql(db, `INSERT INTO skill_downloads (id, skill_id) SELECT ?, id FROM skills WHERE slug = ? AND status = 'published'`, newId(), slug))
+  }
+  try {
+    await db.batch(statements)
+  } catch (e) {
+    console.error('[skills] could not count an install:', e instanceof Error ? e.message : e)
   }
 }

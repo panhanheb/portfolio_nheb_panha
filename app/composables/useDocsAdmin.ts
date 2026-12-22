@@ -1,7 +1,8 @@
-import { useSupabase } from '~/composables/useSupabase'
+import { AdminApiError, useAdmin } from '~/composables/useAdmin'
+import { apiErrorMessage } from '~/composables/useAuth'
 import type { DocStatus } from '#shared/docs'
 
-/** A row of public.doc_topics (supabase_schema.sql, section 13). */
+/** A row of doc_topics (migrations/0001_init.sql). */
 export interface DocTopicRow {
   id: string
   slug: string
@@ -17,7 +18,7 @@ export interface DocTopicRow {
   updated_at: string
 }
 
-/** A row of public.doc_pages, without its body (loaded when the page is opened). */
+/** A row of doc_pages, without its body (loaded when the page is opened). */
 export interface DocPageRow {
   id: string
   topic_id: string
@@ -32,89 +33,62 @@ export interface DocPageRow {
 export type DocTopicFields = Omit<DocTopicRow, 'id' | 'updated_at'>
 export type DocPageFields = Omit<DocPageRow, 'id' | 'updated_at'> & { body: string }
 
-const TOPIC_COLUMNS = 'id, slug, title, description, section, icon, tags, related, cover_image, status, sort, updated_at'
-const PAGE_COLUMNS = 'id, topic_id, slug, title, summary, status, sort, updated_at'
+const TOPIC_COLUMNS = 'id,slug,title,description,section,icon,tags,related,cover_image,status,sort,updated_at'
+const PAGE_COLUMNS = 'id,topic_id,slug,title,summary,status,sort,updated_at'
 
-/** Postgres/PostgREST errors as sentences for the admin. */
-export const docsErrorMessage = (e: any): string => {
-  const msg: string = e?.message || String(e)
-  if (e?.code === '23505') return /doc_pages/.test(msg) ? 'This topic already has a page with that slug.' : 'Another topic already uses that slug.'
-  if (e?.code === '23514') return `The database refused a value (${msg.replace(/^.*constraint "([^"]+)".*$/, '$1')}). Check the slug, lengths and cover link.`
-  if (e?.code === '42501' || /row-level security/i.test(msg)) return 'Only admins can change docs. Sign in again with an admin account.'
-  return msg
-}
+/** The server already words its errors for the admin (duplicate slugs, invalid fields). */
+export const docsErrorMessage = (e: any): string => e?.message || String(e)
 
-/** Missing doc_topics / doc_pages tables (section 13 of supabase_schema.sql not run yet). */
-export const isMissingDocsTables = (e: any) =>
-  e?.code === '42P01' || e?.code === 'PGRST205' || (/doc_(topics|pages)/.test(String(e?.message)) && /does not exist|schema cache/i.test(String(e?.message)))
+/** The docs tables don't exist yet (the D1 migration has not been applied). */
+export const isMissingDocsTables = (e: any) => e?.code === 'missing_table'
 
 /**
- * Admin access to the docs tables. Writes go straight to Supabase as the signed-in user,
- * so row level security (public.is_admin()) decides what is allowed, as for the other panels.
+ * Admin access to the docs tables, through the dashboard's API (server/api/admin/db). The
+ * server checks the admin session and validates topics and pages (shared/docs.ts) on save.
  */
 export const useDocsAdmin = () => {
-  const { getClient } = useSupabase()
-  const client = () => {
-    const c = getClient()
-    if (!c) throw new Error('Supabase is not configured. Set NUXT_PUBLIC_SUPABASE_URL and NUXT_PUBLIC_SUPABASE_ANON_KEY.')
-    return c
-  }
+  const { save, update, remove } = useAdmin()
 
-  const listTopics = async (): Promise<DocTopicRow[]> => {
-    const { data, error } = await client().from('doc_topics').select(TOPIC_COLUMNS).order('sort').order('title')
-    if (error) throw error
-    return (data ?? []).map(r => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [], related: Array.isArray(r.related) ? r.related : [] })) as DocTopicRow[]
-  }
+  const get = <T>(table: 'doc_topics' | 'doc_pages', query: Record<string, string>) =>
+    $fetch<T>(`/api/admin/db/${table}`, { query }).catch((e: any) => {
+      throw new AdminApiError(apiErrorMessage(e), e?.statusCode ?? 0, e?.data?.data?.code)
+    })
 
-  const listPages = async (): Promise<DocPageRow[]> => {
-    const { data, error } = await client().from('doc_pages').select(PAGE_COLUMNS).order('sort').order('title')
-    if (error) throw error
-    return (data ?? []) as DocPageRow[]
-  }
+  const listTopics = async (): Promise<DocTopicRow[]> =>
+    (await get<DocTopicRow[]>('doc_topics', { cols: TOPIC_COLUMNS, order: 'sort.asc,title.asc' }))
+      .map(r => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [], related: Array.isArray(r.related) ? r.related : [] }))
+
+  const listPages = (): Promise<DocPageRow[]> => get<DocPageRow[]>('doc_pages', { cols: PAGE_COLUMNS, order: 'sort.asc,title.asc' })
 
   const getPageBody = async (id: string): Promise<string> => {
-    const { data, error } = await client().from('doc_pages').select('body').eq('id', id).single()
-    if (error) throw error
-    return String(data?.body ?? '')
+    const rows = await get<{ body: string }[]>('doc_pages', { cols: 'body', eq: `id:${id}` })
+    if (!rows.length) throw new Error('That page no longer exists.')
+    return String(rows[0]?.body ?? '')
   }
 
   /** Insert (no id) or update a topic; returns the saved row. */
-  const saveTopic = async (fields: DocTopicFields, id?: string): Promise<DocTopicRow> => {
-    const q = id
-      ? client().from('doc_topics').update(fields).eq('id', id)
-      : client().from('doc_topics').insert([fields])
-    const { data, error } = await q.select(TOPIC_COLUMNS).single()
-    if (error) throw error
-    return data as unknown as DocTopicRow
-  }
+  const saveTopic = (fields: DocTopicFields, id?: string): Promise<DocTopicRow> =>
+    save<DocTopicRow>('doc_topics', id ? { ...fields, id } : fields)
 
-  /** Insert (no id) or update a page; returns the saved row (without its body). */
+  /** Insert (no id) or update a page; returns the saved row (the body is left out of the list). */
   const savePage = async (fields: DocPageFields, id?: string): Promise<DocPageRow> => {
-    const q = id
-      ? client().from('doc_pages').update(fields).eq('id', id)
-      : client().from('doc_pages').insert([fields])
-    const { data, error } = await q.select(PAGE_COLUMNS).single()
-    if (error) throw error
-    return data as unknown as DocPageRow
+    const { body: _body, ...row } = await save<DocPageRow & { body?: string; created_at?: string }>('doc_pages', id ? { ...fields, id } : fields)
+    return row
   }
 
   const setStatus = async (table: 'doc_topics' | 'doc_pages', id: string, status: DocStatus) => {
-    const { error } = await client().from(table).update({ status }).eq('id', id)
-    if (error) throw error
+    await update(table, id, { status })
   }
 
   /** Write sort = position for rows whose position changed. */
   const reorder = async (table: 'doc_topics' | 'doc_pages', rows: { id: string; sort: number }[]) => {
     const changed = rows.map((r, i) => ({ ...r, next: (i + 1) * 10 })).filter(r => r.sort !== r.next)
-    const results = await Promise.all(changed.map(r => client().from(table).update({ sort: r.next }).eq('id', r.id)))
-    const failed = results.find(r => r.error)
-    if (failed?.error) throw failed.error
+    await Promise.all(changed.map(r => update(table, r.id, { sort: r.next })))
   }
 
   /** Deleting a topic deletes its pages too (ON DELETE CASCADE). */
   const removeRow = async (table: 'doc_topics' | 'doc_pages', id: string) => {
-    const { error } = await client().from(table).delete().eq('id', id)
-    if (error) throw error
+    await remove(table, id)
   }
 
   return { listTopics, listPages, getPageBody, saveTopic, savePage, setStatus, reorder, removeRow }

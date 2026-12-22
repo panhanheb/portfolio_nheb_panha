@@ -121,7 +121,6 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
-import { useSupabase } from '~/composables/useSupabase'
 
 const isOpen = ref(false)
 const input = ref('')
@@ -146,7 +145,6 @@ const STORAGE_KEY = 'portfolio-chat-v1'
 const sessionId = ref('')
 const lastReplyAt = ref('1970-01-01T00:00:00Z')
 const unreadReplies = ref(0)
-const { getClient } = useSupabase()
 let pollTimer
 
 const save = () => {
@@ -171,14 +169,12 @@ const restore = () => {
   }
 }
 
-// Ask Supabase for new replies to this visitor's session (only after they've said something).
+// Ask the server for new replies to this visitor's session (only after they've said something).
 const checkReplies = async () => {
   if (!messages.value.some(m => m.role === 'user')) return
-  const client = getClient()
-  if (!client) return
   try {
-    const { data, error } = await client.rpc('get_chat_replies', { p_session: sessionId.value, p_since: lastReplyAt.value })
-    if (error || !data?.length) return
+    const data = await $fetch('/api/chat/replies', { query: { session: sessionId.value, since: lastReplyAt.value } })
+    if (!Array.isArray(data) || !data.length) return
     const known = new Set(messages.value.filter(m => m.id).map(m => m.id))
     const fresh = data.filter(r => !known.has(r.id))
     if (!fresh.length) return

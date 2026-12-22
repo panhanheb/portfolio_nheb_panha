@@ -17,6 +17,28 @@
   "browser": {
     "binding": "BROWSER"
   },
+  // The database (Cloudflare D1, region APAC): server/utils/db.ts. Tables: migrations/*.sql, applied with
+  //   npm run db:migrate          (production)
+  //   npm run db:migrate:local    (nuxt dev: a local copy in .wrangler/state)
+  // Those scripts pass --config wrangler.jsonc so they always use this file, even if a build
+  // tool leaves a generated config in .wrangler/deploy.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "panha",
+      "database_id": "2d371c86-53b4-4e6c-a124-faec879a8375",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Images uploaded in /admin, served at /media/<key>: server/utils/media.ts. A Workers KV namespace
+  // (free, nothing to switch on). To use R2 instead, enable R2 in the dashboard and replace this with
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "..." }].
+  "kv_namespaces": [
+    {
+      "binding": "MEDIA",
+      "id": "5f97e6f662024bf8aa7053c30a570e01"
+    }
+  ],
   "observability": {
     "enabled": true
   },
@@ -33,7 +55,7 @@
     { "pattern": "skill.nhebpanha.cyou", "custom_domain": true },
     { "pattern": "doc.nhebpanha.cyou", "custom_domain": true }
   ]
-  // Secrets (NUXT_OPENAI_API_KEY, NUXT_GEMINI_API_KEY,
-  // NUXT_SUPABASE_SERVICE_ROLE_KEY) and NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY
-  // are set in the Cloudflare dashboard (Worker → Settings → Variables and Secrets), never here.
+  // Secrets (NUXT_OPENAI_API_KEY, NUXT_GEMINI_API_KEY, NUXT_GITHUB_TOKEN, NUXT_GITHUB_WEBHOOK_SECRET,
+  // NUXT_GITHUB_CLIENT_SECRET) and NUXT_GITHUB_CLIENT_ID are set in the Cloudflare dashboard
+  // (Worker → Settings → Variables and Secrets), never here. See .env.example.
 }

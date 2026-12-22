@@ -14,6 +14,6 @@
 <script setup lang="ts">
 import { useSiteContent } from '~/composables/useSiteContent'
 
-// Pull the latest website content from Supabase (defaults show until it arrives).
+// Pull the latest website content from the database (defaults show until it arrives).
 useSiteContent().load()
 </script>

@@ -10,6 +10,10 @@
     "postinstall": "nuxt prepare",
     "test": "vitest run",
     "typecheck": "nuxi typecheck",
+    "db:migrate": "wrangler d1 migrations apply panha --remote --config wrangler.jsonc",
+    "db:migrate:local": "wrangler d1 migrations apply panha --local --config wrangler.jsonc",
+    "db:import": "node scripts/supabase-to-cloudflare.mjs",
+    "admin:password": "node scripts/admin-password.mjs",
     "cli:build": "npm --prefix packages/cli run build",
     "skills:check": "node packages/nhebpanha-skills/scripts/build-registry.mjs --check"
   },
@@ -17,7 +21,6 @@
     "@google/generative-ai": "^0.24.1",
     "@nuxt/icon": "^2.2.2",
     "@sentry/nuxt": "^11.25.0",
-    "@supabase/supabase-js": "^2.110.9",
     "nuxt": "^4.4.2",
     "vue": "^3.5.31",
     "vue-router": "^5.0.4"

@@ -1,13 +1,12 @@
 import { computed } from 'vue'
-import { useSupabase } from '~/composables/useSupabase'
 import { useI18n } from '~/composables/useI18n'
 
 /* ---------------------------------------------------------------------------
  * Editable website content.
- * Each section is one JSON document in the Supabase `site_content` table (key -> value).
- * Khmer translations live in rows keyed "<section>:km" and only hold the text fields.
- * The built-in defaults show until a section is saved from /admin, so the site
- * always works, even without Supabase.
+ * Each section is one JSON document in the `site_content` table (key -> value), read through
+ * GET /api/site/content. Khmer translations live in rows keyed "<section>:km" and only hold the
+ * text fields. The built-in defaults show until a section is saved from /admin, so the site
+ * always works, even without the database.
  * ------------------------------------------------------------------------- */
 
 import {
@@ -30,7 +29,6 @@ let loading: Promise<void> | null = null
 type KmContent = { [K in SiteSection]?: Partial<SiteContent[K]> }
 
 export const useSiteContent = () => {
-  const { getClient } = useSupabase()
   const { locale } = useI18n()
 
   /** English (base) content: every field. */
@@ -54,13 +52,8 @@ export const useSiteContent = () => {
   const load = (force = false) => {
     if (loading && !force) return loading
     loading = (async () => {
-      const client = getClient()
-      if (!client) return
       try {
-        const [{ data: rows }, { data: exp }] = await Promise.all([
-          client.from('site_content').select('key, value'),
-          client.from('experiences').select('*').order('sort_order', { ascending: true })
-        ])
+        const { content: rows, experiences: exp } = await $fetch<{ content: { key: string; value: any }[]; experiences: any[] }>('/api/site/content')
         if (rows?.length) {
           const next = clone(DEFAULT_CONTENT)
           const nextKm: KmContent = clone(DEFAULT_CONTENT_KM)

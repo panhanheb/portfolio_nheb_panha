@@ -289,7 +289,7 @@ export const mergeSection = <K extends SiteSection>(key: K, saved: unknown): Sit
 
 /* ---------------------------------------------------------------------------
  * Khmer (ខ្មែរ) translations
- * Stored in Supabase as site_content rows with keys like "about:km".
+ * Stored in D1 as site_content rows with keys like "about:km".
  * Only text is translated; links, emails, icons and logos are shared with English.
  * ------------------------------------------------------------------------- */
 

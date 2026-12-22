@@ -1,13 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
-
 const LIMITS = { name: 120, email: 200, type: 80, message: 5000 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const clean = (value: unknown, max: number) =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''
 
+/** POST /api/contact -> save a message from the contact form (read in /admin -> Messages). */
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig(event)
   const body = await readBody(event)
 
   const name = clean(body?.name, LIMITS.name)
@@ -22,31 +20,21 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Please provide a valid email address.' })
   }
 
-  let supabaseSaved = false
-
-  // Save to Supabase (read in Admin -> Messages)
-  const supabaseUrl = config.public.supabaseUrl as string
-  const supabaseKey = (config.supabaseServiceRoleKey || config.public.supabaseAnonKey) as string
-
-  if (supabaseUrl && supabaseKey && supabaseUrl.startsWith('http')) {
-    try {
-      const supabase = createClient(supabaseUrl, supabaseKey)
-      const { error } = await supabase
-        .from('contact_submissions')
-        .insert([{ name, email, message, type, status: 'unread' }])
-      if (error) console.warn('Supabase insert warning:', error.message)
-      else supabaseSaved = true
-    } catch (err: any) {
-      console.error('Supabase insert exception:', err?.message || err)
-    }
-  }
-
-  if (!supabaseSaved) {
+  const db = getDB(event)
+  try {
+    if (!db) throw new Error('no DB binding')
+    await runSql(
+      db,
+      'INSERT INTO contact_submissions (id, name, email, message, type, status) VALUES (?, ?, ?, ?, ?, ?)',
+      newId(), name, email, message, type, 'unread',
+    )
+  } catch (err) {
+    console.error('contact_submissions insert:', err instanceof Error ? err.message : err)
     throw createError({
       statusCode: 503,
       statusMessage: 'Message could not be delivered right now. Please email me directly.'
     })
   }
 
-  return { success: true, supabaseSaved }
+  return { success: true }
 })

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkDocTopic, docReadingMinutes, parseDocFile } from '#shared/docs'
+import { DOC_LIMITS, checkDocTopic, docReadingMinutes, parseDocFile } from '#shared/docs'
 import { renderMarkdown } from '#shared/markdown'
 import { highlight } from '#shared/highlight'
 import { docPageDetail, docsIndex, searchDocs, type DocsData } from '../server/utils/docsCore'
@@ -123,18 +123,14 @@ describe('docs: highlighting', () => {
   })
 })
 
-describe('docs: database setup SQL', () => {
-  const lf = (s: string) => s.replace(/\r\n/g, '\n').trim()
-  const schema = lf(readFileSync(join(__dirname, '..', 'supabase_schema.sql'), 'utf8'))
-  const setup = lf(readFileSync(join(__dirname, '..', 'app', 'assets', 'sql', 'docs.sql'), 'utf8'))
+describe('docs: D1 tables', () => {
+  const schema = readFileSync(join(__dirname, '..', 'migrations', '0001_init.sql'), 'utf8').replace(/\r\n/g, '\n')
 
-  it('copies section 13 of supabase_schema.sql exactly (the admin "Copy SQL" button)', () => {
-    expect(setup.startsWith('-- ===')).toBe(true)
-    expect(setup).toContain('13. DOCS')
-    expect(schema.includes(setup), 'app/assets/sql/docs.sql differs from section 13 of supabase_schema.sql').toBe(true)
-  })
-
-  it('only touches the docs tables', () => {
-    expect(setup).not.toMatch(/@|admin_users|DROP TABLE|TRUNCATE|DELETE FROM/i)
+  it('keeps the same limits as shared/docs.ts', () => {
+    expect(schema).toContain('CREATE TABLE doc_topics (')
+    expect(schema).toContain('CREATE TABLE doc_pages (')
+    expect(schema).toContain(`CHECK (length(body) <= ${DOC_LIMITS.bodyChars})`)
+    expect(schema).toContain(`CHECK (length(title) BETWEEN 1 AND ${DOC_LIMITS.title})`)
+    expect(schema).toMatch(/topic_id TEXT NOT NULL REFERENCES doc_topics \(id\) ON DELETE CASCADE/)
   })
 })

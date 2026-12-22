@@ -4,7 +4,7 @@ import type { SkillHeading } from './skills'
  * Panha Docs (doc.<domain>): developer documentation in topics ("Flutter") made of pages
  * ("Introduction", "Installation"). Topics are grouped into sidebar sections ("Frameworks").
  *
- * Written in /admin -> Docs and stored in doc_topics / doc_pages (supabase_schema.sql, section 13);
+ * Written in /admin -> Docs and stored in D1's doc_topics / doc_pages (migrations/0001_init.sql);
  * server/utils/docs.ts serves the published ones. How to write them: DOCS.md.
  *
  * Shared by the server, the docs site and the admin editor, so all three check the same rules.

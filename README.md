@@ -64,10 +64,10 @@ This repository is my portfolio website.
 
 * ⚡ **Nuxt 4 + Vue 3 + Tailwind CSS**, clean light/dark design
 * 🤖 **AI assistant** chat powered by Google Gemini (with built-in fallback answers)
-* 📬 **Contact form** that saves to Supabase (read it in Admin → Messages)
-* ☁️ Deployed on **Cloudflare Workers** (static assets + server API)
+* 📬 **Contact form** that saves to the database (read it in Admin → Messages)
+* ☁️ Runs entirely on **Cloudflare**: Workers (static assets + server API), **D1** (database), **Workers KV** (uploaded images), sign-in with a password or GitHub
 * 🧩 **Skills Registry** on `skill.` + domain: browse, search and install Agent Skills for Claude Code, Codex, Cursor and more, with the [`panha-skills`](packages/cli/README.md) CLI (`npx panha-skills add nuxt-development`). Skills live in a GitHub repository ([packages/nhebpanha-skills](packages/nhebpanha-skills/README.md)); architecture, setup and deployment are in [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md)
-* 📚 **Panha Docs** on `doc.` + domain: my developer documentation (Flutter, Laravel, Nuxt, Dart, C++, SQL, PostgreSQL, Supabase, Git, Docker) with search, a table of contents and related pages. Topics and pages are written and published in **Admin → Docs** once the docs tables exist (section 13 of `supabase_schema.sql`); how to write them is in [DOCS.md](DOCS.md)
+* 📚 **Panha Docs** on `doc.` + domain: my developer documentation (Flutter, Laravel, Nuxt, Dart, C++, SQL, PostgreSQL, Supabase, Git, Docker) with search, a table of contents and related pages. Topics and pages are written and published in **Admin → Docs**; how to write them is in [DOCS.md](DOCS.md)
 * 🔒 All API keys stay on the server, never in the browser
 
 ### 📁 Project Structure
@@ -75,27 +75,34 @@ This repository is my portfolio website.
 ```text
 app/
   components/        # Header, Hero, About, Timeline, Portfolio, Skills, Blog, Contact, Footer, Chat
-  composables/       # useSupabase (projects & articles data), useScrollAnimate
+  composables/       # useAuth, useAdmin, usePortfolioData (projects & articles), useScrollAnimate
   assets/css/        # design tokens and shared styles
   pages/skills/      # Skills Registry pages (served at the root of skill.<domain>)
   pages/docs/        # docs site pages (served at the root of doc.<domain>; content from Admin → Docs)
 server/api/
   chat.post.ts       # AI chat endpoint (Gemini)
-  contact.post.ts    # contact form endpoint (saves to Supabase)
+  contact.post.ts    # contact form endpoint (saves to D1)
+  auth/              # sign-in: password, GitHub, session, sign-out
+  admin/             # dashboard API: tables, website sections, image upload (admins only)
+  site/              # public content for the website
+  me/                # a signed-in developer's favorites and installed skills
   skills/ registry/  # Skills Registry API (see SKILLS_REGISTRY.md)
   docs/              # docs site API: index, pages, search
+server/routes/media/ # uploaded images, served from Workers KV
+server/utils/        # db.ts (D1), auth.ts (sessions, passwords, GitHub), media.ts (images)
 shared/              # code shared by the site and the CLI (skill format, safe paths, agents)
 packages/
   cli/               # panha-skills, the npm CLI
   nhebpanha-skills/  # contents of the GitHub skills repository
 tests/               # vitest suite
 public/              # images, logo, robots.txt
-supabase_schema.sql  # database tables and policies
-wrangler.jsonc       # Cloudflare Workers config
+migrations/          # D1 database tables (SQLite)
+scripts/             # admin-password.mjs, supabase-to-cloudflare.mjs (one-time data copy)
+wrangler.jsonc       # Cloudflare Workers config (bindings DB, MEDIA, BROWSER)
 role_flutter.md      # spec for rebuilding this site in Flutter
 ```
 
-Most content (projects, articles) lives in `app/composables/useSupabase.ts`; experience is in `app/components/WorkTimeline.vue`.
+Content edited in `/admin` (projects, articles, experience, website sections) lives in D1; the built-in defaults shown until something is saved are in `shared/portfolio.ts` and `shared/siteContent.ts`.
 
 ## SEO and structured data
 
@@ -129,17 +136,20 @@ Requires **Node.js 22 or newer**.
 ```bash
 npm install
 cp .env.example .env   # then fill in your keys
+npm run db:migrate:local                          # create the tables in the local D1 (.wrangler/state)
+npm run admin:password -- you@example.com --local # an admin for http://localhost:3000/admin
 npm run dev            # http://localhost:3000
 ```
+
+`npm run dev` connects the `DB`, `MEDIA` and `BROWSER` bindings from `wrangler.jsonc` to local copies through wrangler. The local database and images live in `.wrangler/state` and are separate from production.
 
 ### 🔑 Environment Variables
 
 | Variable | Purpose |
 | --- | --- |
 | `NUXT_GEMINI_API_KEY` | Google Gemini key for the AI chat (optional, falls back to built-in answers) |
-| `NUXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NUXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon) key |
-| `NUXT_SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (server only) |
+| `NUXT_GITHUB_CLIENT_ID` | GitHub OAuth app for "Continue with GitHub" (optional; without it only the admin password works) |
+| `NUXT_GITHUB_CLIENT_SECRET` | Its client secret (server only) |
 | `NUXT_PUBLIC_SITE_URL` | Canonical English origin, e.g. `https://nhebpanha.cyou` (optional in development) |
 | `NUXT_PUBLIC_SKILLS_REPO` | GitHub repository with the installable skills (default `panhanheb/myskill`, `off` to disable) |
 | `NUXT_PUBLIC_SKILLS_BRANCH` | Its branch (default `main`) |
@@ -147,7 +157,22 @@ npm run dev            # http://localhost:3000
 | `NUXT_GITHUB_TOKEN` | Optional fine-grained token for that repository: read avoids GitHub's anonymous limit, write lets Admin publish skills (server only) |
 | `NUXT_GITHUB_WEBHOOK_SECRET` | Secret of the skills repository's push webhook (server only) |
 
-Never commit `.env`. For the database, run `supabase_schema.sql` in the Supabase SQL editor.
+Never commit `.env`.
+
+### 🗄️ Database, images and sign-in
+
+| What | Where | Commands |
+| --- | --- | --- |
+| Tables | Cloudflare D1 `panha` (binding `DB`), schema in `migrations/` | `npm run db:migrate` (production), `npm run db:migrate:local` |
+| Uploaded images | Workers KV `panha-media` (binding `MEDIA`), served at `/media/<key>` | — |
+| Admins | `admin_users` (email + PBKDF2 password hash) | `npm run admin:password -- you@example.com` (add `--local` for development) |
+| Sessions | `sessions`: an HttpOnly cookie per domain, only its SHA-256 is stored | — |
+
+`/admin` accepts the admin's email and password, or "Continue with GitHub" when one of the GitHub account's verified emails is in `admin_users`. On the skills site anyone can sign in with GitHub to keep favorites and installed skills.
+
+For GitHub sign-in, create a GitHub OAuth app (GitHub → Settings → Developer settings → OAuth Apps) with the callback URL `https://nhebpanha.cyou/api/auth/github/callback`. It also covers `km.`, `skill.` and `doc.`. Set `NUXT_GITHUB_CLIENT_ID` and `NUXT_GITHUB_CLIENT_SECRET` in the Worker's settings.
+
+**Moving from Supabase (once).** Put `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`, then run `npm run db:import -- --local` to try it on the local database, and `npm run db:import -- --remote` for production. It copies every table and the `media` bucket, rewrites image links to `/media/...`, keeps user ids so favorites stay with their owners, and is safe to run again. Passwords can't be copied: set one with `npm run admin:password`.
 
 ```bash
 npm test               # unit and end-to-end tests (registry, GitHub reader, CLI)
@@ -163,6 +188,7 @@ npx wrangler deploy    # deploys the "panha" Worker
 
 Cloudflare also builds and deploys automatically on every push to `main` (build command `npm run build`, deploy command `npx wrangler deploy`).
 Add the environment variables above under **Worker → Settings → Variables and Secrets**.
+Apply new files in `migrations/` with `npm run db:migrate` before deploying code that needs them.
 The Worker answers on every domain listed in `wrangler.jsonc` (`routes`): the portfolio, `km.`, `skill.` and `doc.`. Cloudflare creates the DNS records for custom domains on deploy, so the zone must be on the same Cloudflare account.
 Each page has one address: `www.nhebpanha.cyou` and plain `http://` requests get a permanent redirect (301) to `https://nhebpanha.cyou` or the same subdomain over https (`server/middleware/canonicalHost.ts`). The `www` route in `wrangler.jsonc` only brings www requests to the Worker. Static files (images, `/_nuxt/`) are served before that middleware and stay reachable on www; a Cloudflare Redirect Rule would cover them too.
 The `browser` binding (link-preview screenshots) needs no setup beyond `wrangler.jsonc`, but its `quickAction()` needs a `compatibility_date` of 2026-03-24 or later. Keep the date at least there.

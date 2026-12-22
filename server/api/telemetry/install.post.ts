@@ -5,7 +5,7 @@ import { SKILL_SLUG_PATTERN } from '#shared/skillFormat'
  * POST /api/telemetry/install -> the panha-skills CLI reports an install, anonymously:
  *   { "skills": ["flutter-development"], "agents": ["claude-code"], "cli": "1.0.0" }
  * No IP, path, machine or user data is stored: only the slug, the agent ids and the time
- * (supabase_schema.sql: skill_installs). Only skills in the official GitHub repository count.
+ * (the skill_installs table). Only skills in the official GitHub repository count.
  * Users opt out with DO_NOT_TRACK=1 or PANHA_SKILLS_TELEMETRY=0 (see packages/cli/README.md).
  */
 export default defineEventHandler(async (event) => {

@@ -61,7 +61,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useAdmin } from '~/composables/useAdmin'
-import type { ContactSubmission } from '~/composables/useSupabase'
+import type { ContactSubmission } from '#shared/portfolio'
 
 const emit = defineEmits<{ changed: [] }>()
 const { list, update, remove } = useAdmin()

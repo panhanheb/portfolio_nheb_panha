@@ -3,10 +3,15 @@
 **Project:** Nheb Panha Portfolio  
 **Feature:** Developer Skills Library & Registry  
 **Framework:** Nuxt 4 + Tailwind CSS  
-**Backend:** Nuxt Server API  
-**Database:** Supabase PostgreSQL  
-**Storage:** Supabase Storage  
+**Backend:** Nuxt Server API on Cloudflare Workers  
+**Database:** Cloudflare D1  
+**Storage:** Workers KV (images); skill files in GitHub and D1  
 **Content Format:** Markdown (`SKILL.md`)
+
+> This is the original design. The site first ran on Supabase and now runs on Cloudflare D1, Workers KV
+> and the Worker's own sign-in (password or GitHub). Where this document still says Supabase, RLS or
+> storage buckets, read D1, checks in the Worker, and KV. What is built, and how to run it, is in
+> [SKILLS_REGISTRY.md](SKILLS_REGISTRY.md).
 
 ---
 
@@ -39,10 +44,10 @@ flowchart LR
         Download["Markdown Download API"]:::backend
     end
 
-    subgraph Supabase ["Supabase Infrastructure"]
-        DB[("PostgreSQL Database")]:::database
-        Storage[("Storage: SKILL.md & Assets")]:::database
-        RLS["Row Level Security"]:::database
+    subgraph Cloudflare ["Cloudflare"]
+        DB[("D1 Database")]:::database
+        Storage[("Workers KV: images")]:::database
+        RLS["Session & admin checks in the Worker"]:::database
     end
 
     Developer --> Public
@@ -69,9 +74,9 @@ flowchart LR
 |---|---|
 | Nuxt 4 | Frontend application |
 | Tailwind CSS | UI styling |
-| Supabase Auth | Admin authentication |
-| Supabase PostgreSQL | Store skill metadata and versions |
-| Supabase Storage | Store Markdown files and images |
+| Worker sign-in (`server/utils/auth.ts`) | Admin password or GitHub; GitHub accounts for the skills site |
+| Cloudflare D1 | Store skill metadata, versions and their files |
+| Workers KV | Store uploaded images |
 | Nuxt Server API | Handle backend operations |
 | Markdown Renderer | Display SKILL.md content |
 | GitHub | Optional source-code synchronization |
@@ -466,8 +471,8 @@ All sensitive database operations should run through Nuxt Server API.
 
 - Authenticate all admin operations.
 - Verify admin permissions on the server.
-- Enable Supabase Row Level Security.
-- Never expose the Supabase service-role key.
+- Keep the database behind the Worker: the browser never talks to D1 directly.
+- Never expose secrets (GitHub token, OAuth client secret) to the browser.
 - Validate all API input.
 - Sanitize Markdown before rendering HTML.
 - Restrict public access to published skills.

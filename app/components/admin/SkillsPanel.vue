@@ -23,11 +23,11 @@
     <AdminGitHubRegistry ref="githubPanel" class="mt-6" :can-edit="!missing && !!data" @edit="editFromGitHub" />
 
     <h3 class="mt-10 font-semibold text-on-surface">Written in the dashboard</h3>
-    <p class="mt-0.5 text-sm text-on-surface-variant">Skills stored in Supabase. Use "Publish to GitHub" to make one installable with the CLI.</p>
+    <p class="mt-0.5 text-sm text-on-surface-variant">Skills stored in the site's database. Use "Publish to GitHub" to make one installable with the CLI.</p>
 
     <div v-if="loading && !data" class="mt-6 text-sm text-on-surface-variant">Loading…</div>
 
-    <!-- The registry tables aren't in Supabase yet -->
+    <!-- The registry tables aren't in D1 yet -->
     <div v-else-if="missing" class="card mt-6 p-6 sm:p-8">
       <div class="flex items-start gap-4">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
@@ -36,12 +36,11 @@
         <div class="min-w-0">
           <h3 class="font-semibold text-on-surface">Set up the skills registry</h3>
           <p class="mt-1 text-sm text-on-surface-variant">
-            The skills tables aren't in your Supabase project yet. Until they are, the skills site shows the
+            The skills tables aren't in the D1 database yet. Until they are, the skills site shows the
             <code class="font-mono">agent/*.md</code> files from the repository.
           </p>
           <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-on-surface">
-            <li>Open your Supabase project → <strong>SQL Editor</strong>.</li>
-            <li>Run section <strong>10. Skills registry</strong> of <code class="font-mono">supabase_schema.sql</code> (running the whole file is safe too).</li>
+            <li>In the project folder, run <code class="font-mono">npm run db:migrate</code> (<code class="font-mono">npm run db:migrate:local</code> for the dev server).</li>
             <li>Come back and click <strong>Check again</strong>, then import the bundled skills.</li>
           </ol>
           <button class="btn-primary mt-5" :disabled="loading" @click="load">
@@ -382,7 +381,7 @@ const load = async () => {
     data.value = await api.manage()
     missing.value = false
   } catch (e: any) {
-    missing.value = e instanceof SkillApiError && e.code === 'registry_missing'
+    missing.value = e instanceof SkillApiError && e.code === 'missing_table'
     if (!missing.value) loadError.value = e.message
   } finally {
     loading.value = false

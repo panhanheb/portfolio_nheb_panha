@@ -159,11 +159,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
-import { useSupabase, type ProjectItem } from '~/composables/useSupabase'
+import { usePortfolioData } from '~/composables/usePortfolioData'
+import type { ProjectItem } from '#shared/portfolio'
 import { useI18n } from '~/composables/useI18n'
 
 const { sectionRef, isVisible } = useScrollAnimate(0.05)
-const { fetchProjects } = useSupabase()
+const { fetchProjects } = usePortfolioData()
 const { t } = useI18n()
 
 const projectsList = ref<ProjectItem[]>([])

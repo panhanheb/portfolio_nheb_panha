@@ -1,11 +1,10 @@
 import { watch } from 'vue'
 import { SKILL_NAME_PATTERN } from '#shared/skillPath'
 import { useSkillsAuth } from '~/composables/useSkillsAuth'
-import { useSupabase } from '~/composables/useSupabase'
 
 /**
  * Favorite skills. Always kept in this browser (localStorage), so they work without an
- * account; when signed in they're also saved to the account (public.skill_favorites) and the
+ * account; when signed in they're also saved to the account (skill_favorites, through /api/me/favorites) and the
  * two lists are merged on sign-in.
  *   const { favorites, isFavorite, toggle, init } = useSkillFavorites()
  */
@@ -27,7 +26,6 @@ const writeLocal = (slugs: string[]) => {
 }
 
 export const useSkillFavorites = () => {
-  const { getClient } = useSupabase()
   const auth = useSkillsAuth()
   /** Newest first. */
   const favorites = useState<string[]>('skill-favorites', () => [])
@@ -42,23 +40,19 @@ export const useSkillFavorites = () => {
 
   /** Merge this browser's favorites into the account's, then use the account's list. */
   const sync = async () => {
-    const client = getClient()
-    if (!client || !auth.user.value) {
+    if (!auth.user.value) {
       synced.value = false
       return
     }
-    const { data, error } = await client.from('skill_favorites').select('slug, created_at').order('created_at', { ascending: false })
-    if (error) {
+    try {
+      const remote = (await $fetch<{ slug: string }[]>('/api/me/favorites')).map(r => r.slug)
+      const missing = favorites.value.filter(s => !remote.includes(s))
+      if (missing.length) await $fetch('/api/me/favorites', { method: 'POST', body: { slugs: missing } })
+      set([...favorites.value.filter(s => missing.includes(s)), ...remote])
+      synced.value = true
+    } catch {
       synced.value = false
-      return
     }
-    const remote = (data ?? []).map(r => r.slug as string)
-    const missing = favorites.value.filter(s => !remote.includes(s))
-    if (missing.length) {
-      await client.from('skill_favorites').upsert(missing.map(slug => ({ slug })), { onConflict: 'user_id,slug', ignoreDuplicates: true })
-    }
-    set([...favorites.value.filter(s => missing.includes(s)), ...remote])
-    synced.value = true
   }
 
   const init = async () => {
@@ -83,12 +77,11 @@ export const useSkillFavorites = () => {
     if (!SKILL_NAME_PATTERN.test(slug)) return false
     const adding = !isFavorite(slug)
     set(adding ? [slug, ...favorites.value] : favorites.value.filter(s => s !== slug))
-    const client = getClient()
-    if (client && auth.user.value) {
-      const { error } = adding
-        ? await client.from('skill_favorites').upsert({ slug }, { onConflict: 'user_id,slug', ignoreDuplicates: true })
-        : await client.from('skill_favorites').delete().eq('slug', slug)
-      if (error) synced.value = false
+    if (auth.user.value) {
+      const request = adding
+        ? $fetch('/api/me/favorites', { method: 'POST', body: { slugs: [slug] } })
+        : $fetch(`/api/me/favorites/${encodeURIComponent(slug)}`, { method: 'DELETE' })
+      await request.catch(() => { synced.value = false })
     }
     return adding
   }

@@ -3,26 +3,29 @@
  * categories, the known tags, and which of the repo's agent/*.md files are imported yet.
  */
 export default defineEventHandler(async (event) => {
-  const { client } = await requireSkillAdmin(event)
-  const [skills, categories, tags, counts] = await Promise.all([
-    client.from('skills').select('*').order('updated_at', { ascending: false }),
-    client.from('skill_categories').select('*').order('sort_order').order('name'),
-    client.from('skill_tags').select('name').order('name'),
-    client.rpc('skill_download_counts'),
-  ])
-  for (const res of [skills, categories, tags, counts]) if (res.error) failWith(res.error)
+  const { db } = await requireSkillAdmin(event)
+  let skills: any[], categories: any[], tags: any[], counts: any[]
+  try {
+    ;[skills = [], categories = [], tags = [], counts = []] = (await db.batch([
+      sql(db, 'SELECT * FROM skills ORDER BY updated_at DESC'),
+      sql(db, 'SELECT * FROM skill_categories ORDER BY sort_order, name'),
+      sql(db, 'SELECT name FROM skill_tags ORDER BY name'),
+      sql(db, 'SELECT skill_id, count(*) AS downloads FROM skill_downloads GROUP BY skill_id'),
+    ])).map(r => r.results ?? [])
+  } catch (e) {
+    return failWith(e)
+  }
 
-  const rows = (counts.data ?? []) as { skill_id: string; downloads: number | string }[]
-  const downloads = new Map<string, number>(rows.map(c => [c.skill_id, Number(c.downloads)]))
+  const downloads = new Map<string, number>(counts.map(c => [c.skill_id as string, Number(c.downloads)]))
   const perCategory = new Map<string, number>()
-  for (const s of skills.data ?? []) if (s.category_id) perCategory.set(s.category_id, (perCategory.get(s.category_id) ?? 0) + 1)
-  const slugs = new Set((skills.data ?? []).map((s: any) => s.slug as string))
+  for (const s of skills) if (s.category_id) perCategory.set(s.category_id, (perCategory.get(s.category_id) ?? 0) + 1)
+  const slugs = new Set(skills.map(s => s.slug as string))
 
   setHeader(event, 'cache-control', 'no-store')
   return {
-    skills: (skills.data ?? []).map((s: any) => toAdminSkill(s, downloads.get(s.id) ?? 0)),
-    categories: (categories.data ?? []).map((c: any) => toAdminCategory(c, perCategory.get(c.id) ?? 0)),
-    tags: (tags.data ?? []).map((t: any) => t.name as string),
+    skills: skills.map(s => toAdminSkill(s, downloads.get(s.id) ?? 0)),
+    categories: categories.map(c => toAdminCategory(c, perCategory.get(c.id) ?? 0)),
+    tags: tags.map(t => t.name as string),
     bundled: (await readBundledSkills()).map(b => ({ slug: b.slug, title: b.title, imported: slugs.has(b.slug) })),
   }
 })

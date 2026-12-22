@@ -1,10 +1,13 @@
 /** POST /api/skills/categories (admin) -> create a category. */
 export default defineEventHandler(async (event) => {
-  const { client } = await requireSkillAdmin(event)
+  const { db } = await requireSkillAdmin(event)
   const row = await readCategoryInput(event)
-  const { data, error } = await client.from('skill_categories').insert(row).select('*').single()
-  if (error) failWith(error, 'A category with this name already exists.')
+  const saved = await firstRow(
+    db,
+    'INSERT INTO skill_categories (id, name, slug, description, sort_order) VALUES (?, ?, ?, ?, ?) RETURNING *',
+    newId(), row.name, row.slug, row.description, row.sort_order,
+  ).catch(e => failWith(e, 'A category with this name already exists.'))
   invalidateRegistry()
   setResponseStatus(event, 201)
-  return toAdminCategory(data)
+  return toAdminCategory(saved)
 })

@@ -3,7 +3,7 @@ import { SKILL_LIMITS, isTextSkillPath, unsafeSkillPath } from './skillPath'
 /*
  * Extra files of a skill written in /admin: reference documents (references/*.md), examples and
  * other text files that sit next to SKILL.md in the skill's folder. They are stored with the
- * skill in Supabase (skills.files, supabase_schema.sql section 12), kept in each version's
+ * skill in D1 (skills.files, migrations/0001_init.sql), kept in each version's
  * snapshot, served on the skill's page, and committed next to SKILL.md by "Publish to GitHub",
  * so the CLI installs them. The editor and the server run the same checks.
  *

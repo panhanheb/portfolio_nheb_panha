@@ -10,9 +10,8 @@ export default defineEventHandler(async (event) => {
   const body = ((await readBody(event).catch(() => null)) ?? {}) as { slugs?: unknown }
   const wanted = Array.isArray(body.slugs) ? new Set(body.slugs.map(String)) : null
 
-  const { data: existing, error } = await ctx.client.from('skills').select('slug')
-  if (error) failWith(error)
-  const taken = new Set((existing ?? []).map((s: any) => s.slug as string))
+  const existing = await allRows<{ slug: string }>(ctx.db, 'SELECT slug FROM skills').catch(e => failWith(e))
+  const taken = new Set(existing.map(s => s.slug))
 
   const imported: { slug: string; status: 'published' | 'draft' }[] = []
   const skipped: { slug: string; reason: string }[] = []
@@ -27,7 +26,7 @@ export default defineEventHandler(async (event) => {
       title: b.title,
       slug: b.slug,
       description: b.description,
-      categoryId: b.category ? await ensureCategory(ctx.client, b.category) : null,
+      categoryId: b.category ? await ensureCategory(ctx.db, b.category) : null,
       content: b.body,
       files: [],
       version: b.version,
