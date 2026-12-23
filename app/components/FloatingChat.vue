@@ -46,13 +46,29 @@
               <span class="rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">{{ t('chat.live') }}</span>
             </span>
             <span v-else class="bubble-label">
-              {{ msg.role === 'user' ? t('chat.you') : t('chat.assistantShort') }}
+              {{ msg.role === 'user' ? t('chat.you') : t('chat.assistantShort', { name: ownerName }) }}
             </span>
             <div :class="[
               'bubble text-xs leading-relaxed shadow-sm whitespace-pre-line',
               msg.role === 'user' ? 'bubble-user' : msg.role === 'admin' ? 'bubble-admin' : 'bubble-bot'
             ]">
-              {{ msg.content }}
+              <!-- Links in replies become real links; the text is never parsed as HTML. -->
+              <template v-if="msg.role === 'user'">{{ msg.content }}</template>
+              <template v-else>
+                <template v-for="(part, i) in splitChatLinks(msg.content)" :key="i">
+                  <a v-if="part.href" :href="part.href" class="chat-link"
+                     v-bind="isExternal(part.href) ? { target: '_blank', rel: 'noopener noreferrer' } : {}">{{ part.text }}</a>
+                  <template v-else>{{ part.text }}</template>
+                </template>
+              </template>
+            </div>
+            <!-- Follow-up questions under the latest reply: tap to ask. -->
+            <div v-if="msg.suggestions?.length && index === displayMessages.length - 1 && !isTyping"
+                 class="mt-2 flex max-w-[85%] flex-wrap gap-1.5" role="group" :aria-label="t('chat.followUps')">
+              <button v-for="q in msg.suggestions" :key="q" type="button" @click="sendQuick({ question: q })"
+                      class="glass-chip rounded-full px-3 py-1 text-left text-xs font-medium text-on-surface-variant transition-colors hover:border-primary/50 hover:text-on-surface">
+                {{ q }}
+              </button>
             </div>
           </div>
           </TransitionGroup>
@@ -60,7 +76,7 @@
           <!-- Typing Indicator -->
           <Transition name="msg">
           <div v-if="isTyping" class="flex flex-col items-start">
-            <span class="bubble-label">{{ t('chat.assistantShort') }}</span>
+            <span class="bubble-label">{{ t('chat.assistantShort', { name: ownerName }) }}</span>
             <div class="bubble bubble-bot flex gap-1.5 shadow-sm">
               <span class="dot-bounce" style="animation-delay: 0s"></span>
               <span class="dot-bounce" style="animation-delay: 0.18s"></span>
@@ -122,8 +138,14 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
 import { useSupabase } from '~/composables/useSupabase'
+import { splitChatLinks } from '#shared/chatLinks'
 
 const isOpen = ref(false)
+// Links to this site's own pages open in place (a #section scrolls); others open in a new tab.
+const isExternal = (href) => {
+  if (!href.startsWith('http')) return false
+  try { return new URL(href).origin !== window.location.origin } catch { return true }
+}
 const input = ref('')
 const isTyping = ref(false)
 const messageContainer = ref(null)
@@ -234,7 +256,11 @@ const handleSend = async () => {
       body: { prompt, history, sessionId: sessionId.value }
     })
 
-    messages.value.push({ role: 'assistant', content: data.responseText })
+    // Up to three follow-up questions, shown as buttons under the reply.
+    const suggestions = Array.isArray(data.suggestions)
+      ? data.suggestions.filter(q => typeof q === 'string' && q.trim()).slice(0, 3)
+      : []
+    messages.value.push({ role: 'assistant', content: data.responseText, suggestions })
   } catch {
     messages.value.push({ role: 'assistant', content: t('chat.error') })
   } finally {
@@ -347,6 +373,17 @@ watch(isOpen, (open) => {
   background: rgb(255 255 255 / 0.06);
   border-color: rgb(255 255 255 / 0.1);
 }
+
+/* Links in replies: accent colour, and long URLs wrap instead of widening the bubble. */
+.chat-link {
+  color: rgb(var(--accent-rgb));
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.chat-link:hover { text-decoration-thickness: 2px; }
 
 /* Live reply from the owner: green tint so it stands out from the AI. */
 .bubble-admin {

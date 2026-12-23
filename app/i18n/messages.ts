@@ -162,7 +162,8 @@ const en = {
     newMessages: '{n} new message(s)',
     status: 'AI assistant · usually instant',
     statusOwner: 'AI assistant · {name} is here too',
-    assistantShort: 'Assistant',
+    assistantShort: '{name} AI',
+    followUps: 'Suggested questions',
     inputPlaceholder: 'Ask about skills, projects or availability',
     openShort: 'Open chat assistant'
   }
@@ -325,7 +326,8 @@ const km: Messages = {
     newMessages: 'សារថ្មី {n}',
     status: 'ជំនួយការ AI · ឆ្លើយតបភ្លាមៗ',
     statusOwner: 'ជំនួយការ AI · {name} ក៏នៅទីនេះដែរ',
-    assistantShort: 'ជំនួយការ',
+    assistantShort: '{name} AI',
+    followUps: 'សំណួរដែលអាចសួរបន្ត',
     inputPlaceholder: 'សួរអំពីជំនាញ គម្រោង ឬការទទួលការងារ',
     openShort: 'បើកជំនួយការជជែក'
   }

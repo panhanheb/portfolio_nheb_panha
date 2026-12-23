@@ -9,8 +9,8 @@ import type { H3Event } from 'h3'
  * once they are used up and the chat falls back to built-in answers until the reset.
  *   SEA-LION v4 27B: 31,876 neurons per million input tokens, 50,488 per million output.
  *   Gemma 4 26B:      9,091 neurons per million input tokens, 27,273 per million output.
- * A reply sends the whole portfolio as context (a few thousand tokens), so SEA-LION gives
- * roughly 80 replies a day for free and Gemma 4 about three times as many.
+ * A reply sends the rules, a short profile and only the portfolio parts that match the question
+ * (server/utils/chatKnowledge.ts), so each reply costs fewer input tokens than the whole portfolio.
  * Choose the model with NUXT_WORKERS_AI_MODEL; the defaults below are tried after it.
  */
 
@@ -49,13 +49,14 @@ export const askWorkersAi = async (
   messages: AiChatMessage[],
   models: string[] = WORKERS_AI_MODELS,
   timeoutMs = 20_000,
+  maxTokens = 300,
 ): Promise<{ text: string; model: string; error: string }> => {
   let error = 'Workers AI: no model to try'
   for (const model of models) {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const out = await Promise.race([
-        ai.run(model, workersAiInputs(model, messages)),
+        ai.run(model, workersAiInputs(model, messages, maxTokens)),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error(`no reply within ${timeoutMs / 1000}s`)), timeoutMs)
         }),
