@@ -23,7 +23,7 @@ export interface GlobeControlOptions {
 }
 
 /** Above this, a flick is clamped (radians per second). */
-const MAX_SPIN = 7
+const MAX_SPIN = 4
 /** A drag released after the pointer rested this long has no inertia (milliseconds). */
 const REST_MS = 90
 

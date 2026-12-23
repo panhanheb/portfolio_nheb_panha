@@ -1,6 +1,9 @@
 // Types for the particle globe (components/backgrounds/ParticleGlobe.client.vue).
 
-export type { DeviceTier, ParticleState as GlobeState } from './particle.types'
+import type { ParticleState } from './particle.types'
+
+/** Same states as the particle background: idle, loading, running, paused, static, fallback. */
+export type GlobeState = ParticleState
 
 /** What each particle is; stored in aSeed.w and read by the vertex shader. */
 export const GlobeKind = {

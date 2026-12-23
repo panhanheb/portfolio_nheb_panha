@@ -1,6 +1,7 @@
 // Settings for the particle globe (components/backgrounds/ParticleGlobe.client.vue). The
 // component's props override `globeConfig`; the rest is tuned here.
-import type { DeviceTier, GlobeConfig } from '../types/globe.types'
+import type { GlobeConfig } from '../types/globe.types'
+import type { DeviceTier } from '../types/particle.types'
 import { performanceConfig } from './particle.config'
 
 export const globeConfig: GlobeConfig = {
@@ -41,8 +42,8 @@ export const globeTierFactor: Record<DeviceTier, number> = {
 
 /** Share of the particles of each kind. Land takes the rest. */
 export const globeMix = {
-  ocean: 0.12,
-  drifter: 0.035,
+  ocean: 0.14,
+  drifter: 0.025,
   haze: 0.04,
 }
 
@@ -79,7 +80,7 @@ export const globeControls = {
 export const globeCamera = {
   fov: 32,
   /** The frame fits this many globe radii from the center (room for the atmosphere). */
-  fit: 1.42,
+  fit: 1.32,
   /** Elevation: the camera looks from a little above the equator, in radians. */
   pitch: 0.28,
   /** Slow drift of the camera, in globe radii, and the breathing zoom. */

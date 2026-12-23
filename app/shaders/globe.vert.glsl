@@ -103,17 +103,17 @@ void main() {
   float alpha;
   vec3 color;
   if (coast) {
-    size = 1.05;
-    alpha = 0.95;
-    color = mix(uLand, uHighlight, 0.5);
+    size = 1.0;
+    alpha = 0.7;
+    color = mix(uLand, uHighlight, 0.45) * (0.75 + aSeed.y * 0.25);
   } else if (ocean) {
     size = 0.7;
-    alpha = 0.2 + aSeed.y * 0.15;
+    alpha = 0.14 + aSeed.y * 0.12;
     color = uOcean;
   } else if (surface) {
-    size = 0.95;
-    alpha = 0.8;
-    color = mix(uLand * 0.55, uLand, aSeed.y);
+    size = 0.9;
+    alpha = 0.45;
+    color = uLand * (0.3 + 0.7 * aSeed.y);
   } else if (drifter) {
     size = 0.85;
     alpha = 0.25 + 0.75 * aSeed.y;
@@ -124,8 +124,10 @@ void main() {
     color = uOcean;
   }
 
-  float light = surface ? 0.2 + 0.8 * day : 0.45 + 0.55 * day;
+  float light = surface ? 0.12 + 0.88 * day : 0.4 + 0.6 * day;
   float bright = light * twinkle + rim * (surface ? 0.35 : 0.15) + ring * 0.7 * uWave + sparkle * 0.9;
+  // Ocean particles brighten toward the limb, so the outline stays round over open water.
+  if (ocean) alpha *= 1.0 + rim * 2.5;
   // The far side shows through only faintly: no solid sphere, yet the globe still reads as round.
   alpha *= surface ? mix(0.1, 1.0, front) : mix(0.35, 1.0, front);
 

@@ -6,7 +6,8 @@
 // loop reads the values it animates. The continuous motion is periodic, so it never jumps.
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { gsap as Gsap } from 'gsap'
-import type { DeviceTier, GlobeConfig, GlobeFrame, GlobeState } from '../../types/globe.types'
+import type { GlobeConfig, GlobeFrame, GlobeState } from '../../types/globe.types'
+import type { DeviceTier } from '../../types/particle.types'
 import { globeDensity, globePerformance, globeTierFactor, globeTiming } from '../../config/globe.config'
 import { clamp } from '../../utils/particles/math'
 import type * as GlobeModule from '../../utils/globe/renderer'

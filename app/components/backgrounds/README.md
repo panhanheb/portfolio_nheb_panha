@@ -5,6 +5,8 @@ three.js and GLSL shaders. It fills its positioned parent, is decorative (`aria-
 takes pointer events. The home hero (`components/HeroSection.vue`) and the skill map
 (`components/SkillMap.vue`) use it.
 
+The particle globe in this folder, `ParticleGlobe.client.vue`, is documented in [GLOBE.md](GLOBE.md).
+
 ```vue
 <section class="relative isolate overflow-hidden bg-black">
   <BackgroundsOrganicParticleBackground particle-style="morph" :focus="[0.55, 0]" class="-z-10" />

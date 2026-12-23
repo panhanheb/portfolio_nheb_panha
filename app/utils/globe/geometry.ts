@@ -14,7 +14,9 @@ const DEG = Math.PI / 180
 const STREAMS = 7
 const TRAINS_PER_STREAM = 4
 /** Length of a drifter train, in radians along its orbit. */
-const TRAIN_LENGTH = 0.38
+const TRAIN_LENGTH = 0.2
+/** Each particle of a train orbits a slightly different axis, so a train is a soft streak, not a line. */
+const TRAIN_SPREAD = 0.018
 
 type Vec3 = [number, number, number]
 
@@ -70,9 +72,18 @@ export function generateGlobe(count: number, seed: number, mask: LandMask, mix: 
   }
 
   const put = (i: number, dir: Vec3, radius: number, axis: Vec3, sx: number, sy: number, sz: number, kind: GlobeKind) => {
-    positions.set([dir[0] * radius, dir[1] * radius, dir[2] * radius], i * 3)
-    seeds.set([sx, sy, sz, kind], i * 4)
-    axes.set(axis, i * 3)
+    const p = i * 3
+    const q = i * 4
+    positions[p] = dir[0] * radius
+    positions[p + 1] = dir[1] * radius
+    positions[p + 2] = dir[2] * radius
+    axes[p] = axis[0]
+    axes[p + 1] = axis[1]
+    axes[p + 2] = axis[2]
+    seeds[q] = sx
+    seeds[q + 1] = sy
+    seeds[q + 2] = sz
+    seeds[q + 3] = kind
   }
   const tangent = (dir: Vec3): Vec3 => normalize(cross(dir, onSphere(random)))
 
@@ -100,8 +111,13 @@ export function generateGlobe(count: number, seed: number, mask: LandMask, mix: 
         const c = Math.cos(angle)
         const sn = Math.sin(angle)
         const dir: Vec3 = [e1[0] * c + e2[0] * sn, e1[1] * c + e2[1] * sn, e1[2] * c + e2[2] * sn]
+        // Tilt the particle's orbit a little around the train's direction of travel.
+        const ahead = normalize(cross(stream.axis, dir))
+        const tilt = (random() - 0.5) * 2 * TRAIN_SPREAD
+        const axis = normalize([stream.axis[0] + ahead[0] * tilt, stream.axis[1] + ahead[1] * tilt, stream.axis[2] + ahead[2] * tilt])
+        const onOrbit = normalize(cross(cross(axis, dir), axis))
         // The whole train shares one speed (aSeed.z), so it keeps together.
-        put(i, dir, stream.altitude + (random() - 0.5) * 0.004, stream.axis, random() * 0.6, 1 - along, stream.speed, GlobeKind.drifter)
+        put(i, onOrbit, stream.altitude + (random() - 0.5) * 0.006, axis, random() * 0.6, Math.pow(1 - along, 1.5), stream.speed, GlobeKind.drifter)
       } else {
         const dir = onSphere(random)
         put(i, dir, 1.012 + random() * 0.04, tangent(dir), random() * 0.6, 0.35 + random() * 0.4, random(), GlobeKind.drifter)

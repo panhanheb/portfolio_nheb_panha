@@ -192,7 +192,9 @@ export function createGlobeRenderer(stage: HTMLElement, options: GlobeRendererOp
     outlinePx = (outline / (distance * tanHalf)) * (height / 2)
     uniforms.uSizeScale.value = ratio * Math.pow((outlinePx * 2) / 500, 0.6)
     uniforms.uMaxSize.value = 24 * ratio
-    uniforms.uDensity.value = clamp(Math.sqrt(REFERENCE_COUNT / drawCount), 0.75, 1.7)
+    // Fewer particles are drawn a little larger, but not enough to fill the same area: a
+    // sparser globe looks finer than one of coarse dots.
+    uniforms.uDensity.value = clamp(Math.pow(REFERENCE_COUNT / drawCount, 0.35), 0.8, 1.45)
     atmosphereUniforms.uRim.value = outline
   }
 
