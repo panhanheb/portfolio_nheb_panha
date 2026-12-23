@@ -171,7 +171,7 @@ onBeforeUnmount(() => clearTimeout(autoReveal))
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-:global(.dark) .profile-reveal {
+.dark .profile-reveal {
   --ring-alpha: 0.22;
 }
 .profile-reveal.is-interactive {
@@ -220,7 +220,7 @@ onBeforeUnmount(() => clearTimeout(autoReveal))
   background: rgb(var(--bg-rgb) / 0.12);
   transition: opacity 0.6s ease;
 }
-:global(.dark) .profile-reveal__wash {
+.dark .profile-reveal__wash {
   background: rgb(var(--bg-rgb) / 0.24);
 }
 .is-revealed .profile-reveal__wash {

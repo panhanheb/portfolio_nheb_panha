@@ -362,7 +362,7 @@ onBeforeUnmount(() => {
   mask-image: linear-gradient(to bottom, #000 72%, transparent 98%);
   will-change: transform;
 }
-:global(.dark) .pa-turn {
+.dark .pa-turn {
   filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.35)) drop-shadow(0 4px 8px rgb(0 0 0 / 0.5));
 }
 .is-on-dark .pa-turn {

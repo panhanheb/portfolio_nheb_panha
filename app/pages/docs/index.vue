@@ -1,7 +1,7 @@
 <template>
   <div class="mx-auto w-full max-w-6xl">
     <!-- Spec sheet -->
-    <section class="docs-in grid gap-10 border-b border-dashed border-line pb-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:items-end">
+    <section class="docs-in grid gap-10 border-b border-dashed border-line pb-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:items-center">
       <div>
         <p class="docs-label">// manual<template v-if="rev"> · rev {{ rev }}</template></p>
         <h1 class="mt-4 text-5xl font-semibold tracking-tight text-on-surface sm:text-6xl">Panha Docs</h1>
@@ -25,7 +25,13 @@
           </button>
         </p>
       </div>
-      <DocsQuickstart />
+      <!-- Always dark, like the quickstart docked under it: the particle globe (drag turns it) -->
+      <div class="flex flex-col">
+        <div class="dark bracketed relative aspect-[5/4] border border-zinc-800 bg-black sm:aspect-[16/10] xl:aspect-square">
+          <BackgroundsParticleGlobe />
+        </div>
+        <DocsQuickstart class="-mt-px" />
+      </div>
     </section>
 
     <!-- Loading / error -->
