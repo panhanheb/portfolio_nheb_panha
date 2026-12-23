@@ -20,6 +20,19 @@
   >
     <div class="map-backdrop" aria-hidden="true">
       <span class="bd-glow" />
+      <!-- An organic particle sphere around your photo (the home hero's background, smaller).
+           Two-column layout only: on phones the map is a list. -->
+      <BackgroundsOrganicParticleBackground
+        v-if="wide"
+        particle-style="sphere"
+        background="transparent"
+        :color="isDark ? '#E5E7EB' : '#334155'"
+        :blend="isDark ? 'additive' : 'normal'"
+        :opacity="isDark ? 0.75 : 0.45"
+        :particle-count="5000"
+        :scale="1.15"
+        :focus="particleFocus"
+      />
     </div>
 
     <svg
@@ -154,6 +167,18 @@ const active = ref(-1)
 const hovered = ref<number | null>(null)
 
 const flowing = computed(() => shown.value && !reduced.value)
+
+/** The site theme: light particles that glow on dark, darker plain ones on light. */
+const isDark = ref(false)
+/** Centers the particle sphere on your photo, in the backdrop's -1..1 coordinates. */
+const particleFocus = computed<[number, number]>(() => {
+  const h = hub.value
+  const b = box.value
+  if (!h || !b.width || !b.height) return [0, 0]
+  const pad = 12 // the backdrop reaches 0.75rem past the map on each side
+  const round = (v: number) => Math.round(v * 1000) / 1000
+  return [round(((h.x + pad) / (b.width + pad * 2)) * 2 - 1), round(1 - (h.y / b.height) * 2)]
+})
 const sparkBegin = (i: number, k: number, dur: number) => `${(i * 0.35 + (k - 1) * (dur / 2)).toFixed(2)}s`
 
 // Only a mouse holds a group: a tap has no "leave", so it would stop the cycle for good.
@@ -242,8 +267,16 @@ const onMotionChange = () => {
 const onWideChange = () => {
   wide.value = !!wideQuery?.matches
 }
+// The theme toggle sets `dark` on <html>; follow it.
+let themeObserver: MutationObserver | undefined
+const onThemeChange = () => {
+  isDark.value = document.documentElement.classList.contains('dark')
+}
 
 onMounted(() => {
+  onThemeChange()
+  themeObserver = new MutationObserver(onThemeChange)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   onMotionChange()
   motionQuery.addEventListener('change', onMotionChange)
@@ -274,6 +307,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   resizer?.disconnect()
   observer?.disconnect()
+  themeObserver?.disconnect()
   motionQuery?.removeEventListener('change', onMotionChange)
   wideQuery?.removeEventListener('change', onWideChange)
 })

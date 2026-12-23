@@ -1,12 +1,18 @@
 <template>
-  <section id="hero" class="hero relative overflow-hidden pt-32 pb-20 md:pt-40 md:pb-28">
+  <!-- Always dark (`dark` scopes the dark colors to the hero): white particles on black. -->
+  <section id="hero" class="hero dark relative isolate overflow-hidden bg-black pt-32 pb-20 text-on-surface md:pt-40 md:pb-28">
     <!--
-      Backdrop: one static layer of plain gradients. No `filter: blur()` and no huge blurred
-      element, so nothing expensive has to be repainted while the page scrolls.
+      Backdrop: an organic particle field in WebGL; three.js loads after the page is up. It stops
+      while the hero is off screen, shows one still frame with reduced motion, and falls back to a
+      static glow without WebGL. The scrim keeps the intro readable on top of it.
     -->
-    <div aria-hidden="true" class="hero-backdrop pointer-events-none absolute inset-0 -z-10"></div>
-    <!-- Interactive layer on top: crossing marks, cursor crosshair, streaks along the grid. -->
-    <HeroGrid />
+    <BackgroundsOrganicParticleBackground
+      particle-style="morph"
+      :focus="particleFocus"
+      :scale="1.3"
+      class="hero-particles -z-10"
+    />
+    <div aria-hidden="true" class="hero-scrim pointer-events-none absolute inset-0 -z-10"></div>
 
     <div class="container-page grid items-center gap-14 lg:grid-cols-12 lg:gap-10">
       <!-- Intro: each line eases in on first paint with a short stagger (pure CSS, no JS wait). -->
@@ -93,6 +99,9 @@ import { useI18n } from '~/composables/useI18n'
 const { content: c } = useSiteContent()
 const { t } = useI18n()
 
+// The particle formation surrounds the portrait on wide screens (it centers on tall ones).
+const particleFocus: [number, number] = [0.42, 0]
+
 const scrollTo = (href: string, e: Event) => {
   e.preventDefault()
   const target = document.querySelector(href)
@@ -107,6 +116,22 @@ const scrollTo = (href: string, e: Event) => {
   contain: paint;
 }
 
-/* .hero-backdrop and .hero-in live in main.css (the skills site uses them too).
+/* The particle field fades out toward the bottom edge, into the next section. */
+.hero-particles {
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+
+/* Darkens the field behind the text: evenly on small screens, from the left on wide ones. */
+.hero-scrim {
+  background: rgb(0 0 0 / 0.55);
+}
+@media (min-width: 1024px) {
+  .hero-scrim {
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.7) 0%, rgb(0 0 0 / 0.35) 40%, transparent 62%);
+  }
+}
+
+/* .hero-in lives in main.css (the skills site uses it too).
    The portrait's own entrance lives in portfolio/ProfileImageReveal.vue. */
 </style>
