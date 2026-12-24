@@ -11,7 +11,12 @@
       <!-- Brand -->
       <div>
         <a :href="homeHref" class="flex items-center gap-3">
-          <SeasonalLogo surface="dark" decorative class="h-12 w-12 rounded-xl bg-zinc-900 p-1.5 ring-1 ring-line" />
+          <!-- Libraries.dev Metal: a liquid-metal frame around the logo tile. The tile is dark in
+               both themes (the mark is white), so the metal keeps its dark tuning and the tile's
+               own colour; without WebGL2 the tile shows as it was. -->
+          <MetalFx class="footer-logo" theme="dark" :ring-css-px="2">
+            <SeasonalLogo surface="dark" decorative class="h-12 w-12 rounded-xl bg-zinc-900 p-1.5 ring-1 ring-line" />
+          </MetalFx>
           <span>
             <span class="block text-2xl font-bold tracking-tight text-on-surface">{{ firstName }} <span class="text-primary">{{ lastName }}</span></span>
             <span class="block text-sm text-on-surface-variant">{{ c.profile.role }}</span>
@@ -20,17 +25,22 @@
         <p class="mt-5 max-w-xs text-[15px] leading-relaxed text-on-surface-variant">
           {{ c.footer.tagline }}
         </p>
-        <ul class="mt-6 flex flex-wrap gap-2">
-          <li v-for="social in socialLinks" :key="social.name">
-            <a
-              :href="social.href"
-              :target="social.href.startsWith('http') ? '_blank' : undefined"
-              rel="noopener noreferrer"
-              :aria-label="social.name"
-              class="flex h-11 w-11 items-center justify-center lg:h-10 lg:w-10 rounded-full border border-line bg-background text-on-surface-variant transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary"
-            >
-              <Icon :name="social.icon" class="text-xl" />
-            </a>
+        <!-- Libraries.dev Metal: each social button is a liquid-metal circle. The metal draws
+             the ring and surface (its own border and fill only show without WebGL2), so the
+             hover lift sits on the list item, which carries the metal with the icon. -->
+        <ul class="footer-social mt-6 flex flex-wrap gap-2">
+          <li v-for="social in socialLinks" :key="social.name" class="transition-transform hover:-translate-y-0.5">
+            <MetalFx variant="circle" inner-shadow>
+              <a
+                :href="social.href"
+                :target="social.href.startsWith('http') ? '_blank' : undefined"
+                rel="noopener noreferrer"
+                :aria-label="social.name"
+                class="flex h-11 w-11 items-center justify-center lg:h-10 lg:w-10 rounded-full border border-line bg-background text-on-surface-variant transition-colors hover:text-primary"
+              >
+                <Icon :name="social.icon" class="text-xl" />
+              </a>
+            </MetalFx>
           </li>
         </ul>
       </div>
@@ -160,5 +170,14 @@ const quickLinks = computed(() => [
   height: 3px;
   border-radius: 9999px;
   background: rgb(var(--accent-rgb));
+}
+/* The metal's surface is the logo tile's zinc-900 (the metal strips the tile's own fill). */
+.footer-logo.metal-fx-root {
+  background: #18181b !important;
+}
+/* The metal strips the wrapped link's outline along with its border; keep the keyboard ring. */
+.footer-social :deep(.metal-fx-content > a:focus-visible) {
+  outline: 2px solid rgb(var(--accent-rgb)) !important;
+  outline-offset: 2px;
 }
 </style>

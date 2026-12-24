@@ -8,11 +8,15 @@
           :lead="t('projects.lead')"
         />
 
-        <label class="relative block w-full md:w-72">
-          <span class="sr-only">{{ t('projects.search') }}</span>
-          <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant">search</span>
-          <input v-model="searchQuery" type="search" :placeholder="t('projects.searchPlaceholder')" class="input !pl-10" />
-        </label>
+        <!-- Libraries.dev Beam, as on the hero's "Get in touch". The label carries the input's
+             rounding so the beam reads it. -->
+        <BorderBeam class="block w-full md:w-72" size="md" color-variant="colorful" :strength="0.7">
+          <label class="relative block w-full rounded-lg">
+            <span class="sr-only">{{ t('projects.search') }}</span>
+            <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant">search</span>
+            <input v-model="searchQuery" type="search" :placeholder="t('projects.searchPlaceholder')" class="input !pl-10" />
+          </label>
+        </BorderBeam>
       </div>
 
       <!-- Category filters. The selected one sits on a Libraries.dev Metal pill: one instance

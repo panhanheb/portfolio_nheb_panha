@@ -36,7 +36,8 @@
 // Same props as the React version, except `reflectionTargets`, `mask` and `glowMode` (used
 // for metal text and neighbour reflections, not ported). Differences: `theme="auto"` (the
 // default here) follows the site's dark mode, a `dark` class on <html> or on any ancestor;
-// and with prefers-reduced-motion the metal holds still on one frame.
+// with prefers-reduced-motion the metal holds still on one frame; and the canvas follows the
+// layout size, so a transform on an ancestor (an entrance scale) leaves it sharp.
 //
 // Every instance on a page shares one GL context and one preset (the engine's design), and
 // the context is released when the last instance unmounts, so keep an instance mounted
@@ -149,10 +150,11 @@ function setup(m: MetalCore) {
     const r = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius)
     return Number.isFinite(r) ? r : 0
   })()
+  // Layout size, not the on-screen rect: an ancestor's entrance scale (a CSS transform) would
+  // otherwise size the canvas small for good, since a ResizeObserver never reports transforms.
   const measure = () => {
-    const rect = el.getBoundingClientRect()
-    const cssWidth = Math.max(1, Math.round(rect.width))
-    const cssHeight = Math.max(1, Math.round(rect.height))
+    const cssWidth = Math.max(1, Math.round(el.offsetWidth || el.getBoundingClientRect().width))
+    const cssHeight = Math.max(1, Math.round(el.offsetHeight || el.getBoundingClientRect().height))
     return { cssWidth, cssHeight, cornerRadius: ringRadius(cssWidth, cssHeight) }
   }
   const first = measure()

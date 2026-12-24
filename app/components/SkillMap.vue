@@ -7,7 +7,7 @@
     Always running: sparks flow out along every wire, the hub's rings turn, and the groups light
     up one after another (a comet runs down the wire, the port glows, the group's icons pop).
     Hovering a group holds it. The lit group wears a liquid-metal ring (MetalFx) that moves with
-    the light. Phones get a list on a branch line under your photo.
+    the light, and your photo sits in another. Phones get a list on a branch line under your photo.
     Animations stop while the map is off screen, and for visitors who ask their system for less
     motion (no sparks, no cycling; CSS motion is stilled by main.css).
     The skills are listed as text in the cards below, so this map is one image for screen readers.
@@ -15,7 +15,7 @@
   <div
     ref="root"
     class="skill-map"
-    :class="{ 'is-wide': wide, 'is-shown': shown, 'is-paused': !inView, 'has-metal': metalReady }"
+    :class="{ 'is-wide': wide, 'is-shown': shown, 'is-paused': !inView, 'has-metal': metalReady, 'has-photo-metal': photoMetalReady }"
     role="img"
     :aria-label="label"
   >
@@ -78,6 +78,20 @@
         <div ref="photoEl" class="me-photo">
           <span class="me-ring" />
           <span class="me-ring me-ring-late" />
+          <!-- Libraries.dev Metal: a liquid-metal ring right around your photo, under it, so
+               only the rim past the photo's edge shows. Once it draws it replaces the photo's
+               accent border; without WebGL2 the border stays. -->
+          <div class="me-metal" aria-hidden="true">
+            <MetalFx
+              class="h-full w-full"
+              variant="circle"
+              :ring-css-px="PHOTO_RING"
+              :shader-scale="photoShaderScale"
+              @ready="photoMetalReady = true"
+            >
+              <span class="block h-full w-full rounded-full" />
+            </MetalFx>
+          </div>
           <img v-if="photo" :src="photo" alt="" class="me-img" loading="lazy" decoding="async">
           <span v-else class="me-initials">{{ initials }}</span>
         </div>
@@ -307,7 +321,24 @@ watch(active, (i) => {
 })
 const placeMetal = () => {
   if (metalBox.value && active.value >= 0) metalBox.value = cardBox(active.value) ?? metalBox.value
+  measurePhoto()
 }
+
+// ---------- Metal ring around your photo ----------
+/** Width of the ring, in px; it sits this far outside the photo, so the two edges meet. */
+const PHOTO_RING = 3
+/** The metal is drawing around your photo: the photo then drops its own accent border. */
+const photoMetalReady = ref(false)
+const photoSize = ref(0)
+const measurePhoto = () => {
+  if (photoEl.value) photoSize.value = photoEl.value.offsetWidth
+}
+/**
+ * The engine's default shader scale (1.3) is tuned for a 40 px circle. A bigger circle needs
+ * a proportionally bigger one, or the shader is stretched tall and its colour bunches on the
+ * left and right sides: about 3.8 around the 112 px photo on wide screens, 2.3 on phones.
+ */
+const photoShaderScale = computed(() => Math.max(1.3, (1.3 * (photoSize.value + PHOTO_RING * 2)) / 40))
 let metalResizer: ResizeObserver | undefined
 
 // SVG (SMIL) animations ignore CSS, so pause them by hand while the map is off screen.
@@ -350,6 +381,7 @@ onMounted(() => {
   scheduleMeasure()
   metalResizer = new ResizeObserver(placeMetal)
   if (root.value) metalResizer.observe(root.value)
+  measurePhoto()
 
   observer = new IntersectionObserver(([entry]) => {
     inView.value = !!entry?.isIntersecting
@@ -446,6 +478,26 @@ onBeforeUnmount(() => {
 .me-initials {
   font-weight: 700;
   color: rgb(var(--accent-rgb));
+}
+/* The metal ring (MetalFx) under your photo, 3 px (PHOTO_RING) bigger on every side. Only its
+   ring and glow show: the engine's own surface is cleared. */
+.me-metal {
+  position: absolute;
+  inset: -3px;
+  z-index: 0;
+  pointer-events: none;
+}
+.me-metal :deep(.metal-fx-root) {
+  background: transparent !important;
+}
+.me-metal :deep(.metal-fx-content) {
+  height: 100%;
+}
+/* Once the metal draws, the photo's border and dark gap would cover it. */
+.has-photo-metal .me-img,
+.has-photo-metal .me-initials {
+  border-width: 0;
+  box-shadow: none;
 }
 /* Two rings ripple out from the photo, half a beat apart (phones; wide screens use the hub). */
 .me-ring {
