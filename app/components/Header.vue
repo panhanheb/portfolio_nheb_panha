@@ -1,12 +1,9 @@
 <template>
   <header
     class="fixed inset-x-0 top-0 z-50 transition-[background-color,border-color] duration-300"
-    :class="[
-      scrolled || isMenuOpen
-        ? 'border-b border-line bg-background/85 backdrop-blur-md'
-        : 'border-b border-transparent bg-transparent',
-      { dark: overHero }
-    ]"
+    :class="scrolled || isMenuOpen
+      ? 'border-b border-line bg-background/85 backdrop-blur-md'
+      : 'border-b border-transparent bg-transparent'"
   >
     <nav class="container-page flex h-16 items-center justify-between" aria-label="Main">
       <!-- Logo -->
@@ -297,9 +294,6 @@ const resources = computed<ResourceLink[]>(() => [
 
 const isMenuOpen = ref(false)
 const scrolled = ref(false)
-// The home hero is always dark. While the clear bar sits on it, the bar takes dark colors too,
-// in either theme; once the page scrolls (or a menu opens) it follows the theme again.
-const overHero = computed(() => !onDocs.value && route.path === '/' && !scrolled.value && !isMenuOpen.value)
 const activeHref = ref('')
 const isDark = ref(false)
 

@@ -15,13 +15,26 @@
         </label>
       </div>
 
-      <!-- Category filters -->
-      <div class="mt-10 flex flex-wrap gap-2" role="group" :aria-label="t('projects.filter')">
+      <!-- Category filters. The selected one sits on a Libraries.dev Metal pill: one instance
+           that slides to the selected tab, since re-creating it per tab would rebuild the
+           WebGL context on every click. -->
+      <div ref="tabsRef" class="relative mt-10 flex flex-wrap gap-2" role="group" :aria-label="t('projects.filter')">
+        <div
+          v-if="pill"
+          class="tab-pill pointer-events-none absolute left-0 top-0"
+          :class="{ 'tab-pill-moves': pillPlaced }"
+          aria-hidden="true"
+          :style="{ transform: `translate(${pill.x}px, ${pill.y}px)` }"
+        >
+          <MetalFx>
+            <span class="block rounded-full border border-on-surface/50 bg-background" :style="{ width: `${pill.w}px`, height: `${pill.h}px` }" />
+          </MetalFx>
+        </div>
         <button
           v-for="cat in categories"
           :key="cat"
-          class="filter-btn"
-          :class="selectedCategory === cat ? 'filter-btn-active' : 'filter-btn-idle'"
+          class="filter-btn relative"
+          :class="selectedCategory === cat ? 'filter-btn-metal' : 'filter-btn-idle'"
           :aria-pressed="selectedCategory === cat"
           @click="selectedCategory = cat"
         >
@@ -157,7 +170,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useScrollAnimate } from '~/composables/useScrollAnimate'
 import { useSupabase, type ProjectItem } from '~/composables/useSupabase'
 import { useI18n } from '~/composables/useI18n'
@@ -190,6 +203,34 @@ const resetFilters = () => {
   selectedCategory.value = 'All'
 }
 
+// The metal pill follows the selected tab: its box, relative to the tab row.
+const tabsRef = ref<HTMLElement | null>(null)
+const pill = ref<{ x: number, y: number, w: number, h: number } | null>(null)
+const pillPlaced = ref(false)
+const placePill = () => {
+  const tab = tabsRef.value?.querySelector<HTMLElement>('button[aria-pressed="true"]')
+  if (!tab) {
+    pill.value = null
+    return
+  }
+  pill.value = { x: tab.offsetLeft, y: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight }
+  // Slide only from the second placement on, so the pill does not fly in from the corner.
+  if (!pillPlaced.value) requestAnimationFrame(() => { pillPlaced.value = true })
+}
+// Tabs change width with the language and wrap with the viewport.
+let tabsResizer: ResizeObserver | null = null
+const observeTabs = () => {
+  if (!tabsResizer || !tabsRef.value) return
+  tabsResizer.disconnect()
+  tabsResizer.observe(tabsRef.value)
+  for (const tab of tabsRef.value.querySelectorAll('button')) tabsResizer.observe(tab)
+}
+watch([selectedCategory, categories], async () => {
+  await nextTick()
+  observeTabs()
+  placePill()
+})
+
 // Close with Escape and lock page scroll while the dialog is open.
 const onKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape') activeModalProject.value = null
@@ -200,10 +241,14 @@ watch(activeModalProject, (open) => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   document.body.style.overflow = ''
+  tabsResizer?.disconnect()
 })
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
+  tabsResizer = new ResizeObserver(placePill)
+  observeTabs()
+  placePill()
   const res = await fetchProjects()
   projectsList.value = res.projects
 })
@@ -221,6 +266,15 @@ onMounted(async () => {
 .project-card:hover {
   border-color: rgb(var(--accent-rgb) / 0.4);
   box-shadow: 0 12px 32px -16px rgb(var(--accent-rgb) / 0.35);
+}
+
+.tab-pill-moves {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-pill-moves {
+    transition: none;
+  }
 }
 
 .modal-enter-active,

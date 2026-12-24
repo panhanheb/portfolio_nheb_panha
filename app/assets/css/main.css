@@ -77,7 +77,7 @@
 
   /* The skills site (skill.<domain>, layouts/skills.vue, assets/css/skills-ui.css): the
      technical-manual look, with an emerald accent on cool neutrals. The portfolio keeps its
-     indigo. A `.dark` element inside the site (the home hero) takes the dark set too. */
+     indigo. A `.dark` element inside the site takes the dark set too. */
   html[data-site='skills'] {
     --bg-rgb: 252 253 252;            /* hsl(150 20% 99%) */
     --surface-rgb: 243 246 245;
@@ -214,6 +214,11 @@
 
   .filter-btn-active {
     @apply border-on-surface bg-on-surface text-background;
+  }
+
+  /* The selected tab when a metal pill (MetalFx) sits under it and draws the surface. */
+  .filter-btn-metal {
+    @apply border-transparent text-on-surface;
   }
 
   .input {

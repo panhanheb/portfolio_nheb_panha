@@ -6,7 +6,8 @@
     turn once and plug into a port on the panel's edge.
     Always running: sparks flow out along every wire, the hub's rings turn, and the groups light
     up one after another (a comet runs down the wire, the port glows, the group's icons pop).
-    Hovering a group holds it. Phones get a list on a branch line under your photo.
+    Hovering a group holds it. The lit group wears a liquid-metal ring (MetalFx) that moves with
+    the light. Phones get a list on a branch line under your photo.
     Animations stop while the map is off screen, and for visitors who ask their system for less
     motion (no sparks, no cycling; CSS motion is stilled by main.css).
     The skills are listed as text in the cards below, so this map is one image for screen readers.
@@ -14,7 +15,7 @@
   <div
     ref="root"
     class="skill-map"
-    :class="{ 'is-wide': wide, 'is-shown': shown, 'is-paused': !inView }"
+    :class="{ 'is-wide': wide, 'is-shown': shown, 'is-paused': !inView, 'has-metal': metalReady }"
     role="img"
     :aria-label="label"
   >
@@ -116,6 +117,23 @@
           </li>
         </ol>
       </div>
+    </div>
+
+    <!-- Libraries.dev Metal ring on the lit group. One instance that moves from card to card
+         (re-creating it would rebuild the WebGL context); only its ring and glow show, the
+         card stays visible through it and keeps the pointer. The engine is tuned for buttons
+         (134 x 40): on a card this size the default shader scale leaves the sides bare, 5
+         covers the whole ring, and 2 px reads at this size. -->
+    <div
+      v-if="metalBox"
+      class="map-metal"
+      :class="{ 'is-on': metalOn }"
+      aria-hidden="true"
+      :style="{ transform: `translate(${metalBox.x}px, ${metalBox.y}px)` }"
+    >
+      <MetalFx :ring-css-px="2" :shader-scale="5" @ready="metalReady = true">
+        <span class="map-metal-box" :style="{ width: `${metalBox.w}px`, height: `${metalBox.h}px` }" />
+      </MetalFx>
     </div>
   </div>
 </template>
@@ -249,6 +267,49 @@ watch([wide, () => groups.value.length], async () => {
   scheduleMeasure()
 })
 
+// ---------- Metal ring: follows the lit group's card ----------
+const metalBox = ref<{ x: number, y: number, w: number, h: number } | null>(null)
+const metalOn = ref(false)
+/** The metal is drawing (WebGL2 works): it then takes the place of the lit card's outline. */
+const metalReady = ref(false)
+/**
+ * The card's box in the map: its exact position on screen (cards can sit on a fraction of a
+ * pixel) and its layout size (unaffected by the entrance scale, over before the first light).
+ */
+const cardBox = (i: number) => {
+  const card = nodeEls[i]?.querySelector<HTMLElement>('.map-card')
+  if (!card || !root.value) return null
+  const base = root.value.getBoundingClientRect()
+  const r = card.getBoundingClientRect()
+  const w = card.offsetWidth
+  const h = card.offsetHeight
+  // Centre the layout size on the rect, so a card still scaling in lands where it will settle.
+  return { x: r.left - base.left + (r.width - w) / 2, y: r.top - base.top + (r.height - h) / 2, w, h }
+}
+let metalTimer: ReturnType<typeof setTimeout> | undefined
+// Fade out, jump to the next card, fade back in (a slide would cross your photo).
+watch(active, (i) => {
+  clearTimeout(metalTimer)
+  if (i < 0) {
+    metalOn.value = false
+    return
+  }
+  if (!metalBox.value) {
+    metalBox.value = cardBox(i)
+    requestAnimationFrame(() => { metalOn.value = true })
+    return
+  }
+  metalOn.value = false
+  metalTimer = setTimeout(() => {
+    metalBox.value = cardBox(i) ?? metalBox.value
+    metalOn.value = true
+  }, 180)
+})
+const placeMetal = () => {
+  if (metalBox.value && active.value >= 0) metalBox.value = cardBox(active.value) ?? metalBox.value
+}
+let metalResizer: ResizeObserver | undefined
+
 // SVG (SMIL) animations ignore CSS, so pause them by hand while the map is off screen.
 watch([inView, svg], ([visible, el]) => {
   if (!el) return
@@ -287,6 +348,8 @@ onMounted(() => {
   resizer = new ResizeObserver(scheduleMeasure)
   observeAll()
   scheduleMeasure()
+  metalResizer = new ResizeObserver(placeMetal)
+  if (root.value) metalResizer.observe(root.value)
 
   observer = new IntersectionObserver(([entry]) => {
     inView.value = !!entry?.isIntersecting
@@ -304,8 +367,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearInterval(timer)
+  clearTimeout(metalTimer)
   cancelAnimationFrame(frame)
   resizer?.disconnect()
+  metalResizer?.disconnect()
   observer?.disconnect()
   themeObserver?.disconnect()
   motionQuery?.removeEventListener('change', onMotionChange)
@@ -504,6 +569,37 @@ onBeforeUnmount(() => {
 .map-node.is-active .map-port {
   border-color: rgb(var(--accent-rgb));
   box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.15), 0 0 14px rgb(var(--accent-rgb) / 0.7);
+}
+
+/* The metal ring over the lit card: above the cards, under the ports (z-index 2). */
+.map-metal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.map-metal.is-on {
+  opacity: 1;
+}
+/* Only the ring and glow: the metal's own surface would cover the card. The engine's base
+   stylesheet loads after this one, hence !important; nothing in it takes the pointer. */
+.map-metal :deep(.metal-fx-root) {
+  background: transparent !important;
+  pointer-events: none !important;
+}
+.map-metal-box {
+  display: block;
+  border-radius: 0.875rem;
+  pointer-events: none !important;
+}
+/* With the metal drawing, the ring is the lit card's border: the accent outline would sit on
+   the same pixels and hide it, so only the soft accent glow stays. */
+.has-metal .map-node.is-active .map-card {
+  border-color: transparent;
+  box-shadow: 0 0 32px -8px rgb(var(--accent-rgb) / 0.6);
 }
 
 /* Entrance: you and the panels fade and grow in when the map first scrolls into view. */
