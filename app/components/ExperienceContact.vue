@@ -29,50 +29,59 @@
 
       <!-- Form -->
       <div class="reveal lg:col-span-7" :class="{ 'reveal-hidden': !contactVisible }" style="transition-delay: 120ms">
-        <form class="card space-y-5 p-6 sm:p-8" novalidate @submit.prevent="handleSubmit">
-          <div class="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label for="c-name" class="label">{{ t('contact.name') }}</label>
-              <input id="c-name" v-model="form.name" required autocomplete="name" maxlength="120" class="input" />
+        <!-- Libraries.dev Beam around the whole form card: full strength and a slower lap than
+             the buttons', since the card is much larger. -->
+        <BorderBeam size="md" color-variant="colorful" :duration="6">
+          <form class="card space-y-5 p-6 sm:p-8" novalidate @submit.prevent="handleSubmit">
+            <div class="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label for="c-name" class="label">{{ t('contact.name') }}</label>
+                <input id="c-name" v-model="form.name" required autocomplete="name" maxlength="120" class="input" />
+              </div>
+              <div>
+                <label for="c-email" class="label">{{ t('contact.email') }}</label>
+                <input id="c-email" v-model="form.email" type="email" required autocomplete="email" maxlength="200" class="input" />
+              </div>
             </div>
+
             <div>
-              <label for="c-email" class="label">{{ t('contact.email') }}</label>
-              <input id="c-email" v-model="form.email" type="email" required autocomplete="email" maxlength="200" class="input" />
+              <label for="c-type" class="label">{{ t('contact.topic') }}</label>
+              <select id="c-type" v-model="form.type" class="input">
+                <option value="Mobile App Development">{{ t('contact.topicMobile') }}</option>
+                <option value="Full-Stack Web Development">{{ t('contact.topicWeb') }}</option>
+                <option value="Backend / API">{{ t('contact.topicBackend') }}</option>
+                <option value="Full-time Role">{{ t('contact.topicFulltime') }}</option>
+                <option value="General Inquiry">{{ t('contact.topicOther') }}</option>
+              </select>
             </div>
-          </div>
 
-          <div>
-            <label for="c-type" class="label">{{ t('contact.topic') }}</label>
-            <select id="c-type" v-model="form.type" class="input">
-              <option value="Mobile App Development">{{ t('contact.topicMobile') }}</option>
-              <option value="Full-Stack Web Development">{{ t('contact.topicWeb') }}</option>
-              <option value="Backend / API">{{ t('contact.topicBackend') }}</option>
-              <option value="Full-time Role">{{ t('contact.topicFulltime') }}</option>
-              <option value="General Inquiry">{{ t('contact.topicOther') }}</option>
-            </select>
-          </div>
+            <div>
+              <label for="c-message" class="label">{{ t('contact.message') }}</label>
+              <textarea id="c-message" v-model="form.message" required rows="5" maxlength="5000"
+                        :placeholder="t('contact.messagePlaceholder')"
+                        class="input resize-y"></textarea>
+            </div>
 
-          <div>
-            <label for="c-message" class="label">{{ t('contact.message') }}</label>
-            <textarea id="c-message" v-model="form.message" required rows="5" maxlength="5000"
-                      :placeholder="t('contact.messagePlaceholder')"
-                      class="input resize-y"></textarea>
-          </div>
+            <p v-if="statusMessage" role="status"
+               class="flex items-start gap-2 rounded-lg border px-4 py-3 text-sm"
+               :class="isSuccess
+                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                 : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'">
+              <span class="material-symbols-outlined text-[18px]">{{ isSuccess ? 'check_circle' : 'error' }}</span>
+              {{ statusMessage }}
+            </p>
 
-          <p v-if="statusMessage" role="status"
-             class="flex items-start gap-2 rounded-lg border px-4 py-3 text-sm"
-             :class="isSuccess
-               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-               : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'">
-            <span class="material-symbols-outlined text-[18px]">{{ isSuccess ? 'check_circle' : 'error' }}</span>
-            {{ statusMessage }}
-          </p>
-
-          <button type="submit" :disabled="isSubmitting" class="btn-primary w-full sm:w-auto">
-            <span v-if="isSubmitting" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-            {{ isSubmitting ? t('contact.sending') : t('contact.send') }}
-          </button>
-        </form>
+            <!-- Libraries.dev Beam, as on the hero's "Get in touch". It fades out while the
+                 message is sending, when the spinner takes over. -->
+            <BorderBeam class="flex w-full sm:w-fit" size="md" color-variant="colorful" :strength="0.7"
+                        :active="!isSubmitting">
+              <button type="submit" :disabled="isSubmitting" class="btn-secondary w-full sm:w-auto">
+                <span v-if="isSubmitting" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+                {{ isSubmitting ? t('contact.sending') : t('contact.send') }}
+              </button>
+            </BorderBeam>
+          </form>
+        </BorderBeam>
       </div>
     </div>
   </section>

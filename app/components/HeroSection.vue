@@ -1,13 +1,18 @@
 <template>
-  <!-- Always dark (`dark` scopes the dark colors to the hero): white particles on black. -->
-  <section id="hero" class="hero dark relative isolate overflow-hidden bg-black pt-32 pb-20 text-on-surface md:pt-40 md:pb-28">
+  <!-- Follows the site theme: white particles on black in dark mode, slate particles on white in light. -->
+  <section id="hero" class="hero relative isolate overflow-hidden bg-background pt-32 pb-20 text-on-surface dark:bg-black md:pt-40 md:pb-28">
     <!--
       Backdrop: an organic particle field in WebGL; three.js loads after the page is up. It stops
       while the hero is off screen, shows one still frame with reduced motion, and falls back to a
-      static glow without WebGL. The scrim keeps the intro readable on top of it.
+      static glow without WebGL. The scrim keeps the intro readable on top of it. A theme switch
+      recolors the running field in place.
     -->
     <BackgroundsOrganicParticleBackground
       particle-style="morph"
+      background="transparent"
+      :color="isDark ? '#E5E7EB' : '#334155'"
+      :blend="isDark ? 'additive' : 'normal'"
+      :opacity="isDark ? 0.8 : 0.5"
       :focus="particleFocus"
       :scale="1.3"
       class="hero-particles -z-10"
@@ -37,13 +42,16 @@
         </p>
 
         <div class="hero-in mt-8 flex flex-wrap items-center gap-3" style="--d: 240ms">
-          <a href="#portfolio" class="btn-primary group" @click="(e) => scrollTo('#portfolio', e)">
+          <a href="#portfolio" class="btn-secondary group" @click="(e) => scrollTo('#portfolio', e)">
             {{ t('hero.viewWork') }}
             <span class="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
           </a>
-          <a href="#contact" class="btn-secondary" @click="(e) => scrollTo('#contact', e)">
-            {{ t('hero.getInTouch') }}
-          </a>
+          <!-- Libraries.dev Beam: a colourful glow rides the border of this button. -->
+          <BorderBeam class="inline-flex" size="md" color-variant="colorful" :strength="0.7">
+            <a href="#contact" class="btn-secondary" @click="(e) => scrollTo('#contact', e)">
+              {{ t('hero.getInTouch') }}
+            </a>
+          </BorderBeam>
           <a v-if="c.profile.github_url" :href="c.profile.github_url" target="_blank" rel="noopener noreferrer"
              class="btn-secondary !px-3" :aria-label="t('hero.github')">
             <Icon name="mdi:github" class="text-xl" />
@@ -66,7 +74,15 @@
       <div class="hero-in lg:col-span-5" style="--d: 150ms">
         <div class="float-soft relative mx-auto max-w-sm lg:ml-auto lg:mr-0">
           <div aria-hidden="true" class="glow-pulse pointer-events-none absolute -inset-8 -z-10 rounded-full bg-primary/20 blur-3xl"></div>
-          <div aria-hidden="true" class="absolute -inset-3 rounded-[28px] border border-line"></div>
+          <!-- Libraries.dev Metal: the frame just outside the photo is a liquid-metal ring (only
+               the ring; the metal's own surface is cleared). Without WebGL2 it stays the plain
+               border. The engine is tuned for buttons (134 x 40): on this 400 px square the
+               default shader scale leaves the ring nearly bare, 14 fills it all round. -->
+          <div aria-hidden="true" class="hero-metal pointer-events-none absolute -inset-3">
+            <MetalFx class="h-full w-full" :ring-css-px="2" :shader-scale="14">
+              <span class="block h-full w-full rounded-[28px] border border-line"></span>
+            </MetalFx>
+          </div>
           <!--
             Fixed aspect box + placeholder color: no layout jump. The photo eases in once decoded and
             in view, softly blurred, and turns sharp under a spotlight that follows the cursor.
@@ -93,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
 
@@ -101,6 +118,19 @@ const { t } = useI18n()
 
 // The particle formation surrounds the portrait on wide screens (it centers on tall ones).
 const particleFocus: [number, number] = [0.42, 0]
+
+// The theme toggle sets `dark` on <html>; the particles follow it.
+const readDark = () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+const isDark = ref(readDark())
+let themeObserver: MutationObserver | undefined
+onMounted(() => {
+  isDark.value = readDark()
+  themeObserver = new MutationObserver(() => {
+    isDark.value = readDark()
+  })
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+})
+onBeforeUnmount(() => themeObserver?.disconnect())
 
 const scrollTo = (href: string, e: Event) => {
   e.preventDefault()
@@ -114,6 +144,11 @@ const scrollTo = (href: string, e: Event) => {
 .hero {
   /* Keep the hero's painting isolated from the rest of the page. */
   contain: paint;
+  /* The color the scrim fades toward: the page background, pure black in dark mode. */
+  --hero-base: var(--bg-rgb);
+}
+:global(.dark) .hero {
+  --hero-base: 0 0 0;
 }
 
 /* The particle field fades out toward the bottom edge, into the next section. */
@@ -122,14 +157,23 @@ const scrollTo = (href: string, e: Event) => {
   mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
 
-/* Darkens the field behind the text: evenly on small screens, from the left on wide ones. */
+/* Quiets the field behind the text: evenly on small screens, from the left on wide ones. */
 .hero-scrim {
-  background: rgb(0 0 0 / 0.55);
+  background: rgb(var(--hero-base) / 0.55);
 }
 @media (min-width: 1024px) {
   .hero-scrim {
-    background: linear-gradient(90deg, rgb(0 0 0 / 0.7) 0%, rgb(0 0 0 / 0.35) 40%, transparent 62%);
+    background: linear-gradient(90deg, rgb(var(--hero-base) / 0.7) 0%, rgb(var(--hero-base) / 0.35) 40%, transparent 62%);
   }
+}
+
+/* The metal frame: only the ring and its glow. The engine's base stylesheet loads after this
+   one, hence !important. Its content box is stretched so the ring fills the frame. */
+.hero-metal :deep(.metal-fx-root) {
+  background: transparent !important;
+}
+.hero-metal :deep(.metal-fx-content) {
+  height: 100%;
 }
 
 /* .hero-in lives in main.css (the skills site uses it too).

@@ -89,12 +89,17 @@
         <!-- Input Field -->
         <div class="chat-footer glass-divider border-t p-3">
           <form @submit.prevent="handleSend" class="relative group">
-            <input v-model="input" 
-                   type="text" 
-                   :placeholder="t('chat.inputPlaceholder')" :aria-label="t('contact.message')" 
-                   class="chat-input"
-                   :disabled="isTyping" />
-            <button type="submit" 
+            <!-- Libraries.dev Voice: the glow along the input's bottom edge rises as the visitor
+                 types and gathers into a sweeping beam while the reply is on its way. -->
+            <VoiceBeam :level="typingMeter" :processing="isTyping">
+              <input v-model="input"
+                     type="text"
+                     :placeholder="t('chat.inputPlaceholder')" :aria-label="t('contact.message')"
+                     class="chat-input"
+                     :disabled="isTyping"
+                     @input="onType" />
+            </VoiceBeam>
+            <button type="submit"
                     class="send-button" :aria-label="t('chat.send')"
                     :disabled="!input.trim() || isTyping">
               <span class="material-symbols-outlined text-xs">send</span>
@@ -139,6 +144,7 @@ import { useSiteContent } from '~/composables/useSiteContent'
 import { useI18n } from '~/composables/useI18n'
 import { useSupabase } from '~/composables/useSupabase'
 import { splitChatLinks } from '#shared/chatLinks'
+import { typingLevel } from '~/utils/voiceGlow/options'
 
 const isOpen = ref(false)
 // Links to this site's own pages open in place (a #section scrolls); others open in a new tab.
@@ -149,6 +155,17 @@ const isExternal = (href) => {
 const input = ref('')
 const isTyping = ref(false)
 const messageContainer = ref(null)
+
+// Drives the voice glow under the input: each key press nudges it up and it settles after.
+// The glow reads 1 as a loud voice, so typing stays at a murmur and the text stays readable.
+// Read every frame by the glow, so it lives outside Vue's reactivity.
+let typingPeak = 0
+let typedAt = 0
+const typingMeter = () => typingLevel(typingPeak, performance.now() - typedAt)
+const onType = () => {
+  typingPeak = Math.min(0.35, typingMeter() + 0.12)
+  typedAt = performance.now()
+}
 
 // Title, greeting and suggestion buttons are edited in /admin -> Website -> Chatbot.
 const { content, load } = useSiteContent()
@@ -414,9 +431,10 @@ watch(isOpen, (open) => {
   border-color: rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.05);
 }
+/* The voice glow's wrapper clips everything outside the input, so the focus ring sits inside. */
 .chat-input:focus {
   border-color: rgb(var(--accent-rgb));
-  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.2);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5);
 }
 
 .send-button {

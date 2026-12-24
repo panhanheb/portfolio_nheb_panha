@@ -9,12 +9,17 @@
         </div>
 
         <div v-if="route.path === '/'" class="mt-8 flex flex-wrap gap-3">
-          <a href="/about" class="btn-primary">
-            {{ t('about.learnMore') }}
-          </a>
-          <a href="/services" class="btn-secondary">
-            {{ t('about.viewServices') }}
-          </a>
+          <!-- Libraries.dev Beam on both. The indigo button takes the bright style, which reads on it. -->
+          <BorderBeam class="inline-flex" size="md" color-variant="colorful" theme="dark">
+            <a href="/about" class="btn-primary">
+              {{ t('about.learnMore') }}
+            </a>
+          </BorderBeam>
+          <BorderBeam class="inline-flex" size="md" color-variant="colorful" :strength="0.7">
+            <a href="/services" class="btn-secondary">
+              {{ t('about.viewServices') }}
+            </a>
+          </BorderBeam>
         </div>
 
         <div class="mt-8 flex flex-wrap gap-2">
